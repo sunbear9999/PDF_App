@@ -105,12 +105,10 @@ class AIDB(BaseDB):
             print(f"Failed to log AI interaction: {e}")
 
     def log_ai_interaction_threadsafe(self, prompt, response, model):
-        if not self.manager.project_filepath: return
+        # Shared ThreadSafeConnection only; never a second raw connection to the project file.
+        if not self._conn: return
         try:
-            conn = sqlite3.connect(self.manager.project_filepath, timeout=10.0)
-            conn.execute("INSERT INTO ai_audit_log (prompt, response, model_used) VALUES (?, ?, ?)", (prompt, response, model))
-            conn.commit()
-            conn.close()
+            self._conn.execute("INSERT INTO ai_audit_log (prompt, response, model_used) VALUES (?, ?, ?)", (prompt, response, model))
         except sqlite3.Error as e:
             print(f"Failed to log AI interaction in background: {e}")
 

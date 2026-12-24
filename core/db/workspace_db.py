@@ -22,6 +22,18 @@ class WorkspaceDB(BaseDB):
     def _workspace_filter_sql(self, column="workspace_id"):
         return f"(CASE WHEN {column} IS NULL OR {column} = 'default' THEN 1 ELSE CAST({column} AS INTEGER) END) = ?"
 
+    def node_locations(self, node_ids):
+        """Look up persisted board IDs for a set of workspace nodes."""
+        ids = list(dict.fromkeys(node_ids))
+        locations = {}
+        for offset in range(0, len(ids), 500):
+            batch = ids[offset:offset + 500]
+            placeholders = ",".join("?" for _ in batch)
+            locations.update(self._conn.execute(
+                f"SELECT id, workspace_id FROM nodes WHERE id IN ({placeholders})", batch
+            ).fetchall())
+        return locations
+
     def get_workspaces(self):
         graph = self._graph()
         if graph and self._has_graph_tables():
@@ -234,13 +246,11 @@ class WorkspaceDB(BaseDB):
             print(f"Failed to update verification status: {e}")
 
     def save_node_embedding_threadsafe(self, node_id, vector):
-        if not self.manager.project_filepath: return
+        # The shared project connection is a ThreadSafeConnection behind db_lock; a second
+        # raw sqlite3 connection to the project file can crash the app.
+        if not self._conn: return
         try:
-            conn = sqlite3.connect(self.manager.project_filepath, timeout=10.0)
-            vector_str = json.dumps(vector)
-            conn.execute("UPDATE nodes SET embedding_vector = ? WHERE id = ?", (vector_str, node_id))
-            conn.commit()
-            conn.close()
+            self._conn.execute("UPDATE nodes SET embedding_vector = ? WHERE id = ?", (json.dumps(vector), node_id))
         except sqlite3.Error as e:
             print(f"Error saving node embedding in background: {e}")
 

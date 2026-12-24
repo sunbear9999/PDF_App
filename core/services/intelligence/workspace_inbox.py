@@ -1,12 +1,15 @@
 """Bounded canonical/import-observation Inbox, shared by GUI and plugins."""
+import time
 from dataclasses import asdict, replace
 from core.db import browse_cursors
 from core.models.intelligence_models import ArtifactQuery
-from core.models.artifact_reference import ArtifactRef
 from core.services.intelligence.reference_note_service import digest
 
 PAGE_SIZE=25
-MAX_SCAN_PAGES=8
+# Reading stops when the page is full, the sources run out, or this much time has passed
+# (a fixed count of reads stopped after a few sources and hid later notes).
+MAX_SCAN_SECONDS=2.0
+MAX_SCAN_PAGES=10000
 
 
 def query(service, *, kind='notes', excluded_ids=(), cursor='', limit=PAGE_SIZE, cancelled=lambda:False):
@@ -20,25 +23,50 @@ def query(service, *, kind='notes', excluded_ids=(), cursor='', limit=PAGE_SIZE,
     excluded_ids=set(excluded_ids)
     position=browse_cursors.unpack(cursor,binding,revision)
     items,diagnostics=[],[]
+    deadline=time.monotonic()+MAX_SCAN_SECONDS
     for _ in range(MAX_SCAN_PAGES):
         if cancelled(): return {'items':[],'next_cursor':'','cancelled':True}
-        batch,next_position,issues=read_page(service,kind,position,limit,cancelled)
+        # Exclusions are dropped before they count, and reading continues until the page is
+        # full or the collection ends, so a short page always means "nothing more".
+        batch,next_position,issues=read_page(service,kind,position,limit-len(items),cancelled,excluded_ids)
         diagnostics.extend(issues)
         items.extend(row for row in batch if row['inbox_id'] not in excluded_ids)
         position=next_position
-        if position is None or items: break
+        if position is None or len(items)>=limit or time.monotonic()>deadline: break
     if revision!=browse_cursors.revision(pm,'inbox'):
         raise ValueError('The project changed while reading the Inbox. Refresh before continuing.')
     return {'items':items,'next_cursor':browse_cursors.pack(position,binding,revision),
         'project_identity':service.project_identity,'selection_revision':revision,
-        'diagnostics':list(dict.fromkeys(diagnostics)),'page_count':len(items)}
+        'diagnostics':list(dict.fromkeys(diagnostics)),'page_count':len(items),'exhausted':position is None}
 
 
-def read_page(service,kind,position,limit,cancelled):
+def count(service, *, kind='notes', excluded_ids=()):
+    """How many notes are not on this board yet, honestly.
+
+    Notes stored in the project are counted exactly. Annotations inside PDF files are only
+    found by reading those files, so with PDF sources the total is a lower bound
+    (``exact`` False, shown as "≥ N")."""
+    if kind not in {'notes','legacy_notes'}:
+        return {'kind':kind,'remaining':None,'already_added':None,'exact':False}
+    from core.services.intelligence.reference_note_records import PREFIX
+    pm=service.project_manager
+    sources=[s for s in pm.list_sources() if not (s.get('state') or {}).get('is_removed')]
+    pdf_paths={s['path'] for s in sources if s.get('source_type')=='pdf'}
+    known={s['path'] for s in sources}
+    excluded=set(excluded_ids)
+    rows=[(identity,doc) for identity,doc in pm.db_annotations.note_identities() if doc in known]
+    if kind=='notes':
+        rows=[(identity,doc) for identity,doc in rows if identity.startswith(PREFIX) or doc not in pdf_paths]
+    already=sum(1 for identity,_ in rows if identity in excluded)
+    return {'kind':kind,'remaining':len(rows)-already,'already_added':already,
+            'exact':kind=='legacy_notes' or not pdf_paths}
+
+
+def read_page(service,kind,position,limit,cancelled,excluded_ids=frozenset()):
     if kind=='legacy_notes':
         return legacy_page(service,position,limit)
     if kind=='notes':
-        page=service.query_notes(cursor=position.get('inner',''),limit=limit,cancelled=cancelled)
+        page=service.query_notes(cursor=position.get('inner',''),limit=limit,cancelled=cancelled,excluded_ids=excluded_ids)
         rows=[{**row,'inbox_kind':'note','inbox_id':row['annot_id']} for row in page['items']]
         return rows,{'inner':page['next_cursor']} if page['next_cursor'] else None,page.get('diagnostics') or []
     if kind=='entities':
@@ -110,10 +138,8 @@ def prepare_import(service, items, *, expected_project, expected_revision):
             row=service.db.get_artifact(item['inbox_id'])
             if not row or row['revision']!=item['row']['revision'] or row['status']!='complete' or row['review_state'] not in {'unreviewed','verified','corrected'}:
                 raise ValueError('An entity changed. Refresh before importing.')
-            category=row['metadata'].get('entity_type')
-            output.append({'kind':'graph','data':{'id':row['artifact_id'],
-                'type':'entity.person_org' if category in {'PERSON','ORG','ORGANIZATION'} else 'entity.concept',
-                'text':row['exact_text'],'artifact_ref':ArtifactRef.from_value(row).to_dict()}})
+            from core.services.knowledge.workspace_send import node_for_row
+            output.append({'kind':'graph','data':node_for_row(row)})
         else:
             raise ValueError('Unsupported Inbox record.')
     return {'items':output,'project_identity':service.project_identity}

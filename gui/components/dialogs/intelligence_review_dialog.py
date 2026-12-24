@@ -36,6 +36,11 @@ class IntelligenceReviewDialog(QDialog):
         self.types.setToolTip("Only show items about entities of the ticked types (people, places, …). Nothing ticked shows all.")
         self.types.changed.connect(self.reload)
         filters.addWidget(self.types)
+        from gui.components.merge_mode_toggle import MergeModeToggle
+        self.merge_mode = MergeModeToggle(self)
+        self.merge_mode.mode_changed.connect(self.reload)
+        self._merge_queues = {spec.id for spec in (registry.all() if registry else []) if spec.resource_kind == "merge"}
+        filters.addWidget(self.merge_mode)
         layout.addLayout(filters)
         self.progress = QLabel("Loading review queue…", self)
         self.progress.setWordWrap(True)
@@ -88,6 +93,16 @@ class IntelligenceReviewDialog(QDialog):
         bar.addStretch(1)
         layout.addLayout(bar)
 
+    def set_queue(self, issue_id):
+        """Show one queue (the dock's Review menu); unsaved edits keep the current one."""
+        index = self.queue.findData(issue_id)
+        if index < 0 or index == self.queue.currentIndex():
+            return
+        if self._has_changes():
+            self.progress.setText("Save or discard edits before switching queues.")
+            return
+        self.queue.setCurrentIndex(index)
+
     def set_source(self, source_id):
         if self._has_changes() and self.source_id != (source_id or ""):
             self.progress.setText("Save or discard edits before switching sources.")
@@ -102,9 +117,10 @@ class IntelligenceReviewDialog(QDialog):
             self.progress.setText("Save or discard edits before switching queues.")
             return
         self._active_issue = self.queue.currentData()
+        self.merge_mode.setVisible(self._active_issue in self._merge_queues)
         if not self._closing and self.queue.currentData():
             self.runner.start("get_review_queue", issue_id=self.queue.currentData(), source_id=self.source_id,
-                              entity_types=sorted(self.types.selected), count=False)
+                              entity_types=sorted(self.types.selected), count=False, merge_mode=self.merge_mode.mode())
 
     def _loaded(self, operation):
         result, self.runner.result = self.runner.result, None
@@ -119,8 +135,12 @@ class IntelligenceReviewDialog(QDialog):
         self._show_progress(result.get("remaining"))
         if result.get("remaining") is None:
             self.counter.start("count_review_queue", issue_id=self.queue.currentData(), source_id=self.source_id,
-                               entity_types=sorted(self.types.selected))
+                               entity_types=sorted(self.types.selected), merge_mode=self.merge_mode.mode())
         kind = result.get("resource_kind")
+        if kind == "merge":
+            self.merge_mode.set_unavailable(result.get("unavailable") or "")
+            if result.get("unavailable") and not result.get("row"):
+                self.progress.setText(result["unavailable"])
         self._special = kind in {"assertion", "migration", "merge"} and bool(result.get("row"))
         self._pair_id = (result.get("row") or {}).get("pair_id") if kind == "merge" else None
         self.buttons[4].setVisible(kind != "merge")   # each entity pane lists its mentions to jump to
@@ -166,7 +186,7 @@ class IntelligenceReviewDialog(QDialog):
         self.runner.start("get_review_queue", issue_id=self.queue.currentData(), source_id=self.source_id,
                           action=action, artifact_id=(getattr(self, "_pair_id", None) or self.decision.identity) if self._special else self.inspector.row.get("artifact_id", ""),
                           receipt=self.decision.receipt if self._special else self.inspector.receipt,
-                          entity_types=sorted(self.types.selected), count=False)
+                          entity_types=sorted(self.types.selected), count=False, merge_mode=self.merge_mode.mode())
 
     def _has_changes(self):
         return self.decision.has_changes if self._special else bool(self.inspector.form and self.inspector.form.has_changes)

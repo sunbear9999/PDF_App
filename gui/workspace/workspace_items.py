@@ -2,7 +2,7 @@
 import uuid
 from PySide6.QtWidgets import (QGraphicsRectItem, QGraphicsTextItem, QGraphicsLineItem, QGraphicsItem,
                              QGraphicsProxyWidget, QHBoxLayout, QMenu, QToolButton, QWidget, QLabel)
-from PySide6.QtCore import Qt, QLineF, QRectF
+from PySide6.QtCore import Qt, QLineF, QRectF, QTimer
 from PySide6.QtGui import QColor, QPen, QBrush, QFont, QTextDocument, QPainter, QTextCursor, QPixmap
 
 from gui.theme.theme import ThemeManager
@@ -10,6 +10,8 @@ from core.events.event_bus import EventBus
 from core.events.domains.workspace_events import WorkspaceEvent, WorkspaceEventPayload, WorkspaceIntent, WorkspacePayload
 from core.registries import build_default_workspace_node_type_registry, infer_workspace_node_type_id, OntologyRegistry
 from core.models.ontology_model import EntityType
+from gui.workspace import argument_focus, card_badges, card_blocks, edge_style
+from core.ontology.aliases import normalize_entity, normalize_relation
 
 def get_text_color_for_bg(bg_color):
     try:
@@ -69,9 +71,10 @@ class Edge(QGraphicsLineItem):
         self.edge_id = edge_id or str(uuid.uuid4())
         self.base_color = QColor(color)
         self.weight = weight
-        self.relation_type = relation_type or "relation.basic"
+        # v1 types (Refutes, Reasons, Attributed To, old Follow-up text) become their v2 form here,
+        # so every path onto the board (load, import, paste, plugins) sees one ontology.
+        self.relation_type, self.relation_properties, _ = normalize_relation(relation_type or "relation.basic", dict(relation_properties or {}))
         self.evidence_ids = list(evidence_ids or [])
-        self.relation_properties = dict(relation_properties or {})
         self.relation_state = dict(relation_state or {})
         self.bus = EventBus.get_instance()
 
@@ -85,9 +88,12 @@ class Edge(QGraphicsLineItem):
         self.text_item.setFont(QFont("Arial", 10, QFont.Weight.Bold))
         self.text_item.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
 
+        self.is_hovered = False
+        self.setAcceptHoverEvents(True)
         self.source_node.add_edge(self)
         self.dest_node.add_edge(self)
         self.update_position()
+        edge_style.apply(self)
 
     def shape(self):
         from PySide6.QtGui import QPainterPath, QPainterPathStroker
@@ -113,8 +119,20 @@ class Edge(QGraphicsLineItem):
         center_y = (start.y() + end.y()) / 2
         text_rect = self.text_item.boundingRect()
         self.text_item.setPos(center_x - text_rect.width() / 2, center_y - text_rect.height() / 2 - 10)
+        edge_style.place(self)
+
+    def hoverEnterEvent(self, event):
+        self.is_hovered = True
+        edge_style.apply(self)
+        super().hoverEnterEvent(event)
+
+    def hoverLeaveEvent(self, event):
+        self.is_hovered = False
+        edge_style.apply(self)
+        super().hoverLeaveEvent(event)
 
     def trigger_edit(self):
+        self.text_item.setVisible(True)
         self.text_item.setTextInteractionFlags(Qt.TextInteractionFlag.TextEditorInteraction)
         self.text_item.setFocus()
         cursor = self.text_item.textCursor()
@@ -126,6 +144,13 @@ class Edge(QGraphicsLineItem):
 
     def trigger_weight_change(self):
         self.bus.workspace_action_requested.emit(WorkspaceIntent.EDGE_WEIGHT_REQUEST, WorkspacePayload(edge_id=self.edge_id))
+
+    def trigger_type_change(self):
+        """Opens the connection editor (type, fields, description, direction)."""
+        self.bus.workspace_action_requested.emit(WorkspaceIntent.EDGE_TYPE_REQUEST, WorkspacePayload(edge_id=self.edge_id))
+
+    def trigger_attributes_change(self):
+        self.bus.workspace_action_requested.emit(WorkspaceIntent.EDGE_ATTRIBUTES_REQUEST, WorkspacePayload(edge_id=self.edge_id))
 
     def trigger_details(self):
         self.bus.workspace_action_requested.emit(
@@ -149,10 +174,7 @@ class Edge(QGraphicsLineItem):
 
     def itemChange(self, change, value):
         if change == QGraphicsItem.GraphicsItemChange.ItemSelectedHasChanged:
-            if self.isSelected():
-                self.setPen(QPen(self.base_color, self.weight + 2, Qt.PenStyle.SolidLine))
-            else:
-                self.setPen(QPen(self.base_color, self.weight, Qt.PenStyle.SolidLine))
+            edge_style.apply(self, selected=bool(value))
         return super().itemChange(change, value)
 
 class InPlaceTextItem(QGraphicsTextItem):
@@ -254,9 +276,9 @@ class Node(QGraphicsRectItem):
         self.node_type_registry = node_type_registry or build_default_workspace_node_type_registry()
         self.action_registry = action_registry
         self.ontology_registry = ontology_registry or OntologyRegistry()
-        self.entity_type = entity_type or self._infer_entity_type(node_type_id)
+        self.entity_type, self.entity_properties, _ = normalize_entity(
+            entity_type or self._infer_entity_type(node_type_id), dict(entity_properties or {}), self.ontology_registry)
         self.source_id = source_id
-        self.entity_properties = dict(entity_properties or {})
         self.entity_state = dict(entity_state or {})
         self.media_asset_service = media_asset_service
         self.entity_properties.setdefault("quote", self.quote)
@@ -287,6 +309,8 @@ class Node(QGraphicsRectItem):
         self.tag_badges = []
         self._tag_colors_loaded = False
         self.metric_badges = []
+        self.card_lod = card_blocks.LOD_FULL
+        self._card_rows, self._card_detail_placed = [], []
 
         self.setBrush(QBrush(QColor(self.color)))
         self.setPen(QPen(QColor("#555555"), 2))
@@ -682,8 +706,21 @@ class Node(QGraphicsRectItem):
                 self.bus.workspace_action_requested.emit(WorkspaceIntent.TAG_FILTER_APPLY, WorkspacePayload(tag_name=clicked_tag))
                 event.accept()
                 return
+            action = card_blocks.action_at(self._card_detail_placed, event.pos())
+            view = getattr(self.scene(), "view", None) if self.scene() else None
+            if action and view is not None:
+                from gui.workspace.mention_expansion import MentionExpansion
+                expansion = MentionExpansion.for_view(view)
+                # Deferred: Dismiss removes this card, which must not happen inside its own handler.
+                QTimer.singleShot(0, lambda: expansion.handle_action(self, action))
+                event.accept()
+                return
             for badge in self.metric_badges:
-                if badge.get("key") == "source_count" and badge["rect"].contains(event.pos()):
+                if view is not None and argument_focus.is_focus_badge(badge.get("key")) and badge["rect"].contains(event.pos()):
+                    if argument_focus.focus_badge(view, self, badge["key"]):
+                        event.accept()
+                        return
+                if badge.get("key") == card_badges.MENTIONS_KEY and badge["rect"].contains(event.pos()):
                     self.bus.workspace_action_requested.emit(
                         WorkspaceIntent.SHOW_SOURCE_REFS, WorkspacePayload(node_id=self.node_id)
                     )
@@ -700,6 +737,12 @@ class Node(QGraphicsRectItem):
                 dock_payload = (self.entity_properties.get("data_dock") or {})
                 dataset_id = dock_payload.get("dataset_id")
                 snapshot = dock_payload.get("snapshot")
+                if not dataset_id and not snapshot:   # a captured chart with no data: open its source
+                    self.bus.workspace_action_requested.emit(
+                        WorkspaceIntent.NODE_JUMP_REQUEST, WorkspacePayload(node_id=self.node_id))
+                    if event:
+                        event.accept()
+                    return
                 views = self.scene().views() if self.scene() else []
                 ctx = getattr(views[0], '_ctx', None) if views else None
                 dm = getattr(ctx, 'dock_manager', None) if ctx else None
@@ -720,7 +763,9 @@ class Node(QGraphicsRectItem):
         # Quote/highlight/evidence nodes jump directly to their single known location.
         # All other entity nodes (person, date, court case, etc.) do a live project-wide
         # scan so unsaved documents are still surfaced.
-        is_quote_like = self.entity_type in {EntityType.QUOTE.value, EntityType.EVIDENCE.value}
+        is_quote_like = self.entity_type in {EntityType.QUOTE.value, EntityType.EVIDENCE.value,
+                                             EntityType.CHART.value, EntityType.BENCHMARK.value,
+                                             EntityType.DATA_TABLE.value}   # one recorded location
         has_quote = bool(self.quote_text())
         if is_quote_like or (has_quote and not self.entity_properties.get("source_refs")):
             self.bus.workspace_action_requested.emit(
@@ -1154,98 +1199,45 @@ class Node(QGraphicsRectItem):
         return getattr(self, source, None)
 
     def _format_metric_value(self, key, value):
-        if key == "computed_confidence":
-            try:
-                return f"{int(round(float(value) * 100))}%"
-            except Exception:
-                return str(value)
-        if key == "source_score":
-            try:
-                return f"{int(value)}/100"
-            except Exception:
-                return str(value)
-        return str(value)
+        return card_badges.format_metric_value(key, value)
 
     def _collect_metric_badges(self):
         try:
             blueprint = self.ontology_registry.get_entity_blueprint(self.entity_type)
         except Exception:
+            self._card_rows = []
             return []
-        badges = []
-        for block in getattr(blueprint, "render_blocks", []):
-            if block.block_type != "metric_badge":
-                continue
-            value = self._resolve_display_source(block.source)
-            if value in (None, "", [], {}):
-                continue
-            metric_key = block.source.split(".", 1)[1] if "." in block.source else block.source
-            labels = self.entity_properties.get("computed_metric_labels") or {}
-            badges.append({
-                "key": metric_key,
-                "label": block.label or labels.get(metric_key) or metric_key,
-                "value": self._format_metric_value(metric_key, value),
-            })
-        entity_text = (
-            self.entity_properties.get("name")
-            or self.entity_properties.get("text")
-            or self.entity_properties.get("exact_text")
-            or ""
-        ).strip()
-        if entity_text:
-            source_refs = self.entity_properties.get("source_refs", [])
-            # After a live scan, _live_source_count is set; prefer it over stored refs
-            live = self.entity_properties.get("_live_source_count")
-            if live is not None:
-                badge_value = str(live)
-            elif source_refs:
-                badge_value = str(len(source_refs))
-            else:
-                badge_value = "?"
-            badges.append({
-                "key": "source_count",
-                "label": "Sources",
-                "value": badge_value,
-                "clickable": True,
-            })
-        return badges
+        self._card_rows = card_blocks.visible_rows(self, card_blocks.collect(self, blueprint))
+        if self.card_lod != card_blocks.LOD_FULL and not self.is_hovered:
+            return []  # zoomed out: badges come back on hover
+        return card_badges.collect_badges(self, blueprint)
 
     def _metric_badge_band_height(self, badges):
-        return 22 if badges else 0
+        width = max(self.base_width, 320) if self.is_hovered else self.base_width
+        return card_badges.band_height(badges, width) + card_blocks.measure(self._card_rows, width)
 
     def _layout_metric_badges(self, badges, width, margin, y_offset):
-        if not badges:
-            return []
-        painter_font = QFont("Arial", 8, QFont.Weight.Bold)
-        doc = QTextDocument()
-        doc.setDefaultFont(painter_font)
-        x = margin
-        y = y_offset + 2
-        rows = []
-        for badge in badges:
-            text = f"{badge['label']} {badge['value']}"
-            doc.setPlainText(text)
-            badge_w = min(max(42, doc.idealWidth() + 14), max(42, width - (margin * 2)))
-            if x + badge_w > width - margin and x > margin:
-                break
-            rows.append({"rect": QRectF(x, y, badge_w, 18), "text": text, "key": badge["key"]})
-            x += badge_w + 5
-        return rows
+        self._card_detail_placed = card_blocks.layout(
+            self._card_rows, width, margin, y_offset + card_badges.band_height(badges, width, margin))[0]
+        if not self.is_note_editing():
+            self.text_item.setVisible(self.is_hovered or self.card_lod != card_blocks.LOD_MINIMAL)
+        return card_badges.layout_badges(badges, width, margin, y_offset)
 
     def _paint_metric_badges(self, painter):
-        if not self.metric_badges:
-            return
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.setFont(QFont("Arial", 8, QFont.Weight.Bold))
         text_color = QColor(get_text_color_for_bg(self.color))
+        card_badges.paint_badges(painter, self.metric_badges, text_color)
+        card_blocks.paint(painter, self._card_detail_placed, text_color)
+        card_blocks.paint_preview_frame(painter, self)
+
+    def hoverMoveEvent(self, event):
+        tip = card_blocks.tooltip_at(self._card_detail_placed, event.pos()) or ""
         for badge in self.metric_badges:
-            rect = badge["rect"]
-            painter.setPen(QPen(QColor(255, 255, 255, 70), 1))
-            painter.setBrush(QBrush(QColor(0, 0, 0, 80)))
-            painter.drawRoundedRect(rect, 5, 5)
-            painter.setPen(QPen(text_color))
-            painter.drawText(rect.adjusted(6, 0, -6, 0), Qt.AlignmentFlag.AlignCenter, badge["text"])
-        painter.restore()
+            if badge["rect"].contains(event.pos()):
+                tip = card_badges.tooltip_for(self, badge["key"])
+                break
+        if tip != self.toolTip():
+            self.setToolTip(tip)
+        super().hoverMoveEvent(event)
 
     def _paint_type_badge(self, painter):
         try:

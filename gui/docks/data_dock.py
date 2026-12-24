@@ -9,8 +9,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
-    QDialog,
-    QDialogButtonBox,
     QFileDialog,
     QFrame,
     QGridLayout,
@@ -32,7 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.events.domains.data_dock_events import DataDockEvent, DataDockEventPayload, DataDockIntent
-from core.events.domains.document_events import DocumentIntent, DocumentPayload
+from core.events.domains.document_events import DocumentIntent, DocumentPayload, SourceIntent, SourcePayload
 from core.models.data_dock_models import (
     ChartConfig, DataGridState, GridCoordinate, GridSelection, PdfRegion,
 )
@@ -258,38 +256,6 @@ class PdfGridExtractThread(QThread):
             self.failed.emit(self.request_id, str(exc))
 
 
-class ChartSelectionDialog(BaseDialog):
-    def __init__(self, parent=None, analysis_available=True, theme=None):
-        super().__init__("Chart Detected", theme=theme, parent=parent, modal=True, delete_on_close=False)
-        self.update_theme(theme or {})
-        layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("This selection appears to be a chart. Choose one or both actions:"))
-        self.save_raw = QCheckBox("Save the raw chart as a workspace chart node")
-        self.analyze = QCheckBox("Analyze the chart into a Data Dock table")
-        self.save_raw.setChecked(True)
-        self.analyze.setChecked(True)
-        self.analyze.setEnabled(analysis_available)
-        if not analysis_available:
-            self.analyze.setChecked(False)
-            self.analyze.setToolTip("Install or select a local vision-capable model to analyze charts.")
-        layout.addWidget(self.save_raw)
-        layout.addWidget(self.analyze)
-        text_color = self.theme.get("text_main", "#f3f6fb")
-        muted = self.theme.get("text_muted", "#aab4c3")
-        self.setStyleSheet(self.styleSheet() + (
-            f"QCheckBox {{ color: {text_color}; spacing: 8px; padding: 5px 2px; }}"
-            f"QCheckBox:disabled {{ color: {muted}; }}"
-        ))
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        buttons.accepted.connect(self._accept_valid)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
-
-    def _accept_valid(self):
-        if self.save_raw.isChecked() or self.analyze.isChecked():
-            self.accept()
-
-
 class DataDockView(BaseDock, UnifiedThemedMixin):
     _dock_id = "data_dock"
 
@@ -304,7 +270,6 @@ class DataDockView(BaseDock, UnifiedThemedMixin):
         self._redo_stack: List[dict] = []
         self._restoring_history = False
         self._history_dataset_id: str | None = None
-        self._vision_runners = set()
         self._pending_pdf_fill = None
         self._pdf_fill_thread = None
         self._extract_thread = None
@@ -691,141 +656,10 @@ class DataDockView(BaseDock, UnifiedThemedMixin):
             self._emit_dataset_changed(state.dataset_id, DataDockEvent.DATASET_LOADED)
             self.bus.status_message_requested.emit("Selected table imported into Data Dock.", 3000)
             return
-        if kind == "table":
-            self._show_info(
-                "Table Detected",
-                "This appears to be a raster table, but it has no recoverable PDF cell text. Run OCR on the PDF, then select it again.",
-            )
-            return
-        if kind == "chart":
-            self._offer_chart_actions(selection)
-            return
-        self._show_info("Unsupported Selection", "The selected region is not a structured table or quantitative chart.")
-
-    def _vision_model(self) -> str:
-        preferred = ""
-        role_svc = getattr(self.app_context, "model_role_service", None)
-        if role_svc:
-            try:
-                preferred = role_svc.resolve_role("vision_model")
-            except Exception:
-                preferred = ""
-        if not preferred and hasattr(self.app_context, "get_active_ai_model"):
-            preferred = self.app_context.get_active_ai_model()
-        return self.app_context.llm_manager.find_model_with_capability("vision", preferred)
-
-    def _offer_chart_actions(self, selection):
-        model = self._vision_model()
-        dialog = ChartSelectionDialog(self, analysis_available=bool(model), theme=getattr(self, "_theme", {}))
-        manager = getattr(self.app_context, "dialog_manager", None)
-        result = manager.exec_modal(dialog) if manager else dialog.exec()
-        if result != QDialog.DialogCode.Accepted:
-            return
-        asset_id = ""
-        if dialog.save_raw.isChecked():
-            try:
-                asset_id = self.app_context.media_asset_service.save(
-                    selection.image_data,
-                    selection.image_mime_type,
-                    {"kind": "pdf_chart_crop", "provenance": selection.provenance.to_dict()},
-                )
-                self._create_raw_chart_node(selection, asset_id)
-            except Exception as exc:
-                self._show_info("Chart Save Failed", str(exc))
-        if dialog.analyze.isChecked() and model:
-            self._analyze_chart(selection, model, asset_id)
-
-    def _analyze_chart(self, selection, model: str, asset_id: str = ""):
-        self.bus.status_message_requested.emit("Analyzing chart with the local vision model…", 5000)
-        self.bus.data_dock_state_changed.emit(
-            DataDockEvent.CHART_ANALYSIS_STARTED,
-            DataDockEventPayload(changes={"model": model, "provenance": selection.provenance.to_dict()}),
-        )
-
-        def completed(final_state, runner):
-            try:
-                state = self.app_context.pdf_data_selection_service.grid_from_chart_analysis(
-                    final_state.get("chart_analysis_result"),
-                    selection.provenance,
-                    trace_id=getattr(runner, "trace_id", "") or "",
-                    model=model,
-                    source_asset_id=asset_id,
-                )
-            except Exception as exc:
-                self.bus.data_dock_state_changed.emit(
-                    DataDockEvent.CHART_ANALYSIS_FAILED,
-                    DataDockEventPayload(changes={"error": str(exc)}),
-                )
-                self._show_info("Chart Analysis Failed", str(exc))
-                return
-            self.service._track(state)
-            self.refresh_library(select_id=state.dataset_id)
-            self._emit_dataset_changed(state.dataset_id, DataDockEvent.DATASET_LOADED)
-            self.bus.data_dock_state_changed.emit(
-                DataDockEvent.CHART_ANALYSIS_COMPLETED,
-                DataDockEventPayload(dataset_id=state.dataset_id, dataset_state=state),
-            )
-            self.bus.status_message_requested.emit("Chart data imported into Data Dock.", 3000)
-
-        providers = self.registry.chart_analysis_providers()
-        if not providers:
-            self._show_info("Chart Analysis Unavailable", "No chart-analysis provider is registered.")
-            return
-        blueprint = providers[0].build_blueprint({"selection": selection, "model": model})
-        self._run_vision_blueprint(blueprint, selection, model, completed)
-
-    def _run_vision_blueprint(self, blueprint, selection, model: str, completed):
-        workflow = self.app_context.workflow_runner_service
-        try:
-            self.app_context.pdf_data_selection_service.validate_prompt_managed_blueprint(blueprint)
-        except Exception as exc:
-            self._show_info("Invalid Vision Workflow", str(exc))
-            return
-        runner = workflow.prepare_runner(blueprint, {
-            "selected_model": model,
-            "selection_images": selection.workflow_images(),
-        })
-        self._vision_runners.add(runner)
-        runner.action_complete.connect(lambda state, r=runner: completed(state, r))
-        def failed(error):
-            if blueprint.name == "Analyze Selected Chart":
-                self.bus.data_dock_state_changed.emit(
-                    DataDockEvent.CHART_ANALYSIS_FAILED,
-                    DataDockEventPayload(changes={"error": str(error)}),
-                )
-            self._show_info("Vision Workflow Failed", str(error))
-        runner.error.connect(failed)
-        runner.finished.connect(lambda r=runner: self._vision_runners.discard(r))
-        workflow.start_runner(runner, is_express=True, job_name=blueprint.name, job_type="Vision")
-
-    def _create_raw_chart_node(self, selection, asset_id: str):
-        page = (selection.provenance.page_number or 0) + 1
-        title = f"Source Chart — Page {page}"
-        props = {
-            "title": title,
-            "text": title,
-            "note_text": title,
-            "preview_text": "Raw chart captured from PDF",
-            "data_dock": {
-                "raw_chart": {"asset_id": asset_id, "mime_type": selection.image_mime_type},
-                "provenance": selection.provenance.to_dict(),
-            },
-        }
-        node = NodeModel(
-            id=f"chart_{uuid.uuid4()}", quote="", note=title, color="#6d28d9", is_custom=True,
-            x=80, y=80, width=460, height=300, workspace_id=1,
-            pdf_path=selection.provenance.pdf_path,
-            page_num=selection.provenance.page_number,
-            node_type_id="workspace.node.chart", entity_type=EntityType.CHART.value,
-            entity_properties=props,
-            entity_state={"is_verified": True, "ai_generated": False, "origin": "human"},
-        )
-        self.app_context.workspace_service.sync_delta(WorkspaceModel(workspace_id=1, nodes=[node]))
-        self.bus.data_dock_state_changed.emit(
-            DataDockEvent.RAW_CHART_NODE_CREATED,
-            DataDockEventPayload(node_id=node.id, changes={"asset_id": asset_id}),
-        )
-        self.bus.status_message_requested.emit("Raw chart added to the workspace.", 3000)
+        # Charts, raster tables without cells and unknown regions: the shared Data Select
+        # choices (chart card, vision approximation) instead of a dead end in this dock.
+        from gui.components.capture_actions import handle_capture
+        handle_capture(self.app_context, selection, self)
 
     def refresh_library(self, select_id: str | None = None):
         current = select_id or self.current_dataset_id()
@@ -1208,8 +1042,19 @@ class DataDockView(BaseDock, UnifiedThemedMixin):
         if not provenance:
             self.inspect_selected_provenance()
             return
+        if artifact_id := provenance.get("artifact_id"):
+            from gui.components.artifact_source_navigator import ArtifactSourceNavigator
+            if not hasattr(self, "_cell_source_navigator"):
+                self._cell_source_navigator = ArtifactSourceNavigator(self.app_context, self._report_cell_navigation, parent=self)
+            if self._cell_source_navigator.navigate(artifact_id):
+                return
         path = provenance.get("source_path") or provenance.get("pdf_path")
         page = provenance.get("page_number")
+        if page is None and provenance.get("source_id"):
+            self.bus.source_action_requested.emit(
+                SourceIntent.OPEN, SourcePayload(source_id=provenance["source_id"], path=path)
+            )
+            return
         bbox = provenance.get("source_cell_bbox") or ((provenance.get("bounding_box_coordinates") or [None])[0])
         if path and getattr(self.app_context.viewer, "pdf_path", None) != path:
             self.bus.document_action_requested.emit(DocumentIntent.OPEN, DocumentPayload(path=path))
@@ -1219,6 +1064,9 @@ class DataDockView(BaseDock, UnifiedThemedMixin):
             self.bus.document_action_requested.emit(
                 DocumentIntent.JUMP_TO_LOCATION, DocumentPayload(page_num=page, rects=[bbox] if bbox else None),
             )
+
+    def _report_cell_navigation(self, message):
+        self.bus.status_message_requested.emit(message, 2500)
 
     def _selection_matrix(self) -> List[List[str]]:
         cells = self._selected_cells()

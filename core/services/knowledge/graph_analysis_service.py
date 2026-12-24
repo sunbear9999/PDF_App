@@ -24,7 +24,10 @@ class GraphAnalysisService:
 
     def analyze_workspace(self, workspace: WorkspaceModel) -> Dict[str, NodeGraphFacts]:
         entities = {node.id: self._entity_from_node(node) for node in workspace.nodes}
-        relations = [self._relation_from_edge(edge) for edge in workspace.edges]
+        # Preview quotes from Expand mentions stay out of every count until the user keeps them.
+        previews = {node.id for node in workspace.nodes if (getattr(node, "entity_state", None) or {}).get("preview")}
+        relations = [relation for relation in (self._relation_from_edge(edge) for edge in workspace.edges)
+                     if relation.source_id not in previews and relation.target_id not in previews]
         facts = {entity_id: NodeGraphFacts() for entity_id in entities}
 
         for entity_id, entity in entities.items():
@@ -35,6 +38,8 @@ class GraphAnalysisService:
                 metric.key: metric.label
                 for metric in getattr(blueprint, "computed_metrics", [])
             }
+
+        _count_source_use(entities, facts)
 
         for relation in relations:
             relation_blueprint = self.registry.get_relation_blueprint(relation.relation_type)
@@ -80,3 +85,21 @@ class GraphAnalysisService:
             properties=dict(getattr(edge, "relation_properties", {}) or {}),
             state=dict(getattr(edge, "relation_state", {}) or {}),
         )
+
+
+def _count_source_use(entities, facts) -> None:
+    """'Used by n claims' on Source nodes: claims whose evidence comes from that document."""
+    from core.ontology import rollup_contract as C
+    from core.ontology.rollups import source_key
+    used = {}
+    for entity_id, fact in facts.items():
+        breakdown = (fact.metrics or {}).get(C.METRIC_BREAKDOWN) or {}
+        if entities[entity_id].entity_type in ("entity.claim", "entity.counterargument"):
+            for key in breakdown.get("sources", {}):
+                used[key] = used.get(key, 0) + 1
+    for entity_id, entity in entities.items():
+        if entity.entity_type == "entity.source":
+            props = entity.properties or {}
+            keys = {source_key(entity), props.get("canonical_source_id") or None, entity.id}
+            facts[entity_id].metrics = dict(facts[entity_id].metrics or {})
+            facts[entity_id].metrics[C.METRIC_USED_BY] = max((used.get(key, 0) for key in keys if key), default=0)

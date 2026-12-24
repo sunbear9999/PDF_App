@@ -3,23 +3,20 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import Qt, QTimer, QSignalBlocker
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QPushButton, QTabWidget,
-    QTreeWidgetItem, QVBoxLayout, QWidget,
-    QApplication, QLineEdit, QMessageBox,
+    QHBoxLayout, QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget,
+    QApplication, QMessageBox,
 )
-from gui.components.source_scope_combo import SourceScopeCombo
+from gui.docks.intelligence_dock_toolbar import IntelligenceDockToolbar
 from gui.components.intelligence_pager import IntelligencePager
 from gui.components.artifact_tasks import ArtifactTaskRunner
-from gui.components.artifact_actions import bind_artifact_action
 from gui.components.icon_buttons import iconize
 from gui.components.dialogs.intelligence_review_dialog import IntelligenceReviewDialog
 from gui.components.intelligence_view_builders import (
     artifact_columns, argument_unit_columns, explore_columns, graph_preview_rows,
-    timeline_preview_rows, populate_citation_tree, populate_entity_tree,
+    timeline_preview_rows, populate_entity_tree,
 )
-from gui.components.intelligence_overview import IntelligenceOverview
 from gui.docks.intelligence_workers import _IntelligenceRefreshWorker
 from gui.components.artifact_source_navigator import ArtifactSourceNavigator
 from gui.components.intelligence_view_panel import IntelligenceViewPanel
@@ -27,7 +24,8 @@ from gui.components.intelligence_browser_state import IntelligenceBrowserState
 from gui.components.dialogs.artifact_inspector_dialog import ArtifactInspectorDialog
 from gui.components.dialogs.source_processing_dialog import SourceProcessingDialog
 from gui.docks.intelligence_dock_commands import IntelligenceDockCommands
-from gui.docks.intelligence_dock_style import COMPACT_STYLE, fill_generic
+from gui.docks.intelligence_dock_style import COMPACT_STYLE, fill_citations, fill_entities, fill_generic, fill_rows
+from gui.docks.intelligence_view_renderers import build_tabs, ensure_current_panel, shutdown_custom
 
 CHANGE_QUIET_MS = 1500   # longer than a quick Save & next rhythm
 
@@ -41,6 +39,7 @@ class IntelligenceDockWidget(IntelligenceDockCommands, QWidget):
         self.registry = getattr(app_context, "intelligence_view_registry", None)
         self._rows = {}
         self._panels = {}
+        self._custom_panels = {}         # views with their own renderer (intelligence_view_renderers)
         self._refresh_worker = None
         self._pending_refresh = False
         self._last_snapshot = {}
@@ -75,66 +74,24 @@ class IntelligenceDockWidget(IntelligenceDockCommands, QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(4)
-        toolbar = QHBoxLayout()
-        toolbar.addWidget(QLabel("Scope:"))
-        self.scope = SourceScopeCombo(self.ctx, self)
-        toolbar.addWidget(self.scope, 1)
-        self.search = QLineEdit()
-        self.search.setClearButtonEnabled(True)
-        self.search.setPlaceholderText("Search this tab…")
-        self.search.setToolTip("Search the rows of the current tab, across all pages (names, text and details).")
-        toolbar.addWidget(self.search, 1)
-        refresh = QPushButton("Refresh")
-        refresh.clicked.connect(self.refresh)
-        iconize(refresh, "⟳", "Refresh", "Reload this tab from the project.")
-        toolbar.addWidget(refresh)
-        backfill = QPushButton("Run missing")
-        iconize(backfill, "⚡", "Run missing", "Queue the selected preset's missing local stages; no generative AI runs.")
-        backfill.clicked.connect(self._backfill)
-        toolbar.addWidget(backfill)
-        review = QPushButton("Review issues…", self)
-        review.clicked.connect(self._review_issues)
-        review.setToolTip("Work through items the system is unsure about (uncertain types, suggested links, conflicts), one at a time.")
-        toolbar.addWidget(review)
-        purge = QPushButton("Purge source…", self)
-        purge.clicked.connect(self._purge_source)
-        bind_artifact_action(
-            self.ctx, self, "intelligence.purge_source", "Purge Source Intelligence",
-            self._purge_source, "toolbar:intelligence", purge,
-        )
-        toolbar.addWidget(purge)
-        connections = QPushButton("Review connections…", self)
-        connections.clicked.connect(self._review_connections)
-        bind_artifact_action(self.ctx, self, "intelligence.review_connections", "Review Connections",
-                             self._review_connections, "toolbar:intelligence", connections)
-        toolbar.addWidget(connections)
-        self._add_processing_button(toolbar)
-        bind_artifact_action(self.ctx, self, "intelligence.review_issues", "Review issues", self._review_issues, "toolbar:intelligence", review)
-        layout.addLayout(toolbar)
-        self.tabs = QTabWidget()
-        specs = self.registry.all() if self.registry else []
-        for spec in specs:
-            if spec.id == "overview":
-                widget = IntelligenceOverview(self.ctx, self)
-            else:
-                # Building every inspector, toolbar and filter made session
-                # restore scale with every registered view. Materialize a view
-                # only when it is selected.
-                widget = QWidget(self.tabs)
-            widget.setProperty("intelligence_view_id", spec.id)
-            widget.setAccessibleName(f"Intelligence {spec.label}")
-            widget.setAccessibleDescription(spec.description or spec.empty_state)
-            tab_index = self.tabs.addTab(widget, spec.label.replace("&", "&&"))
-            self.tabs.setTabToolTip(tab_index, spec.description or spec.empty_state)
-        self.tabs.setDocumentMode(True)
-        self.tabs.setUsesScrollButtons(True)
+        self.toolbar = IntelligenceDockToolbar(self)
+        self.scope, self.search = self.toolbar.scope, self.toolbar.search
+        layout.addLayout(self.toolbar.layout)
+        self.page_panel = None                 # the "On this page" tab, built with the tabs
+        self.tabs = self._build_tabs()
+        if self.page_panel is not None:
+            self.page_panel.entity_requested.connect(self.reveal_entity)
+            self.page_panel.inspect_requested.connect(self._inspect_artifact)
+        strip = getattr(self.tabs, "strip_area", None)      # emoji tabs that scroll sideways
+        if strip is not None:
+            layout.addWidget(strip)
         self.tab_description = QLabel(self)
         self.tab_description.setObjectName("intelligenceTabDescription")
         self.tab_description.setWordWrap(True)
         self.tabs.currentChanged.connect(self._ensure_current_panel)
         self.tabs.currentChanged.connect(self._describe_tab)
         layout.addWidget(self.tab_description)
-        layout.addWidget(self.tabs)
+        layout.addWidget(self.tabs, 1)
         self._describe_tab()
         self.pager = IntelligencePager(self.ctx, self)
         self.pager.attach(self.scope, self.tabs, self.search)
@@ -142,6 +99,19 @@ class IntelligenceDockWidget(IntelligenceDockCommands, QWidget):
         layout.addWidget(self.pager)
         self.tabs.currentChanged.connect(self._place_pager)
         self._place_pager()
+        layout.addLayout(self._build_status_row())
+        self._navigator = ArtifactSourceNavigator(self.ctx, self.nav_status.setText, self)
+        keys = getattr(self.ctx, "keybinding_registry", None)
+        if keys:
+            keys.bind(
+                "intelligence.jump_to_source", self._jump_from_current_tab, self,
+                Qt.ShortcutContext.WidgetWithChildrenShortcut,
+            )
+
+    def _build_tabs(self) -> QTabWidget:
+        return build_tabs(self)
+
+    def _build_status_row(self) -> QHBoxLayout:
         self.nav_status = ArtifactSourceNavigator.status_label(self)
         status_row = QHBoxLayout()
         status_row.addWidget(self.nav_status, 1)
@@ -151,14 +121,7 @@ class IntelligenceDockWidget(IntelligenceDockCommands, QWidget):
         self.undo_merge_button.clicked.connect(self._undo_merge)
         self.undo_merge_button.hide()
         status_row.addWidget(self.undo_merge_button)
-        layout.addLayout(status_row)
-        self._navigator = ArtifactSourceNavigator(self.ctx, self.nav_status.setText, self)
-        keys = getattr(self.ctx, "keybinding_registry", None)
-        if keys:
-            keys.bind(
-                "intelligence.jump_to_source", self._jump_from_current_tab, self,
-                Qt.ShortcutContext.WidgetWithChildrenShortcut,
-            )
+        return status_row
 
     def _state_changed(self, *_):
         self._change_timer.start()
@@ -172,6 +135,7 @@ class IntelligenceDockWidget(IntelligenceDockCommands, QWidget):
     def showEvent(self, event):
         super().showEvent(event)
         self._ever_shown = True
+        self.toolbar.schedule_count()
         if self._stale_while_hidden:
             self._stale_while_hidden = False
             self.refresh()
@@ -203,26 +167,7 @@ class IntelligenceDockWidget(IntelligenceDockCommands, QWidget):
         return panel
 
     def _ensure_current_panel(self, *_):
-        index = self.tabs.currentIndex()
-        widget = self.tabs.widget(index) if index >= 0 else None
-        view_id = widget.property("intelligence_view_id") if widget else ""
-        if not view_id or view_id == "overview" or view_id in self._panels:
-            return
-        label, tip = self.tabs.tabText(index), self.tabs.tabToolTip(index)
-        panel = self._tree_view(view_id)
-        with QSignalBlocker(self.tabs):
-            self.tabs.removeTab(index)
-            self.tabs.insertTab(index, panel, label)
-            self.tabs.setTabToolTip(index, tip)
-            self.tabs.setCurrentIndex(index)
-        widget.deleteLater()
-
-    def _add_processing_button(self, toolbar):
-        button = QPushButton("Processing…", self)
-        button.setToolTip("See each source's processing stages and model readiness; run or rerun stages.")
-        button.clicked.connect(self._processing)
-        toolbar.addWidget(button)
-        bind_artifact_action(self.ctx, self, "intelligence.processing", "Processing", self._processing, "toolbar:intelligence", button)
+        ensure_current_panel(self)
 
     def refresh(self, *_):
         if self._closing:
@@ -305,6 +250,7 @@ class IntelligenceDockWidget(IntelligenceDockCommands, QWidget):
         if bar is not None and snapshot.get("facets"):
             bar.set_facets(snapshot["facets"])
         self.browser_state.apply_tree(self.pager.query()[0])
+        self._select_revealed()
 
     def _fill_other(self, rows):
         """Views without their own renderer (Notes, Contents, plugin views) list their declared types."""
@@ -325,6 +271,7 @@ class IntelligenceDockWidget(IntelligenceDockCommands, QWidget):
             self.scope.set_sources(snapshot["sources"])
             self._source_titles = {source.get("id"): source.get("title") or source.get("path") or ""
                                    for source in snapshot["sources"]}
+            self.toolbar.set_sources(snapshot["sources"])
             self.browser_state.sources_ready()
     def _refresh_overview(self, snapshot):
         widget = self._widget_for("overview")
@@ -394,6 +341,9 @@ class IntelligenceDockWidget(IntelligenceDockCommands, QWidget):
         self._change_timer.stop()
         self._commands.shutdown()
         self._source_commands.shutdown()
+        for helper in ("_focus_runner", "_alias_editor"):
+            if getattr(self, helper, None) is not None:
+                getattr(self, helper).shutdown()
         for _, inspector in self._rows.values():
             inspector.shutdown()
         for panel in self._panels.values():
@@ -404,43 +354,23 @@ class IntelligenceDockWidget(IntelligenceDockCommands, QWidget):
                 panel.network_filters.shutdown(); panel.perspectives.shutdown()
         self.pager.shutdown()
         self.scope.shutdown()
+        self.toolbar.shutdown()
+        if self.page_panel is not None:
+            self.page_panel.shutdown()
+        shutdown_custom(self)
         self._navigator.shutdown()
         if self._refresh_worker and self._refresh_worker.isRunning():
             self._refresh_worker.requestInterruption()
         super().closeEvent(event)
 
     def _fill(self, view_id, rows, columns):
-        pair = self._rows.get(view_id)
-        if not pair or not self._active_view(view_id):
-            return
-        tree, raw = pair
-        tree.clear()
-        raw.clear()
-        cells=[]
-        for row in rows:
-            values = list(columns(row))
-            if len(values) > 2 and values[2] == row.get("source_id"):
-                values[2] = self._source_title(row.get("source_id"))
-            cells.append([str(value or '') for value in values])
-        tree.set_artifact_rows(rows,cells)
-        if not rows:
-            spec = self.registry.get(view_id) if self.registry else None
-            raw.show_record({"Next step": spec.empty_state if spec else "No items in this view."})
-        tree.resizeColumnToContents(0)
+        fill_rows(self, view_id, rows, columns)
 
     def _fill_entities(self, rows):
-        pair = self._rows.get("entities")
-        if pair and self._active_view("entities"):
-            populate_entity_tree(*pair, rows, self._source_title)
+        fill_entities(self, rows)
 
     def _fill_citations(self, rows, links):
-        pair = self._rows.get("citations")
-        if not pair or not self._active_view("citations"):
-            return
-        populate_citation_tree(*pair, rows, links, self._source_title)
-        if not rows:
-            spec = self.registry.get("citations") if self.registry else None
-            pair[1].show_record({"Next step": spec.empty_state if spec else "Run Citations."})
+        fill_citations(self, rows, links)
 
     def _active_view(self, view_id):
         widget = self.tabs.currentWidget()
@@ -498,14 +428,27 @@ class IntelligenceDockWidget(IntelligenceDockCommands, QWidget):
             self.refresh()
 
     def _review_issues(self):
+        self.toolbar.open_review()
+
+    def toggle_page_panel(self):
+        """Show the "On this page" tab (it was a collapsible strip above the tabs before it had its own tab)."""
+        self.show_view("on_this_page")
+
+    def show_view(self, view_id: str) -> bool:
+        for index in range(self.tabs.count()):
+            widget = self.tabs.widget(index)
+            if widget is not None and widget.property("intelligence_view_id") == view_id:
+                self.tabs.setCurrentIndex(index)
+                return True
+        return False
+
+    def _inspect_artifact(self, artifact_id):
         manager = getattr(self.ctx, "dialog_manager", None)
-        if manager is None:
-            self.nav_status.setText("The review dialog requires the app's DialogManager.")
-            return
-        dialog = manager.show(IntelligenceReviewDialog, key="intelligence_review", singleton=True,
-                              factory=lambda: IntelligenceReviewDialog(self.ctx, parent=self))
-        if dialog:
-            dialog.set_source(self.scope.currentData())
+        if manager is not None and artifact_id:
+            dialog = manager.show(ArtifactInspectorDialog, key="intelligence_expanded", singleton=True,
+                                  factory=lambda: self._expanded_dialog())
+            if dialog:
+                dialog.load_artifact(artifact_id)
 
     def _open_inspector(self, view_id):
         rows = self._selected_rows(view_id)

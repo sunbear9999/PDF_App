@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import threading
 from typing import Any, Dict
 
@@ -31,20 +32,31 @@ class PluginConfig:
             return {}
 
     def _save(self) -> None:
+        fd, temporary = tempfile.mkstemp(dir=os.path.dirname(self._path))
         try:
-            with open(self._path, "w", encoding="utf-8") as f:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(self._data, f, indent=2, ensure_ascii=False)
-        except OSError as exc:
-            print(f"[PluginConfig] Failed to save config for '{self._plugin_id}': {exc}")
+            os.replace(temporary, self._path)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
 
     def get(self, key: str, default: Any = None) -> Any:
         with self._lock:
             return self._data.get(key, default)
 
     def set(self, key: str, value: Any) -> None:
+        self.set_many({key: value})
+
+    def set_many(self, values: Dict[str, Any]) -> None:
         with self._lock:
-            self._data[key] = value
-            self._save()
+            previous = self._data
+            self._data = {**previous, **values}
+            try:
+                self._save()
+            except (OSError, ValueError, TypeError):
+                self._data = previous
+                raise
 
     def get_all(self) -> Dict[str, Any]:
         with self._lock:

@@ -2,12 +2,13 @@
 from core.services.intelligence.review_migration import ReviewMigration, source_span_key, REVIEWED
 
 
-def retire(service, previous, current, rebuild):
+def retire(service, previous, current, rebuild, *, displaced=(), rebuilding=()):
     retiring = set(previous) - set(current)
     retiring -= ReviewMigration(service).carry_forward(retiring, current, source_span_key)
     service.db.mark_artifact_ids_status(sorted(retiring), "superseded")
     parents = {row.get("parent_artifact_id") for key, row in previous.items() if key in retiring}
-    for identity in sorted(parents - {None, ""}):
+    parents.update(displaced)
+    for identity in sorted(parents - {None, ""} - set(rebuilding)):
         row = service.db.get_artifact(identity)
         if not row:
             continue
@@ -15,7 +16,8 @@ def retire(service, previous, current, rebuild):
         if service.db.list_entity_mentions_for_canonical(identity, limit=1):
             rebuild(service.db, identity, metadata.get("entity_type"), row.get("normalized_key"))
         else:
-            service.db.update_artifact_metadata(identity, {"mention_count": 0, "source_count": 0, "source_ids": []})
+            service.db.update_artifact_metadata(identity, {"mention_count": 0, "source_count": 0,
+                                                           "source_ids": [], "region_counts": {}})
             if row.get("review_state") not in REVIEWED:
                 service.db.mark_artifact_ids_status([identity], "superseded")
 

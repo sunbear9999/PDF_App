@@ -60,6 +60,7 @@ class WorkspaceNodeTypeDefinition:
     action_ids: List[str] = field(default_factory=list)
     display_factory: Optional[Callable] = None
     plugin_id: Optional[str] = None
+    entity_types: List[str] = field(default_factory=list)  # ontology types this display serves
 
     def inherits_from(self, type_id: str) -> bool:
         return self.id == type_id or self.base_type_id == type_id
@@ -86,6 +87,15 @@ class WorkspaceNodeTypeRegistry:
     def remove_by_plugin(self, plugin_id: str) -> None:
         self._types = {k: v for k, v in self._types.items()
                        if getattr(v, "plugin_id", None) != plugin_id}
+
+    def for_entity_type(self, entity_type: str, *, has_source: bool = False, requires_source: bool = False) -> str:
+        """The display type for an ontology type: an explicit claim first, then source-backed quote, then text."""
+        for definition in self._types.values():
+            if entity_type in definition.entity_types:
+                return definition.id
+        if has_source and requires_source and "workspace.node.quote" in self._types:
+            return "workspace.node.quote"
+        return "workspace.node.text"
 
     def resolve(self, node) -> WorkspaceNodeTypeDefinition:
         type_id = getattr(node, "node_type_id", None) or infer_workspace_node_type_id(node)
@@ -166,6 +176,7 @@ def build_default_workspace_node_type_registry() -> WorkspaceNodeTypeRegistry:
         description="A source-backed quote/evidence node with PDF navigation.",
         base_type_id="workspace.node.text",
         action_ids=[*base_actions, "node.jump", "node.copy_citation"],
+        entity_types=["entity.quote", "entity.evidence"],
         display_factory=build_quote_node_display,
     ))
     registry.register(WorkspaceNodeTypeDefinition(
@@ -174,19 +185,22 @@ def build_default_workspace_node_type_registry() -> WorkspaceNodeTypeRegistry:
         description="A structured dataset captured from the Data Dock.",
         base_type_id="workspace.node.text",
         action_ids=base_actions,
+        entity_types=["entity.data_table"],
         display_factory=build_data_node_display,
     ))
     registry.register(WorkspaceNodeTypeDefinition(
         id="workspace.node.chart",
         label="Chart Node",
-        description="A chart generated from a Data Dock dataset.",
+        description="A chart generated from a Data Dock dataset, or captured from a source.",
         base_type_id="workspace.node.text",
-        action_ids=base_actions,
+        action_ids=[*base_actions, "node.jump"],
+        entity_types=["entity.chart"],
         display_factory=build_chart_node_display,
     ))
     registry.register(WorkspaceNodeTypeDefinition(
         id="workspace.node.language", label="Language", description="A source-backed language or dialect.",
         base_type_id="workspace.node.quote", action_ids=[*base_actions, "node.jump", "node.copy_citation"],
+        entity_types=["entity.language"],
         display_factory=build_quote_node_display,
     ))
     return registry
@@ -203,6 +217,9 @@ class WorkspaceAIToolDefinition:
     mount_points: List[str] = field(default_factory=lambda: ["workspace_toolbar", "workspace_context_menu"])
     workspace_filters: Optional[List[str]] = None
     review_before_apply: bool = True
+    # How the GUI shows the result: "text" (read and copy), "issues" (rows with Focus),
+    # "groups" (suggestions the user approves before anything is added).
+    result_kind: str = "text"
 
     def resolve_filters(self, blueprint: AIActionBlueprint) -> List[str]:
         if self.workspace_filters is not None:
@@ -234,69 +251,41 @@ class WorkspaceAIToolRegistry:
 
 def build_default_workspace_ai_tool_registry() -> WorkspaceAIToolRegistry:
     registry = WorkspaceAIToolRegistry()
+    # Generative tools only where a draft or a second opinion helps; each one says so, uses the
+    # Main Answer model role, and changes the board only after the user approves (Group).
     defaults = [
         WorkspaceAIToolDefinition(
-            id="workspace.ai.organize",
-            label="✨ Organize Selected Nodes",
-            description="Reposition selected workspace nodes.",
-            blueprint_key="Organize Workspace",
-            fallback_factory=DefaultBlueprints.get_workspace_organize_blueprint,
-            requires_selection=True,
-            workspace_filters=["text", "layout", "edges", "color"],
-        ),
-        WorkspaceAIToolDefinition(
-            id="workspace.ai.group",
-            label="🗂️ Group Selected Nodes",
-            description="Create group nodes and connect selected notes to them.",
-            blueprint_key="Group Selected Nodes",
-            fallback_factory=DefaultBlueprints.get_workspace_group_blueprint,
-            requires_selection=True,
-            workspace_filters=["text", "layout", "edges", "color"],
-        ),
-        WorkspaceAIToolDefinition(
-            id="workspace.ai.connections",
-            label="🔗 Find New Connections",
-            description="Find useful links between selected nodes.",
-            blueprint_key="Find Workspace Connections",
-            fallback_factory=DefaultBlueprints.get_workspace_connections_blueprint,
-            requires_selection=True,
-            workspace_filters=["text", "layout", "edges", "doc_meta"],
-        ),
-        WorkspaceAIToolDefinition(
             id="workspace.ai.outline",
-            label="📝 Generate Outline",
-            description="Generate an outline from selected nodes.",
+            label="📝 Draft Outline (generative AI)",
+            description="A local language model drafts a paper outline from the selected cards (or the whole "
+                        "board), citing the cards each point comes from. A draft to edit, not a finished plan.",
             blueprint_key="Generate Workspace Outline",
             fallback_factory=DefaultBlueprints.get_workspace_outline_blueprint,
-            requires_selection=True,
-            workspace_filters=["text", "edges", "doc_meta"],
+            requires_selection=False,
+            workspace_filters=["text", "edges", "doc_meta", "argument"],
+            result_kind="text",
         ),
         WorkspaceAIToolDefinition(
             id="workspace.ai.weakpoints",
-            label="🔍 Identify Weakpoints",
-            description="Find weak spots in selected workspace arguments.",
+            label="🔍 Find Weakpoints (generative AI)",
+            description="A local language model reviews the selected cards (or the whole board) and lists up to six "
+                        "specific weak spots, each with the cards involved and one next step. Check each one yourself.",
             blueprint_key="Identify Workspace Weakpoints",
             fallback_factory=DefaultBlueprints.get_workspace_weakpoints_blueprint,
-            requires_selection=True,
-            workspace_filters=["text", "edges", "doc_meta"],
+            requires_selection=False,
+            workspace_filters=["text", "edges", "doc_meta", "argument"],
+            result_kind="issues",
         ),
         WorkspaceAIToolDefinition(
-            id="workspace.ai.fill_graph",
-            label="🕸️ Fill Out Graph",
-            description="Add missing graph ideas and links.",
-            blueprint_key="Fill Workspace Graph",
-            fallback_factory=DefaultBlueprints.get_workspace_fill_blueprint,
+            id="workspace.ai.group",
+            label="🗂️ Suggest Groups (generative AI)",
+            description="A local language model suggests themes that group the selected cards. Nothing changes until "
+                        "you approve a suggestion; approved groups get a label card linked with Part Of.",
+            blueprint_key="Group Selected Nodes",
+            fallback_factory=DefaultBlueprints.get_workspace_group_blueprint,
             requires_selection=True,
-            workspace_filters=["all"],
-        ),
-        WorkspaceAIToolDefinition(
-            id="workspace.ai.consolidate",
-            label="🏗️ Consolidate Notes",
-            description="Consolidate selected workspace nodes.",
-            blueprint_key="Consolidate Nodes",
-            fallback_factory=DefaultBlueprints.get_workspace_consolidate_blueprint,
-            requires_selection=True,
-            workspace_filters=["all"],
+            workspace_filters=["text", "argument"],
+            result_kind="groups",
         ),
     ]
     for definition in defaults:
@@ -320,7 +309,7 @@ def build_default_workspace_action_registry() -> WorkspaceActionRegistry:
         ("node.color", "🎨 Change Color", WorkspaceIntent.NODE_COLOR_REQUEST, lambda node: WorkspacePayload(node_ids=[node.node_id]), ["node"], None),
         ("node.font_size", "📏 Change Font Size", WorkspaceIntent.NODE_FONT_REQUEST, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
         ("node.verify", "⚠️ Verify AI", WorkspaceIntent.NODE_VERIFY_TOGGLE, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
-        ("node.jump", "📄 Jump to PDF", WorkspaceIntent.NODE_JUMP_REQUEST, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
+        ("node.jump", "📍 Jump to Source", WorkspaceIntent.NODE_JUMP_REQUEST, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
         ("node.connect", "🔗 Connect", WorkspaceIntent.NODE_CONNECT_START, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
         ("node.manage_tags", "🏷️ Manage Tags", WorkspaceIntent.NODE_TAGS_MANAGE, lambda node: WorkspacePayload(node_ids=[node.node_id]), ["node"], None),
         ("node.copy_citation", "📋 Copy In-Text Citation", WorkspaceIntent.NODE_CITATION_COPY, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),

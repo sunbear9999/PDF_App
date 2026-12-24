@@ -70,6 +70,9 @@ _HEADING_ONLY_RE = BIBLIOGRAPHY_HEADING_RE
 
 _URLISH_END_RE = re.compile(r"(?:https?://\S+|\b10\.\d{4,}/\S+|\.|\)|\]|”|\")\s*$")
 _DITTO_RE = re.compile(r"^\s*(?:[—–]|-{2,}|_{3,})\s*[.,]?")
+_PAGE_BEFORE_DITTO_RE = re.compile(
+    r"^\s*\d{1,4}[.)]\s+(?=(?:[—–]|-{1,3}|_{3,})\s*[.,]?)"
+)
 
 
 
@@ -159,7 +162,7 @@ def _ends_entry(line: str) -> bool:
 def _inherit_ditto_authors(entries: List[BibliographyEntry]) -> None:
     """"———. 2024. Title" repeats the previous entry's authors."""
     for previous, entry in zip(entries, entries[1:]):
-        if _DITTO_RE.match(entry.raw_text):
+        if _DITTO_RE.match(_PAGE_BEFORE_DITTO_RE.sub("", entry.raw_text)):
             entry.authors = list(previous.authors)
             entry.first_author_surname = previous.first_author_surname
             year = entry.year or ""
@@ -263,6 +266,9 @@ def _entry_title(raw, year):
 
 
 def _entry_fields(raw):
+    # An unmasked printed page number can precede a ditto-author entry at a
+    # page boundary ("61. —. 1989. Title").  It is not a reference number.
+    raw = _PAGE_BEFORE_DITTO_RE.sub("", raw)
     # Reference number
     ref_num: Optional[str] = None
     m_num = _REF_MARKER_RE.match(raw)

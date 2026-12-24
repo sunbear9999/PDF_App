@@ -31,6 +31,9 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
+# Ad-hoc guides (walkthrough "Show me"): not saved as completed tutorials, failures reported inline.
+AD_HOC_PREFIXES = ("_spotlight.", "_guide.")
+
 class HelpService(QObject, _ManagedSignalMixin):
     """
     Coordinates the help registries, tutorial engine, and progress store.
@@ -71,6 +74,14 @@ class HelpService(QObject, _ManagedSignalMixin):
         # Load built-in content (failures are logged, never raised)
         load_builtin_topics(self.help_registry)
         load_builtin_tutorials(self.tutorial_registry)
+        from core.help.walkthrough_loader import load_research_walkthrough
+        self.walkthrough_spec = load_research_walkthrough()
+
+    def reload_walkthrough(self):
+        """Reload the human-editable YAML walkthrough copy file."""
+        from core.help.walkthrough_loader import load_research_walkthrough
+        self.walkthrough_spec = load_research_walkthrough()
+        return self.walkthrough_spec
 
     # ------------------------------------------------------------------
     # Intent handling
@@ -87,7 +98,8 @@ class HelpService(QObject, _ManagedSignalMixin):
             self.tutorial_engine.cancel()
         elif intent == HelpIntent.RESET_PROGRESS:
             self.progress_store.reset_all()
-            log.info("HelpService: tutorial progress reset")
+            self.progress_store.reset_walkthrough_state(self.walkthrough_spec.id)
+            log.info("HelpService: tutorial and walkthrough progress reset")
         # GUI-only intents (SHOW_CENTER, SHOW_TOPIC, SHOW_WHATS_THIS, SHOW_F1_HELP,
         # OPEN_DOCK, SELECT_TAB) are handled by HelpGUICoordinator — no-op here.
 
@@ -96,6 +108,8 @@ class HelpService(QObject, _ManagedSignalMixin):
     # ------------------------------------------------------------------
 
     def _on_tutorial_completed(self, tutorial_id: str) -> None:
+        if tutorial_id.startswith(AD_HOC_PREFIXES):
+            return
         self.progress_store.mark_completed(tutorial_id)
         self._bus.help_event_occurred.emit(
             HelpEvent.TUTORIAL_COMPLETED,
@@ -109,6 +123,8 @@ class HelpService(QObject, _ManagedSignalMixin):
         )
 
     def _on_tutorial_failed(self, tutorial_id: str, reason: str) -> None:
+        if tutorial_id.startswith(AD_HOC_PREFIXES):
+            return                    # the walkthrough panel that started it says why, inline
         self._bus.help_event_occurred.emit(
             HelpEvent.TUTORIAL_FAILED,
             HelpEventPayload(tutorial_id=tutorial_id, reason=reason),

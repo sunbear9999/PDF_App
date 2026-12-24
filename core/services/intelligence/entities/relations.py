@@ -1,11 +1,13 @@
 """Deterministic entity relations observed inside one sentence."""
 from __future__ import annotations
 
+from contextlib import nullcontext
 import re
 from typing import Any, Dict, List, Tuple
 
 from core.models.entity_categories import MEASURE_TYPES
 from core.models.intelligence_models import EntityMention
+from core.services.intelligence.entities.publish import PUBLICATION_BATCH
 
 # Conservative, high-precision affiliation cue: "<Person> {of|at|from} <Org>".
 AFFILIATION_RE = re.compile(r"\b(of|at|from|with)\b", re.I)
@@ -13,22 +15,48 @@ AFFILIATION_RE = re.compile(r"\b(of|at|from|with)\b", re.I)
 EDGE_VERSION = "2.1"
 
 
+class _RelationBatch:
+    def __init__(self, service):
+        self.service = service
+        self.db = getattr(service, "db", None)
+        self.connection = self.db.manager._conn if self.db else None
+        self.pending = []
+
+    def link_artifacts(self, *args, **kwargs):
+        self.pending.append((args, kwargs))
+        if len(self.pending) >= PUBLICATION_BATCH:
+            self.flush()
+
+    def flush(self):
+        if self.pending:
+            transaction = self.db.entity_publication_batch(self.connection) if self.db else nullcontext()
+            with transaction:
+                for args, kwargs in self.pending:
+                    self.service.link_artifacts(*args, **kwargs)
+            self.pending.clear()
+
+
 def write_relations(artifact_service: Any, mentions: List[EntityMention],
-                    canonical_ids: Dict[tuple, str], records: List[Dict[str, Any]]) -> None:
+                    canonical_ids: Dict[tuple, str], records: List[Dict[str, Any]],
+                    cancel_check=lambda: False) -> None:
     by_sentence: Dict[str, List[EntityMention]] = {}
     for mention in mentions:
         if mention.sentence_id:
             by_sentence.setdefault(mention.sentence_id, []).append(mention)
     sentence_rows = {str(row.get("storage_ref_id") or row.get("artifact_id") or ""): row for row in records or []}
+    batch = _RelationBatch(artifact_service)
     for sentence_id, group in by_sentence.items():
+        if cancel_check():
+            return
         row = sentence_rows.get(sentence_id) or {}
         evidence = [row["artifact_id"]] if row.get("artifact_id") else []
         # Titles ("Justice") and measures are named beside almost everything: not connections.
         canon = [item for item in _canonical(group, canonical_ids) if item[1].entity_type not in MEASURE_TYPES | {"TITLE"}]
-        _co_occurrence(artifact_service, canon, evidence)
+        _co_occurrence(batch, canon, evidence)
         cue = AFFILIATION_RE.search(row.get("exact_text", "") if row else "")
         if cue:
-            _affiliation(artifact_service, canon, evidence, cue.group(0))
+            _affiliation(batch, canon, evidence, cue.group(0))
+    batch.flush()
 
 
 def _reason(rule, first, second, **extra) -> Dict[str, Any]:

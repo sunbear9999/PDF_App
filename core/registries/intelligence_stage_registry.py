@@ -235,7 +235,9 @@ def builtin_stage_specs() -> List[StageSpec]:
             #      without a three-letter word ("Vv Vv") are not names.
             # 4.9: titles and roles ("Justice", "Chief Justice", "batab") are TITLE, not PERSON;
             #      "Justice Gorsuch" splits into the title and the person.
-            producer_version="4.9", label="Entities",
+            # 5.0: structured type decisions and strong locative use may correct multi-word PERSON labels.
+            # 5.1: publish in bounded batches and refresh both sides of a moved mention.
+            producer_version="5.1", label="Entities",
             description="People, organizations, places and concepts with their mentions.",
             cost_hint="Local NLP · medium; optional models slower", method_kind="learned",
             settings_keys=["use_gliner", "use_gazetteer", "use_language_model"],
@@ -244,12 +246,24 @@ def builtin_stage_specs() -> List[StageSpec]:
         StageSpec(
             id=ProcessingStage.ENTITY_LINKING.value, dependencies=[ProcessingStage.ENTITIES.value],
             source_categories=_TEXT_AND_MEDIA, output_artifact_types=["entity_mention"],
-            handler_id="entity_linking", producer_version="1.0", label="Entity linking",
+            handler_id="entity_linking", producer_version="1.1", label="Entity linking",
             description=(
                 "Finds names established in your other sources inside this one, and suggests entities "
                 "that may be the same across sources (for your review)."
             ),
             cost_hint="Local · fast", project_inputs=["entity_lexicon"],
+        ),
+        StageSpec(
+            id=ProcessingStage.ENTITY_EMBEDDINGS.value, dependencies=[ProcessingStage.ENTITY_LINKING.value],
+            source_categories=_TEXT_AND_MEDIA, resource_class=StageResourceClass.ONNX.value,
+            output_artifact_types=["artifact_embedding"], handler_id="entity_embeddings",
+            producer_version="1.0", label="Entity embeddings",
+            description=(
+                "Indexes entity names by meaning, for meaning-based merge suggestions and the Reading list. "
+                "Keeps the index in step after merges, renames and removals."
+            ),
+            cost_hint="Configured embedding model · fast", method_kind="learned",
+            model_role="embedding_model", project_inputs=["entity_lexicon"],
         ),
         StageSpec(
             id=ProcessingStage.ABBREVIATIONS.value, dependencies=[ProcessingStage.PARSED_BLOCKS.value],
@@ -293,7 +307,11 @@ def builtin_stage_specs() -> List[StageSpec]:
             # entry they name, per-entry pages, inline legal authorities.
             # 2.2: in-text citation artifacts keep page/block/char offsets.
             # 3.1: note markers an OCR layer misread are re-read from the page image (Tesseract).
-            producer_version="3.1", label="Citations", model_dependencies=["tesseract_ocr"],
+            # 3.2: neutral citations ("[2019] UKSC 5"); judgments' "[n]" paragraph numbers are not
+            #      citations; citations record their authority key and the document's self-citation.
+            # 3.3: style-specific candidate generation records accepted, ambiguous and unmatched decisions.
+            # 3.4: raster marker crops reuse page geometry and handle rotated pages.
+            producer_version="3.4", label="Citations", model_dependencies=["tesseract_ocr"],
             description="Bibliography entries, in-text references and their matches.",
             cost_hint="Local · medium",
         ),
@@ -311,8 +329,8 @@ def builtin_stage_specs() -> List[StageSpec]:
         StageSpec(
             id=ProcessingStage.CLAIMS.value, source_categories=_TEXT_AND_MEDIA,
             output_artifact_types=["argument_unit"], handler_id="claims",
-            # 5.0: argument eligibility before roles; abstaining NLI fallback.
-            producer_version="5.4", label="Argument roles",
+            # 5.5: broader genre-neutral discourse acts, including attributed opposition.
+            producer_version="5.5", label="Argument roles",
             description=(
                 "Detects substantive argument spans and labels claim, evidence, reasoning, methodology, "
                 "counterclaim or limitation (or unknown)."
@@ -341,6 +359,8 @@ def builtin_stage_specs() -> List[StageSpec]:
             id=ProcessingStage.EMBEDDINGS.value, source_categories=_ALL,
             resource_class=StageResourceClass.ONNX.value,
             output_artifact_types=["artifact_embedding"], handler_id="embeddings",
+            # 2.0: model task prefixes (EmbeddingProfileRegistry) and bibliography titles.
+            producer_version="2.0",
             label="Embeddings", description="Semantic (meaning-based) retrieval.",
             cost_hint="Configured embedding model", method_kind="learned",
             model_role="embedding_model",

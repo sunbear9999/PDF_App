@@ -151,6 +151,9 @@ def _note_order(note: BibliographyEntry):
 def _author_year_targets(text, entries):
     found = []
     # Preserve years (normalized_name deliberately drops digits).
+    # Repair layout-only line-end hyphens before folding: "Lock-\nhart" is
+    # the cited author, while an ordinary in-token hyphen has no whitespace.
+    text = re.sub(r"(?<=[^\W\d_])-\s+(?=[^\W\d_])", "", text or "")
     folded = " ".join(unicodedata.normalize("NFKD", text).casefold().split())
     folded = "".join(c for c in folded if not unicodedata.combining(c))
     matches = {}
@@ -159,7 +162,12 @@ def _author_year_targets(text, entries):
         year = str(entry.year or "")
         if not surname or not year:
             continue
-        pattern = r"(?<!\w)" + re.escape(surname) + r"(?:\s+et\s+al\.?)?[,\s(]+" + re.escape(year) + r"(?![\w])"
+        surname_pattern = r"\s+".join(re.escape(part) for part in surname.split())
+        # Notes commonly name coauthors or use a possessive before the year:
+        # "Wall, Robin, and Laslett 1983" / "Kurjack's (1974: 53)".
+        # Stay within the same semicolon-delimited citation and exact year.
+        pattern = (r"(?<!\w)" + surname_pattern + r"(?:['’]s)?"
+                   r"[^;\d]{0,80}?" + re.escape(year) + r"(?![\w])")
         if re.search(pattern, folded):
             matches.setdefault((surname, year), []).append(entry.entry_id)
     for candidates in matches.values():

@@ -57,7 +57,8 @@ class WorkspaceService(QObject):
         if self.bus and hasattr(self.bus, "workspace_changed"):
             self.bus.workspace_changed.emit(
                 WorkspaceEvent.CHANGED,
-                WorkspaceEventPayload(workspace_id=workspace_id, summary={"autosave": autosave}),
+                # "from_view": the open canvas already shows this state; it must not rebuild itself from it.
+                WorkspaceEventPayload(workspace_id=workspace_id, summary={"autosave": autosave, "from_view": True}),
             )
         if autosave and model is not None:
             self.sync_workspace(model)

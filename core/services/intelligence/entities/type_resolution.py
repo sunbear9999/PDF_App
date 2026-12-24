@@ -75,6 +75,26 @@ class Usage:
     plural: bool = False
 
 
+@dataclass(frozen=True)
+class EntityTypeDecision:
+    """Auditable document-level type decision attached to every mention."""
+
+    chosen_type: str
+    settled: bool
+    reasons: tuple[str, ...]
+    candidates: tuple[tuple[str, float], ...]
+    usage_rates: Dict[str, float]
+
+    def as_metadata(self) -> Dict[str, Any]:
+        return {
+            "chosen_type": self.chosen_type,
+            "settled": self.settled,
+            "reasons": list(self.reasons),
+            "candidates": [{"type": kind, "score": round(score, 4)} for kind, score in self.candidates],
+            "usage_rates": {name: round(rate, 4) for name, rate in sorted(self.usage_rates.items())},
+        }
+
+
 def resolve_types(mentions: List[EntityMention], texts: Dict[str, str], registry: Any = None) -> None:
     groups: Dict[str, List[EntityMention]] = defaultdict(list)
     for mention in mentions:
@@ -87,10 +107,12 @@ def resolve_types(mentions: List[EntityMention], texts: Dict[str, str], registry
         cited = sum(m.metadata.get("role") == "cited_author" for m in group) / len(group)
         if cited:
             found.rates = {**found.rates, "cited_author": cited}
-        decision = decide(Counter(m.entity_type for m in group), found, multi_word=" " in spelling[key],
-                          support=evidence_support(group))
+        labels = Counter(m.entity_type for m in group)
+        support = evidence_support(group)
+        decision = decide(labels, found, multi_word=" " in spelling[key], support=support)
         if decision is not None:
-            _apply(group, *decision)
+            record = _decision_record(labels, found, support, decision)
+            _apply(group, *decision, record=record)
 
 
 def decide(ner: Counter, usage: Usage, multi_word: bool = False, support: Optional[Dict[str, float]] = None
@@ -103,8 +125,6 @@ def decide(ner: Counter, usage: Usage, multi_word: bool = False, support: Option
         return None
     if usage.occurrences < MIN_OCCURRENCES:
         return _rare(ner, usage, support)
-    if multi_word and ner.most_common(1)[0][0] == "PERSON":
-        return "PERSON", ner["PERSON"] / sum(ner.values()) >= SETTLED_SHARE, ["ner_majority"]
     r = usage.rates
     person = r.get("person_after", 0) + r.get("person_before", 0)
     if ner.most_common(1)[0][0] != "ORG":
@@ -114,7 +134,8 @@ def decide(ner: Counter, usage: Usage, multi_word: bool = False, support: Option
         return "PERSON", True, ["person_cues"]
     top = ner.most_common(1)[0][0]
     group_only = usage.plural or r.get("the_bare", 0) >= GROUP_MIN_BARE   # people and places lack both
-    if person < PERSON_BLOCK and group_only and group >= GROUP_SCORE and r.get("locative", 0) < GROUP_MAX_LOCATIVE:
+    if not multi_word and person < PERSON_BLOCK and group_only and group >= GROUP_SCORE \
+            and r.get("locative", 0) < GROUP_MAX_LOCATIVE:
         # Places ("the United States") and organisations ("the Court") are also used
         # bare and attributively; only a plural form turns an organisation into a group.
         if top in GROUP_OVERRIDES or (top == "ORG" and usage.plural):
@@ -122,9 +143,14 @@ def decide(ner: Counter, usage: Usage, multi_word: bool = False, support: Option
             # the name as a language more than as a group chooses between the two.
             language = top == "LANGUAGE" or support.get("LANGUAGE", 0) > max(support.get("NORP", 0), LANGUAGE_SUPPORT)
             return ("LANGUAGE" if language else "NORP"), True, ["group_usage"] + (["model_evidence"] if language and top != "LANGUAGE" else [])
+    # Full personal names need protection from weak attributive cues, but not
+    # from repeated, direct locative syntax ("in Cerqueira César"). Group
+    # syntax is considered first so "Among the Maya" is not read as a place.
+    if person < PERSON_BLOCK and top not in {"ORG", "FAC"} and r.get("locative", 0) >= PLACE_LOCATIVE:
+        return "LOCATION", True, ["locative_usage"]
+    if multi_word and top == "PERSON":
+        return "PERSON", ner["PERSON"] / sum(ner.values()) >= SETTLED_SHARE, ["ner_majority"]
     if person < PERSON_BLOCK and group < GROUP_SCORE and top not in {"ORG", "FAC"}:
-        if r.get("locative", 0) >= PLACE_LOCATIVE:
-            return "LOCATION", True, ["locative_usage"]
         if support.get("LOCATION", 0) >= PLACE_SUPPORT and r.get("locative", 0) >= PLACE_LOCATIVE_SUPPORTED:
             return "LOCATION", True, ["locative_usage", "place_evidence"]
     excluded = {"PERSON"} if r.get("attributive", 0) >= ATTRIBUTIVE_NOT_PERSON else set()
@@ -253,9 +279,27 @@ def _count(counter: Counter, text: str, start: int, end: int, cues) -> None:
             counter[rate] += 1
 
 
-def _apply(group: List[EntityMention], kind: str, settled: bool, reasons: List[str]) -> None:
+def _decision_record(ner: Counter, usage: Usage, support: Dict[str, float], decision: tuple) -> EntityTypeDecision:
+    """Expose the evidence without turning internal score scales into confidence."""
+    total = max(1, sum(ner.values()))
+    candidates = Counter({kind: count / total for kind, count in ner.items()})
+    for kind, weight in support.items():
+        candidates[kind] += weight
+    return EntityTypeDecision(
+        chosen_type=decision[0], settled=decision[1], reasons=tuple(decision[2]),
+        candidates=tuple(sorted(candidates.items(), key=lambda item: (-item[1], item[0]))),
+        usage_rates=dict(usage.rates),
+    )
+
+
+def _apply(group: List[EntityMention], kind: str, settled: bool, reasons: List[str],
+           record: Optional[EntityTypeDecision] = None) -> None:
     for mention in group:
         mention.metadata["type_settled"] = settled
+        if record is not None:
+            mention.metadata["type_decision"] = record.as_metadata()
+        if not settled:
+            mention.metadata["type_ambiguous"] = True
         if mention.metadata.get("type_evidence") is True or mention.entity_type == kind:
             continue
         mention.metadata.update(retyped_from=mention.entity_type, retyped_by="usage", type_reasons=reasons)

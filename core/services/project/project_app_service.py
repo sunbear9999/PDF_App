@@ -56,6 +56,7 @@ class ProjectAppService(QObject):
         self.bus.project_clearing_started.emit(ProjectEvent.CLEARING_STARTED, ProjectEventPayload())
 
         self.pm.create_project(path)
+        self._migrate_ontology()
         # Like _load_project: without this a new project had no vector index (or
         # kept writing into the previous project's), so its embeddings stage failed.
         if self.llm_manager:
@@ -65,12 +66,23 @@ class ProjectAppService(QObject):
         # Tell the UI the new project is ready to draw
         self.bus.project_loaded.emit(ProjectEvent.LOADED, ProjectEventPayload())
 
+    def _migrate_ontology(self):
+        """Ontology v2 once per project: backup copy, one transaction, then a version stamp."""
+        from core.services.knowledge.ontology_migration_service import migrate_project
+        try:
+            migrate_project(self.pm)
+        except Exception as exc:  # the project still opens; old types stay registered and render
+            from core.services.notifications import notify
+            notify(f"Workspace types could not be updated; nothing was changed ({exc}).", "warning",
+                   key="ontology_v2_failed")
+
     def _load_project(self, path: str):
         if not path: return
         if self.pm.project_filepath:
             self.pm.save_all_docs()
 
         if self.pm.load_project(path):
+            self._migrate_ontology()
             if self.llm_manager:
                 self.llm_manager.set_project_database(self.pm.project_filepath)
 
@@ -93,9 +105,10 @@ class ProjectAppService(QObject):
         self.bus.project_action_requested.emit(ProjectIntent.FLUSH_UI_STATES, ProjectPayload())
         self.pm.save_all_docs()
 
-        if self.pm._conn:
-            self.pm._conn.close()
-            self.pm._conn = None
+        with self.pm.db_lock:
+            if self.pm._conn:
+                self.pm._conn.close()
+                self.pm._conn = None
 
         try:
             shutil.copy2(old_path, new_path)

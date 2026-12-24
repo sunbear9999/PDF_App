@@ -26,6 +26,7 @@ from gui.components.model_dependency_tasks import ModelDependencyWorker as _Mode
 
 from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtWidgets import (
+    QApplication,
     QButtonGroup,
     QCheckBox,
     QComboBox,
@@ -1301,6 +1302,7 @@ class AISetupSettingsTab(QWidget):
             ("store_transcripts", "Store transcripts"),
             ("store_embeddings", "Store embeddings"),
             ("pause_background_while_answering", "Pause background jobs while answering"),
+            ("boost_research_focus", "Rank research focuses (★) higher in chat"),
         ]
         checks_grid = QGridLayout()
         checks_grid.setSpacing(6)

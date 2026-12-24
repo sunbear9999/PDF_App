@@ -156,7 +156,7 @@ class ChatTab(BaseTab):
 
         initial_state = {
             "user_query": text,
-            "chat_persona": "RAG Agent Mode" if dynamic_state.get("use_advanced_rag") else "General Assistant",
+            "chat_persona": "RAG Assistant Mode" if dynamic_state.get("use_advanced_rag") else "General Assistant",
             **context_state,
             **dynamic_state,
         }

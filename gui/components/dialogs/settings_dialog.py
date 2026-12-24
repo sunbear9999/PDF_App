@@ -932,10 +932,16 @@ class GlobalSettingsDialog(BaseDialog):
 
         from gui.components.dialogs.reading_settings_tab import ReadingSettingsTab
         self.tabs.addTab(ReadingSettingsTab(self._app_context, self), "Reading")
+        from gui.components.dialogs.workspace_settings_tab import WorkspaceSettingsTab
+        self.tabs.addTab(WorkspaceSettingsTab(self._app_context, self), "🗂️  Workspace")
 
         from gui.components.dialogs.memory_tab import MemoryTab
         self._memory_tab = MemoryTab(self._app_context, t, parent=self)
         self.tabs.addTab(self._memory_tab, "🧠  Memory")
+
+        from gui.components.dialogs.notifications_settings_tab import NotificationsSettingsTab
+        self._notifications_tab = NotificationsSettingsTab(self._app_context, parent=self)
+        self.tabs.addTab(self._notifications_tab, "🔔  Notifications")
 
         self._web_app_tab = ComingSoonSettingsTab(
             "Web App",
@@ -1003,6 +1009,10 @@ class GlobalSettingsDialog(BaseDialog):
     def focus_memory(self) -> None:
         if hasattr(self, "_memory_tab"):
             self.tabs.setCurrentWidget(self._memory_tab)
+
+    def focus_notifications(self) -> None:
+        if hasattr(self, "_notifications_tab"):
+            self.tabs.setCurrentWidget(self._notifications_tab)
 
     def _apply_theme(self) -> None:
         t = self._theme

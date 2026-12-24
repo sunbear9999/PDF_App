@@ -8,6 +8,7 @@ from core.services.intelligence.producers.claims_producer import ClaimsProducer
 from core.services.intelligence.producers.dates_producer import DatesProducer
 from core.services.intelligence.producers.entities_producer import EntitiesProducer
 from core.services.intelligence.producers.entity_linking_producer import EntityLinkingProducer
+from core.services.intelligence.producers.entity_embeddings_producer import EntityEmbeddingsProducer
 from core.services.intelligence.producers.cross_refs_producer import CrossReferencesProducer
 from core.services.intelligence.producers.abbreviations_producer import AbbreviationsProducer
 from core.services.intelligence.producers.extraction_producers import (
@@ -32,7 +33,8 @@ def register_builtin_producers(registry: Any, *, project_manager: Any = None,
                                nli_relation_scorer: Any = None,
                                source_format_registry: Any = None,
                                data_provider_registry: Any = None,
-                               pattern_registry: Any = None) -> None:
+                               pattern_registry: Any = None,
+                               entity_index_service: Any = None) -> None:
     des = document_extraction_service
     producers = {
         "source_registered": SourceRegisteredProducer(artifact_service),
@@ -49,6 +51,7 @@ def register_builtin_producers(registry: Any, *, project_manager: Any = None,
         "embeddings": EmbeddingProducer(
             llm_manager, artifact_embedding_service, model_role_service
         ),
+        "entity_embeddings": EntityEmbeddingsProducer(entity_index_service, model_role_service),
     }
     producers["tables"] = TablesProducer(
         des, artifact_service, source_format_registry, data_provider_registry,

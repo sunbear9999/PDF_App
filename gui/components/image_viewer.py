@@ -92,6 +92,11 @@ class ImageViewer(QWidget):
                                              self._load_failed, self._clear_source)
         self.bus.source_opened.connect(self._on_source_opened)
 
+    def capture_region(self, rect):
+        """Data Select: the picture under ``rect`` at full resolution."""
+        from gui.components.region_capture_tool import image_crop
+        return image_crop(self, rect)
+
     def _on_source_opened(self, event, payload):
         if event != SourceEvent.OPENED or payload.source_type != "image":
             return
@@ -152,11 +157,14 @@ class ImageViewer(QWidget):
     def _on_word_clicked(self, block) -> None:
         if not self.snapshot or block not in self._blocks:
             return
-        from gui.components.dialogs.reference_note_dialog import open_selection_note
+        from PySide6.QtCore import QRect
+        from PySide6.QtGui import QCursor
+        from gui.components.note_popover import PALETTE, open_note_popover
         selection = {key: self.snapshot[key] for key in ('source_id', 'source_path', 'source_hash', 'blocks_hash')}
-        selection.update(quote=block.exact_text, block_spans=[{'block_id': block.block_id,
+        selection.update(quote=block.exact_text, color=PALETTE[0][1], block_spans=[{'block_id': block.block_id,
                          'char_start': 0, 'char_end': len(block.exact_text)}])
-        open_selection_note(self._ctx, selection, parent=self)
+        host = self.view.viewport()
+        open_note_popover(self._ctx, host, selection=selection, anchor=QRect(host.mapFromGlobal(QCursor.pos()), host.mapFromGlobal(QCursor.pos())))
 
     def show_anchor(self, path, anchor):
         if path == self.current_source_path and self.snapshot:

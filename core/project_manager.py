@@ -130,15 +130,15 @@ class ProjectManager:
             if not filepath.lower().endswith(".pdfproj"):
                 filepath += ".pdfproj"
 
-            self.project_filepath = filepath
-            self.project_name = os.path.basename(filepath).replace(".pdfproj", "")
             self.pdfs = []
             self._clear_cache()
 
-            if os.path.exists(filepath):
-                os.remove(filepath)
-
-            self.db_schema.init_database()
+            with self.db_lock:
+                self.project_filepath = filepath
+                self.project_name = os.path.basename(filepath).replace(".pdfproj", "")
+                if os.path.exists(filepath):
+                    os.remove(filepath)
+                self.db_schema.init_database()
             self.set_metadata("project_name", self.project_name)
         except Exception as e:
             print(f"Error creating project: {e}")
@@ -154,12 +154,13 @@ class ProjectManager:
             if not os.path.exists(filepath):
                 return False
 
-            self.project_filepath = filepath
-            self.project_name = os.path.basename(filepath).replace(".pdfproj", "")
             self._clear_cache()
 
             try:
-                self.db_schema.init_database()
+                with self.db_lock:
+                    self.project_filepath = filepath
+                    self.project_name = os.path.basename(filepath).replace(".pdfproj", "")
+                    self.db_schema.init_database()
                 cursor = self._conn.cursor()
                 cursor.execute("SELECT path FROM pdfs")
                 self.pdfs = [row[0] for row in cursor.fetchall()]

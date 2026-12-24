@@ -71,6 +71,14 @@ class AnnotationDB(BaseDB):
                     self._indexed_connection = conn
             return highlight_queries.query(conn, source_path, **filters)
 
+    def note_identities(self):
+        """(highlight id, source path) for every stored highlight; ids only, for counting off Qt."""
+        lock = getattr(self.manager, 'db_lock', None)
+        with lock if lock is not None else nullcontext():
+            if self._conn is None:
+                return []
+            return [(row[0], row[1]) for row in self._conn.execute("SELECT id, doc_id FROM highlights")]
+
     def iter_highlights(self, source_path, *, cancelled=lambda: False, **filters):
         after_id = None
         while not cancelled():

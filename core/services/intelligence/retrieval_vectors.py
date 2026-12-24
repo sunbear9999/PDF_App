@@ -2,7 +2,13 @@
 from typing import List
 from core.models.intelligence_models import RetrievalPlan, RetrievalResult
 from core.services.intelligence.retrieval_ranking import _section_path
-from core.services.intelligence.embedding_identity import embedding_input_hash
+from core.services.intelligence import index_coverage
+from core.services.intelligence.vector_similarity import query_embedding
+
+def _same_model(stored, active) -> bool:
+    """"nomic-embed-text" and "nomic-embed-text:latest" are one model (Ollama adds the tag)."""
+    from core.llm_manager import _model_key
+    return _model_key(stored) == _model_key(active)
 
 def _embedding_model_name(llm):
     value = getattr(llm, "_embedding_model_name", None)
@@ -10,14 +16,19 @@ def _embedding_model_name(llm):
 
 def _vector_search(llm, db, source_ids, vector_filters, plan: RetrievalPlan, remaining: int) -> List[RetrievalResult]:
     lm = llm
-    if not lm or not getattr(lm, "ai_enabled", False) or not hasattr(lm, "query_by_raw_embedding"):
+    if not lm:
+        return []
+    # Generic coverage tip: any meaning search over unindexed sources (or with AI
+    # off) raises one toast with a fix; callers need no notice code of their own.
+    index_coverage.note_search(source_ids or None)
+    if not getattr(lm, "ai_enabled", False) or not hasattr(lm, "query_by_raw_embedding"):
         return []
     if source_ids and not vector_filters:
         # A constrained query must never silently become project-wide just
         # because the legacy vector adapter could not resolve its doc_name.
         return []
     try:
-        embedding = lm.get_embedding(plan.query)
+        embedding = query_embedding(lm, plan.query)
         raw = lm.query_by_raw_embedding(
             embedding,
             n_results=max(1, remaining),
@@ -26,7 +37,8 @@ def _vector_search(llm, db, source_ids, vector_filters, plan: RetrievalPlan, rem
             allowed_source_ids=source_ids,
             has_citation=plan.has_citation, has_table=plan.has_table, block_types=plan.block_types,
         )
-    except Exception:
+    except Exception as exc:
+        index_coverage.search_failed(exc)
         return []
     if not raw:
         return []
@@ -41,19 +53,19 @@ def _vector_results(llm, db, plan, raw):
     for index, doc_text in enumerate(docs):
         meta = metas[index] if index < len(metas) and isinstance(metas[index], dict) else {}
         active_model = _embedding_model_name(llm)
-        if active_model and meta.get("model_name") and meta["model_name"] != active_model:
+        if active_model and meta.get("model_name") and not _same_model(meta["model_name"], active_model):
             continue
         distance = float(distances[index]) if index < len(distances) else 1.0
         score = 1.0 / (1.0 + max(distance, 0.0))
         artifact_id = meta.get("artifact_id") or (ids[index] if index < len(ids) else "")
         if db:
             ledger = db.get_artifact_embedding(str(artifact_id))
-            if ledger and (ledger.get("status") != "complete" or (active_model and ledger.get("model_name") != active_model)):
+            if ledger and (ledger.get("status") != "complete" or (active_model and not _same_model(ledger.get("model_name"), active_model))):
                 continue
             if ledger:
-                from core.services.intelligence.embedding_identity import embedding_input_hash
-                row = db.get_artifact(str(artifact_id))
-                if not row or ledger.get("input_hash") != embedding_input_hash(ledger.get("model_name"), row):
+                # Vectors made before task prefixes (legacy) still rank; changed text does not.
+                from core.services.intelligence.embedding_identity import VECTOR_STALE, vector_state
+                if vector_state(ledger, db.get_artifact(str(artifact_id))) == VECTOR_STALE:
                     continue
         results.append(RetrievalResult(
             artifact_id=str(artifact_id),

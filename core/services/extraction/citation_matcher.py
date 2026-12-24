@@ -130,6 +130,14 @@ class CitationMatcher:
             reason=reason,
         )
 
+    def rank_ids(self, citation: InTextCitation, entries: List[BibliographyEntry]):
+        """Return deterministic entry scores for resolver diagnostics."""
+        ranked = [
+            (entry.entry_id, self._score(citation, entry)[0])
+            for entry in entries
+        ]
+        return sorted(ranked, key=lambda row: (-row[1], row[0]))
+
     def match_all(
         self,
         citations: List[InTextCitation],

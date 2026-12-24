@@ -18,6 +18,7 @@ from core.registries.intelligence_producer_registry import IntelligenceProducerR
 from core.services.intelligence.producers.builtin import register_builtin_producers
 from core.services.intelligence.scheduler_accounting import SchedulerAccounting
 from core.services.intelligence.stage_fingerprint import stage_fingerprint
+from core.services.intelligence.processing_policy_service import queue_priority
 
 _MEDIA = {"audio", "video"}
 # Working memory a stage may need beyond what is already resident: spaCy and
@@ -80,6 +81,7 @@ class IntelligenceScheduler(SchedulerAccounting):
         )
         self._workers: set[Any] = set()
         self._jobs_by_key: Dict[tuple, Any] = {}
+        self._handoff_priorities: Dict[tuple, int] = {}
         self._paused_sources: set[str] = set()
         # Bumped when the project closes; work started under an older
         # generation must not write into whatever project is open next.
@@ -89,10 +91,11 @@ class IntelligenceScheduler(SchedulerAccounting):
     # ------------------------------------------------------------ planning
 
     def enqueue_source(self, source_id: str, stages: Optional[Iterable[str]] = None,
-                       *, force_stages: Optional[Iterable[str]] = None) -> List[Any]:
+                       *, force_stages: Optional[Iterable[str]] = None, requested: bool = False) -> List[Any]:
         source = self._source_by_id(source_id)
         if not source:
             return []
+        source_id = source.get("id") or source_id
         stages = list(stages or self.policy_service.stages_for_source(source))
         category = self._category_for_source(source)
         if category in _MEDIA and not self._transcript_available(source_id):
@@ -107,10 +110,14 @@ class IntelligenceScheduler(SchedulerAccounting):
             stages = [s for s in stages if s == ProcessingStage.SOURCE_REGISTERED.value]
         if self.stage_registry:
             stages = self.stage_registry.expand_dependencies(stages, category)
+        index = ProcessingStage.FULL_TEXT_INDEX.value
+        readiness = (self.stage_registry.expand_dependencies([index], category)
+                     if index in stages and self.stage_registry else [index])
         forced = set(force_stages or [])
         jobs = []
         for stage in stages:
             job = self.enqueue_stage(source_id, stage, is_background=True,
+                                     priority=queue_priority(stage, readiness, requested),
                                      force=stage in forced)
             if job:
                 jobs.append(job)
@@ -155,16 +162,21 @@ class IntelligenceScheduler(SchedulerAccounting):
         spec = self.stage_registry.get(stage) if self.stage_registry else None
         if self.stage_registry and (not spec or not spec.enabled):
             return None
-        existing = self._jobs_by_key.get((source_id, stage))
+        if self._project_wide(stage):
+            # Project consumers see a settled batch even when explicitly requested.
+            priority = max(priority, PROJECT_STAGE_PRIORITY)
+        key = (source_id, stage)
+        existing = self._jobs_by_key.get(key)
         if existing is not None:
             # Identical request already queued/running (or on its way to the Qt thread): coalesce.
-            return None if existing is _HANDING_OFF else existing
+            if existing is _HANDING_OFF:
+                self._handoff_priorities[key] = min(priority, self._handoff_priorities.get(key, priority))
+                return None
+            if priority < getattr(existing, "priority", priority):
+                self._promote_job(existing, priority)
+            return existing
         if not force and self._is_stage_current(source_id, stage):
             return None
-        if self._project_wide(stage):
-            # Reads every source's results: run after the batch's other work, so it sees the
-            # settled project and runs once per source instead of once per finished source.
-            priority = max(priority, PROJECT_STAGE_PRIORITY)
         db = getattr(self.project_manager, "db_intelligence", None)
         previous = (db.get_stage_statuses(source_id).get(stage) if db else None) or {}
         if force or previous.get("status") in {
@@ -172,6 +184,14 @@ class IntelligenceScheduler(SchedulerAccounting):
         }:
             self.mark_downstream_stale(source_id, stage)
         return self._enqueue_worker(source_id, stage, priority, is_background)
+
+    def _promote_job(self, job, priority):
+        promote = getattr(self.process_registry, "promote_pending", None)
+        if promote:
+            if _off_qt_thread():
+                self._qt_caller.call(lambda: promote(job.id, priority))
+            else:
+                promote(job.id, priority)
 
     def _project_wide(self, stage: str, depth: int = 0) -> bool:
         spec = self.stage_registry.get(stage) if self.stage_registry else None
@@ -197,6 +217,7 @@ class IntelligenceScheduler(SchedulerAccounting):
         if self._jobs_by_key.get((source_id, stage)) is not _HANDING_OFF or generation != self._generation:
             return None                    # cancelled, or the project closed, while handing off
         self._jobs_by_key.pop((source_id, stage), None)
+        priority = min(priority, self._handoff_priorities.pop((source_id, stage), priority))
         return self._enqueue_on_qt(source_id, stage, priority, is_background, fingerprint)
 
     def _enqueue_on_qt(self, source_id, stage, priority, is_background, fingerprint):
@@ -379,6 +400,7 @@ class IntelligenceScheduler(SchedulerAccounting):
                 continue
             if job is _HANDING_OFF:
                 self._jobs_by_key.pop(key, None)       # the hand-off sees it gone and drops the job
+                self._handoff_priorities.pop(key, None)
                 continue
             is_active = registry is not None and getattr(registry, "active_job", None) is job
             if registry is not None:

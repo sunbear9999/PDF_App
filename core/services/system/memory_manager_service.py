@@ -35,6 +35,7 @@ IDLE_INTERVAL_S = 10.0
 FAST_INTERVAL_S = 2.0
 BUSY_WINDOW_S = 60.0          # sample fast for a minute after any reserve()
 MODEL_POLL_EVERY = 3          # ask the LLM server what is loaded every Nth tick
+MEMORY_NOTICE_COOLDOWN_S = 120.0   # the same automatic release is announced at most every 2 min
 SIGNIFICANT_CHANGE = 0.01     # emit a snapshot when used memory moves by 1% of RAM
 MAX_ACTIONS = 50
 CHAT_PRIORITY, EMBED_PRIORITY = 80, 60
@@ -416,9 +417,13 @@ class MemoryManagerService:
                              freed=int(freed or 0), reason=reason, automatic=automatic)
         self._actions.appendleft(entry)
         self._emit(MemoryEvent.ACTION_TAKEN, MemoryPayload(action=entry))
-        if automatic and self.bus is not None and hasattr(self.bus, "status_message_requested"):
-            self._safe(lambda: self.bus.status_message_requested.emit(
-                f"Memory: {action} {label} — {reason}", 6000))
+        if automatic:
+            # A toast, not the status bar: the user should know why a model went away.
+            from core.services.notifications import OPEN_MEMORY_SETTINGS, NotificationAction, notify
+            self._safe(lambda: notify(
+                f"Memory: {action} {label} — {reason}.", "info", key=f"memory.{action}.{consumer_id}",
+                cooldown=MEMORY_NOTICE_COOLDOWN_S, can_silence=True,
+                action=NotificationAction("Memory settings", OPEN_MEMORY_SETTINGS)))
 
     def _emit(self, event, payload) -> None:
         if self.bus is not None:

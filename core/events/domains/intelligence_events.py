@@ -11,6 +11,13 @@ class IntelligenceEvent(Enum):
     LINKED_NOTE_CHANGED = "linked_note_changed"
     ARTIFACT_SCHEMA_CHANGED = 'artifact_schema_changed'
     PROJECTION_VIEW_CHANGED = 'projection_view_changed'
+    RESEARCH_FOCUS_CHANGED = 'research_focus_changed'
+
+
+@dataclass(frozen=True)
+class ResearchFocusPayload:
+    """An entity or concept focus was added or removed (id of the entity or the rule)."""
+    identity: str
 
 
 @dataclass(frozen=True)

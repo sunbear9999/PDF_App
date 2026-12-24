@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from core.ontology.aliases import normalize_entity, normalize_relation
 from typing import Optional
 
 from PySide6.QtCore import QObject
@@ -88,13 +89,14 @@ class OntologyService(QObject):
     def add_entity(self, payload: EntityPayload) -> Optional[EntityModel]:
         if not self.graph:
             return None
-        blueprint = self.registry.get_entity_blueprint(payload.entity_type or "entity.text")
         data = payload.data or {}
+        entity_type, raw_props, _ = normalize_entity(payload.entity_type or "entity.text", dict(data.get("properties", data)), self.registry)
+        blueprint = self.registry.get_entity_blueprint(entity_type)
         entity = EntityModel(
             id=payload.entity_id or data.get("id") or str(uuid.uuid4()),
             entity_type=blueprint.type_key,
             origin_id=payload.origin_id or data.get("origin_id"),
-            properties=blueprint.build_default_properties(data.get("properties", data)),
+            properties=blueprint.build_default_properties(raw_props),
             state=blueprint.build_default_state(data.get("state")),
         )
         self.graph.upsert_entity(entity)
@@ -130,9 +132,10 @@ class OntologyService(QObject):
         entity = self._get_entity(entity_id)
         if not entity or not entity_type:
             return None
+        from core.ontology.type_conversion import convert
         blueprint = self.registry.get_entity_blueprint(entity_type)
+        entity.properties, _legacy, _dropped = convert(entity.properties, entity.entity_type, blueprint.type_key, self.registry)
         entity.entity_type = blueprint.type_key
-        entity.properties = blueprint.build_default_properties(entity.properties)
         entity.state = blueprint.build_default_state(entity.state)
         self.graph.upsert_entity(entity)
         self._emit_entity_changed(EntityIntent.CHANGE_TYPE, entity)
@@ -177,12 +180,12 @@ class OntologyService(QObject):
         target = self.graph.get_entity(payload.target_id)
         if not source or not target:
             raise ValueError("Relation endpoints must exist before a relation can be added.")
-        relation_type = payload.relation_type or "relation.basic"
+        data = payload.data or {}
+        relation_type, raw_props, _ = normalize_relation(payload.relation_type or "relation.basic", dict(data.get("properties", data)), self.registry)
         if not self.registry.validate_relation(relation_type, source.entity_type, target.entity_type):
             raise ValueError(f"{relation_type} cannot connect {source.entity_type} to {target.entity_type}.")
         blueprint = self.registry.get_relation_blueprint(relation_type)
-        data = payload.data or {}
-        properties = blueprint.build_default_properties(data.get("properties", data))
+        properties = blueprint.build_default_properties(raw_props)
         if payload.view_id:
             properties["view_ids"] = sorted({str(payload.view_id), *[str(v) for v in properties.get("view_ids", [])]})
         relation = RelationModel(

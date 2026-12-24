@@ -33,11 +33,26 @@ SOURCE_HASH_CACHE_ENTRIES = 2048
 SOURCE_IDENTITY = deterministic("source_registry", "1.0")
 HUMAN_IDENTITY = human()
 
+
+def _citation_resolution_metadata(rows, entry_artifact_ids):
+    grouped: Dict[str, List[Dict[str, Any]]] = {}
+    for row in rows:
+        target = entry_artifact_ids.get(getattr(row, "target_entry_id", None))
+        candidates = [entry_artifact_ids[key] for key in row.candidate_entry_ids
+                      if key in entry_artifact_ids]
+        grouped.setdefault(row.in_text_citation_id, []).append({
+            "style": row.citation_style, "state": row.state,
+            "target_artifact_id": target, "confidence": row.confidence,
+            "margin": row.margin, "candidate_artifact_ids": candidates,
+            "score_breakdown": dict(row.score_breakdown), "reason": row.reason,
+        })
+    return grouped
+
 # Producer identity when extraction artifacts are synced outside a stage run.
 EXTRACTION_IDENTITIES = {
     ProcessingStage.PARSED_BLOCKS.value: deterministic("pdf_layout_parser", "1.0"),
     ProcessingStage.SECTIONS.value: deterministic("sentence_segmentation", "3.4"),
-    ProcessingStage.CITATIONS.value: deterministic("citation_extraction", "3.0"),
+    ProcessingStage.CITATIONS.value: deterministic("citation_extraction", "3.4"),
     ProcessingStage.DATES.value: deterministic("date_extraction", "1.4"),
     ProcessingStage.TABLES.value: deterministic("table_extraction", "1.0"),
 }
@@ -252,6 +267,11 @@ class ArtifactService:
                 note_ids = {e.entry_id for e in index.bibliography_entries if e.citation_style == "footnote"}
                 note_markers = {m.in_text_citation_id for m in index.citation_matches if m.bibliography_entry_id in note_ids}
                 candidates = citation_candidates(index, entry_artifact_ids)
+                resolutions = _citation_resolution_metadata(
+                    getattr(index, "citation_resolutions", []) or [], entry_artifact_ids
+                )
+                from core.services.intelligence.citation_authority import citation_authorities
+                authorities, own_citation = citation_authorities(index, source)
                 for cite in getattr(index, "in_text_citations", []) or []:
                     cite_id = getattr(cite, "citation_id", None)
                     if not cite_id:
@@ -283,8 +303,13 @@ class ArtifactService:
                             "reference_role": cite.reference_role,
                             "resolution_method": getattr(cite, "resolution_method", ""),
                             "resolved_authority_key": getattr(cite, "resolved_authority_key", None),
+                            # Same case or statute across sources; the self-citation is where
+                            # other sources' citations of this key lead (document_links).
+                            "authority": authorities.get(cite_id),
+                            "self_citation": cite_id == own_citation,
                             "unmatched_numeric_keys": getattr(cite, "unmatched_numeric_keys", []),
                             "matching_candidates": candidates.get(cite_id, []),
+                            "resolution": resolutions.get(cite_id, []),
                             "reference_style": index.reference_style,
                             "ambiguous": bool(candidates.get(cite_id)),
                             "year": getattr(cite, "year", None),
@@ -763,9 +788,10 @@ class ArtifactService:
                 signal.emit(IntelligenceEvent.ARTIFACT_REVIEWED, ArtifactReviewPayload(artifact_id, row.get("source_id") or "", row.get("revision", 0)))
         return result
 
-    def count_review_queue(self, issue_id, source_id="", entity_types=()):
+    def count_review_queue(self, issue_id, source_id="", entity_types=(), merge_mode="names"):
         """How many items a queue still has (counted separately so the next item shows first)."""
-        return {"remaining": self.get_review_queue(issue_id, source_id, entity_types=entity_types).get("remaining")}
+        return {"remaining": self.get_review_queue(issue_id, source_id, entity_types=entity_types,
+                                                   merge_mode=merge_mode).get("remaining")}
 
     def get_review_queue(self, issue_id, source_id="", **kwargs):
         from core.services.intelligence.artifact_review_queries import review_queue
@@ -895,12 +921,17 @@ class ArtifactService:
         self._knowledge_changed(entity_id, result)
         return result
 
-    def merge_suggestions(self, artifact_id):
-        """Same-type entities with similar names, best first, each with its reason."""
+    def merge_suggestions(self, artifact_id, mode="names"):
+        """Same-type entities with similar names (``mode="names"``) or meaning (``"meaning"``), best first."""
+        from core.services.intelligence import semantic_merge
         from core.services.intelligence.merge_suggestions import suggest
-        return {"items": [{"artifact_id": item["row"]["artifact_id"], "name": item["row"].get("exact_text") or "",
+        index = getattr(self, "entity_index", None)
+        found = (semantic_merge.suggest(self, index, artifact_id) if mode == semantic_merge.MODE_MEANING
+                 else suggest(self, artifact_id))
+        return {"mode": mode, "unavailable": semantic_merge.unavailable_reason(index) if mode == semantic_merge.MODE_MEANING else "",
+                "items": [{"artifact_id": item["row"]["artifact_id"], "name": item["row"].get("exact_text") or "",
                            "mentions": (item["row"].get("metadata") or {}).get("mention_count") or 0,
-                           "reason": item["reason"], "score": item["score"]} for item in suggest(self, artifact_id)]}
+                           "reason": item["reason"], "score": item["score"]} for item in found]}
 
     def set_entity_parent(self, artifact_id, parent_id=None):
         """Put an entity under a broader one (it stays its own entity); None removes it. Undoable."""
@@ -1081,6 +1112,11 @@ class ArtifactService:
         if not edge_type:
             raise ValueError("Edge type is required.")
         self._edge_types[edge_type] = dict(metadata or {})
+
+    def reading_list_passage_types(self) -> tuple:
+        """Registered passage families eligible for lexical Reading List retrieval."""
+        return tuple(identity for identity, spec in self._artifact_types.items()
+                     if spec.get("reading_list_passage") is True)
 
     def unregister_artifact_type(self, artifact_type, *, plugin_id):
         if (self._artifact_types.get(artifact_type) or {}).get("plugin_id") == plugin_id:

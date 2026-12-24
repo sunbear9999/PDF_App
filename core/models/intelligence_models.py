@@ -33,6 +33,7 @@ class ProcessingStage(str, Enum):
     ENTITY_LINKING = "entity_linking"
     CROSS_REFERENCES = "cross_references"
     ABBREVIATIONS = "abbreviations"
+    ENTITY_EMBEDDINGS = "entity_embeddings"
 
 
 class StageStatus(str, Enum):
@@ -404,6 +405,7 @@ class ArtifactQuery:
     block_types: List[str] = field(default_factory=list)
     exclude_entity_types: List[str] = field(default_factory=list)
     source_tags: List[str] = field(default_factory=list)   # project document tags (by name), any of them
+    research_focus: List[str] = field(default_factory=list)   # "focus" and/or "other" (★ research focuses)
 
 
 @dataclass(frozen=True)

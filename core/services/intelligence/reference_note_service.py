@@ -18,6 +18,9 @@ from core.services.intelligence.anchor_text_locator import find_occurrences
 from core.services.intelligence import selection_note_source
 
 
+PEEK_CHARS = 240
+
+
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
@@ -105,6 +108,10 @@ class ReferenceNoteService:
     def query_workspace_inbox(self, **query):
         from core.services.intelligence.workspace_inbox import query as read
         return read(self, **query)
+
+    def count_workspace_inbox(self, **query):
+        from core.services.intelligence.workspace_inbox import count
+        return count(self, **query)
 
     def prepare_workspace_import(self, items, **guards):
         from core.services.intelligence.workspace_inbox import prepare_import
@@ -195,7 +202,11 @@ class ReferenceNoteService:
                         annotation["artifact_id"], annotation["exact_text"], annotation["revision"],
                         annotation["source_id"], anchor["source_path"], annotation.get("locator") or {}).to_dict()}
 
-    def modify(self, annotation_id, command, *, expected_revision, expected_note_revision, expected_project, color=None):
+    def modify(self, annotation_id, command, *, expected_revision, expected_note_revision, expected_project, color=None, body=None):
+        """Guarded change to one linked note: ``delete``, ``color`` or ``body``.
+
+        Every command checks the project and both revisions first. ``delete`` returns a
+        ``restore`` record that ``restore`` accepts to undo it; ``body`` bumps the note revision."""
         db, pm = self.db, self.project_manager
         if db is None:
             raise ValueError("Open a project first.")
@@ -209,11 +220,21 @@ class ReferenceNoteService:
             note = db.get_artifact(note_id)
             if not note or note["revision"] != expected_note_revision:
                 raise ValueError("The note content changed. Refresh before modifying it.")
+            restore = None
             with transaction(db):
                 if command == "delete":
+                    restore = {"highlight": pm.get_highlight(row["storage_ref_id"]), "annotation_id": annotation_id,
+                               "note_id": note_id}
                     pm.db_annotations.delete_highlight_record(row["storage_ref_id"], commit=False)
                     for identity in (annotation_id, note_id):
                         db.save_artifact_revision(identity, field_changes={"status": "superseded"}, created_by="user")
+                    restore["revision"] = db.get_artifact(annotation_id)["revision"]
+                    restore["note_revision"] = db.get_artifact(note_id)["revision"]
+                elif command == "body":
+                    if not isinstance(body, str):
+                        raise ValueError("Note content must be text.")
+                    pm.db_annotations.update_highlight_note(row["storage_ref_id"], body, commit=False)
+                    db.save_artifact_revision(note_id, exact_text=body, created_by="user")
                 elif command == "color":
                     if not isinstance(color, str) or len(color) != 7 or color[0] != "#":
                         raise ValueError("Choose a valid highlight color.")
@@ -223,7 +244,33 @@ class ReferenceNoteService:
                 else:
                     raise ValueError("Unknown linked-note command.")
         self._notify(annotation_id, row["source_id"], expected_project)
-        return {"annotation_id": annotation_id}
+        return {"annotation_id": annotation_id, "restore": restore}
+
+    def restore(self, record, *, expected_project):
+        """Undo a ``modify(..., "delete")`` while nothing else has touched the note since."""
+        db, pm = self.db, self.project_manager
+        if db is None or not isinstance(record, dict) or not isinstance(record.get("highlight"), dict):
+            raise ValueError("Nothing to restore.")
+        with db._write_lock, getattr(pm, "db_lock", nullcontext()):
+            if tuple(expected_project) != self.project_identity:
+                raise ValueError("Project changed; the note cannot be restored.")
+            annotation, note = db.get_artifact(record["annotation_id"]), db.get_artifact(record["note_id"])
+            if (not annotation or not note or annotation["status"] != "superseded" or note["status"] != "superseded"
+                    or annotation["revision"] != record["revision"] or note["revision"] != record["note_revision"]
+                    or pm.get_highlight(record["highlight"]["id"])):
+                raise ValueError("The note changed after it was deleted; it cannot be restored automatically.")
+            with transaction(db):
+                pm.upsert_highlight(record["highlight"], commit=False)
+                for identity in (record["annotation_id"], record["note_id"]):
+                    db.save_artifact_revision(identity, field_changes={"status": "complete"}, created_by="user")
+        self._notify(record["annotation_id"], annotation["source_id"], expected_project)
+        return {"annotation_id": record["annotation_id"], "highlight_id": record["highlight"]["id"]}
+
+    def save_selection(self, selection, body="", *, expected_project, request_id):
+        """Save a new highlight from a viewer selection in one off-Qt call (no separate preview step)."""
+        preview = self.prepare_selection(selection)
+        return self.save({}, body, selection=selection, expected_token=preview["token"],
+                         expected_project=expected_project, request_id=request_id)
 
     def overlays(self, source_path, page_indices):
         """Bound drawing to requested pages; all storage reads stay off Qt."""
@@ -236,7 +283,8 @@ class ReferenceNoteService:
             if anchor and saved_hash == current_hash:
                 for span in anchor.get("spans") or []:
                     if span.get("page_index") in pages:
-                        output.append({"page": span["page_index"], "rects": span.get("rects") or [], "color": row.get("color")})
+                        output.append({"page": span["page_index"], "rects": span.get("rects") or [], "color": row.get("color"),
+                                       "highlight_id": row["id"], "preview": (row.get("note_content") or "")[:PEEK_CHARS]})
         return output
 
     def overlay_images(self, source_path, page_indices):

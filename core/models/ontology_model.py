@@ -22,6 +22,10 @@ class EntityType(str, Enum):
     CHART = "entity.chart"
     PERSON_ORG = "entity.person_org"
     LANGUAGE = "entity.language"
+    ASSUMPTION = "entity.assumption"
+    BENCHMARK = "entity.benchmark"
+    SECTION = "entity.section"
+    GAP = "entity.gap"
 
 class RelationType(str, Enum):
     BASIC = "relation.basic"
@@ -41,6 +45,12 @@ class RelationType(str, Enum):
     SIMILAR_TO = "relation.similar_to"
     AUTHORED_BY = "relation.authored_by"
     DATA_FLOW = "relation.data_flow"
+    REBUTS = "relation.rebuts"
+    SCOPES = "relation.scopes"
+    OPERATIONALIZES = "relation.operationalizes"
+    SUPERSEDES = "relation.supersedes"
+    SYNTHESIZES = "relation.synthesizes"
+    BLOCKS = "relation.blocks"
 
 class ViewType(str, Enum):
     GRAPH = "view.graph"

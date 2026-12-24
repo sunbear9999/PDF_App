@@ -350,7 +350,7 @@ class DeterministicExtractorService(QObject):
                     title_short = (entity.properties.get("title") or "")[:60]
                     self._bus.status_message_requested.emit(
                         f"New PDF may match saved citation \"{title_short}\" ({authors_str}). "
-                        f"Open Discovery dock → save that citation to link them.",
+                        f"Open the Intelligence dock (Citations) to link them.",
                         10000,
                     )
                     break

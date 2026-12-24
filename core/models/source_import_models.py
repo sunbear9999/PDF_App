@@ -15,6 +15,7 @@ class SourceImportRequest:
     citation: Dict[str, Any] = field(default_factory=dict)
     ocr_blocks: List[Dict[str, Any]] = field(default_factory=list)
     preferred_filename: str = ""
+    dedupe_by_provenance: bool = False
 
 
 @dataclass(frozen=True)

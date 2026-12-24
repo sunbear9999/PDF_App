@@ -51,6 +51,7 @@ class WorkspaceIntent(Enum):
     IMPORT_GRAPH = auto()
     SOURCE_FILTER = auto()
     SHOW_SOURCE_REFS = auto()
+    NODE_FOCUS = auto()
 
 
 @dataclass

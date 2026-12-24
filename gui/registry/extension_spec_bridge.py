@@ -29,6 +29,8 @@ _CONTEXT_MAP = {
 def bridge_plugin_extensions(
     plugin_registry: "PluginExtensionRegistry",
     action_registry: "ActionRegistry",
+    *,
+    plugin_id: str = "",
 ) -> None:
     """
     Read all WorkspaceContextMenuSpec entries from plugin_registry and
@@ -41,6 +43,8 @@ def bridge_plugin_extensions(
 
     # 1. Transfer direct ActionSpec registrations (new plugin API)
     for spec in plugin_registry.get_actions():
+        if plugin_id and spec.plugin_id != plugin_id:
+            continue
         try:
             action_registry.register(spec)
         except Exception as exc:
@@ -48,6 +52,8 @@ def bridge_plugin_extensions(
 
     # 2. Bridge legacy WorkspaceContextMenuSpec entries
     for spec in plugin_registry.get_workspace_context_menu_items():
+        if plugin_id and spec.plugin_id != plugin_id:
+            continue
         context_suffix = _CONTEXT_MAP.get(spec.context, f"workspace:{spec.context}")
         mount = f"context_menu:{context_suffix}"
 

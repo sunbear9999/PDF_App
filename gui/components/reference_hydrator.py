@@ -243,7 +243,10 @@ class ReferenceHydrator(QObject):
 
     def _disconnect(self):
         for signal, slot in self._signals:
-            signal.disconnect(slot)
+            try:
+                signal.disconnect(slot)
+            except (RuntimeError, TypeError):
+                pass  # the bus is already gone at app exit, or the slot was never connected
         self._signals.clear()
 
     def shutdown(self):

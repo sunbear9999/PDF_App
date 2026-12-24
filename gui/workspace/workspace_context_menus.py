@@ -26,7 +26,7 @@ def _inject_workspace_plugin_items(menu: QMenu, view, context_type: str) -> None
     ctx = ContextMenuContext(
         context_type=f"workspace:{context_type}",
         selected_ids=sel_nodes,
-        payload={"workspace_id": ws_id},
+        payload={"workspace_id": ws_id, "app_context": app_context, "parent": view},
         event_bus=bus,
     )
     for spec in specs:
@@ -44,58 +44,11 @@ def _inject_workspace_plugin_items(menu: QMenu, view, context_type: str) -> None
         if spec.callback:
             action.triggered.connect(lambda checked=False, cb=spec.callback, c=ctx: cb(c))
 
-def build_ai_menu(view, parent_widget):
-    menu = QMenu("🤖 AI Tools", parent_widget)
-    menu.setTitle("🤖 AI Tools")
-
-    ai_enabled = False
-    try:
-        llm = view._llm()
-        ai_enabled = llm.ai_enabled if llm else False
-    except Exception:
-        pass
-
-    if not ai_enabled:
-        disabled_action = menu.addAction("⚠️ AI Not Installed")
-        disabled_action.setEnabled(False)
-        menu.setEnabled(False)
-        menu.setToolTip("Run the installer to download local AI models.")
-        return menu
-
-    ctx = getattr(view, "_ctx", None)
-    registry = getattr(ctx, "workspace_ai_tools_registry", None) if ctx else None
-
-    if registry:
-        bus = EventBus.get_instance()
-        tools = list(registry.iter_mount("workspace_context_menu"))
-
-        for tool in tools:
-            action = menu.addAction(tool.label)
-            action.setToolTip(tool.description)
-
-            # 3. Fire the true Phase 4 intent, capturing the current selection!
-            action.triggered.connect(
-                lambda checked=False, t_id=tool.id: bus.run_ai_tool.emit(
-                    WorkspaceEvent.RUN_AI_TOOL,
-                    WorkspaceEventPayload(
-                        tool_id=t_id,
-                        workspace_id=view.current_workspace_id,
-                        selected_ids=[n.node_id for n in view._selected_nodes()],
-                    ),
-                )
-            )
-    else:
-        # Failsafe if the registry hasn't mounted yet
-        disabled_action = menu.addAction("⚠️ Tool Registry Missing")
-        disabled_action.setEnabled(False)
-
-    return menu
-
 def workspace_toolbar_stylesheet(theme):
     return f"""
         QFrame#WorkspaceToolbar {{ background-color: {theme['bg_panel']}; border: 1px solid {theme['border']}; border-radius: 8px; }}
         QLabel {{ color: {theme['text_main']}; font-weight: bold; }}
-        QComboBox {{ background-color: {theme['bg_input']}; color: {theme['text_main']}; border: 1px solid {theme['border']}; padding: 4px; border-radius: 4px; font-weight: bold; min-width: 150px; }}
+        QComboBox {{ background-color: {theme['bg_input']}; color: {theme['text_main']}; border: 1px solid {theme['border']}; padding: 2px 4px; border-radius: 4px; font-weight: bold; }}
         QComboBox QAbstractItemView {{ background-color: {theme['bg_panel']}; color: {theme['text_main']}; }}
         QComboBox QAbstractItemView::item {{ background-color: {theme['bg_panel']}; color: {theme['text_main']}; padding: 4px; }}
         QComboBox QAbstractItemView::item:selected {{ background-color: {theme['accent']}; color: #ffffff; }}
@@ -161,6 +114,8 @@ def build_node_context_menu(view, parent_widget, node, selected_nodes, connect_s
     manage_tags_action = menu.addAction("🏷️ Manage Tags")
     cite_action = menu.addAction("📋 Copy In-Text Citation")
     connect_action = menu.addAction("🔗 Connect to Selected Node") if connect_source else None
+    from gui.workspace import source_jump
+    source_jump.add_menu_items(menu, view, node)
 
     # Source node: filter workspace to connected nodes + view metrics
     if getattr(node, "entity_type", "") == "entity.source":
@@ -186,6 +141,14 @@ def build_node_context_menu(view, parent_widget, node, selected_nodes, connect_s
             metrics_action.setEnabled(False)
         menu.addSeparator()
 
+    _add_claim_todo_menu(menu, view, node)
+    from gui.workspace.mention_expansion import add_menu_items as add_mention_items
+    add_mention_items(menu, view, node)
+    from gui.workspace.board_sources import add_menu_items as add_source_items
+    add_source_items(menu, view, node)
+    from gui.workspace import argument_focus, board_health_dialog, evidence_finder, section_outline
+    for add_items in (evidence_finder.add_menu_items, argument_focus.add_menu_items, section_outline.add_menu_items, board_health_dialog.add_menu_items):
+        add_items(menu, view, node)
     remove_action = menu.addAction("🗑️ Remove Selected from Workspace")
     delete_highlight_action = menu.addAction("Manage source note / refresh workspace copy…") if node.highlight_id else None
     declutter_action = menu.addAction("🧹 Declutter Selected Node")
@@ -198,12 +161,45 @@ def build_node_context_menu(view, parent_widget, node, selected_nodes, connect_s
     return menu, edit_action, color_action, manage_tags_action, cite_action, connect_action, delete_highlight_action, declutter_action
 
 
+def _add_claim_todo_menu(menu, view, node):
+    """☐ Add to To-do ▸ presets: the claim goes under Evidence to find with the preset's sub-steps."""
+    ctx = getattr(view, "_ctx", None)
+    text = (getattr(node, "note", "") or getattr(node, "quote", "") or "").strip()
+    if getattr(ctx, "todo_service", None) is None or not text or getattr(node, "entity_type", "") == "entity.source":
+        return
+    from gui.components.todo_add import add_to_todo
+    from gui.components.todo_requests import claim_preset_labels, claim_request
+
+    def request(preset):
+        return claim_request(getattr(node, "node_id", "") or "", text, preset=preset,
+                             path=getattr(node, "pdf_path", "") or "", source_id=getattr(node, "source_id", "") or "",
+                             page=getattr(node, "page_num", None))
+
+    sub = menu.addMenu("☐ Add to To-do")
+    sub.setToolTip("Keep this claim under Evidence to find, with steps for the kind of evidence you want.")
+    for preset in claim_preset_labels():
+        sub.addAction(preset).triggered.connect(
+            lambda _=False, p=preset: add_to_todo(ctx, request(p), parent=view))
+    sub.addSeparator()
+    sub.addAction("Choose group and note…").triggered.connect(
+        lambda _=False: add_to_todo(ctx, request(""), interactive=True, parent=view))
+
+
 def build_edge_context_menu(view, parent_widget, edge):
     menu = QMenu(parent_widget)
     details_action = menu.addAction("ⓘ Connection Details")
     menu.addSeparator()
-    type_action = menu.addAction("⇄ Change Connection Type")
+    type_action = menu.addAction("✎ Edit Connection…")
+    type_action.setToolTip("Type, strength, description and direction in one place.")
     attrs_action = menu.addAction("⚙️ Edit Connection Attributes")
+    attrs_action.setVisible(False)  # same editor as above; kept for the returned tuple
+    from gui.workspace import edge_style
+    if edge_style.is_suggestion(edge):
+        from gui.workspace.connection_editor import dismiss_suggestion, keep_suggestion
+        menu.addSeparator()
+        menu.addAction("✓ Keep Suggested Link").triggered.connect(lambda: keep_suggestion(view, edge))
+        menu.addAction("✕ Dismiss Suggested Link").triggered.connect(lambda: dismiss_suggestion(view, edge))
+        menu.addSeparator()
     edit_action = menu.addAction("✏️ Edit Connection Text")
     color_action = menu.addAction("🎨 Change Line Color")
     weight_action = menu.addAction("📏 Change Line Weight")
@@ -222,7 +218,7 @@ def build_canvas_context_menu(view, parent_widget):
 
     # Add saved citation sources as workspace nodes
     add_source_action = menu.addAction("📌 Add Source from Library…")
-    add_source_action.triggered.connect(lambda: _open_source_picker(view))
+    add_source_action.triggered.connect(lambda: _source_picker(view))
 
     analysis_menu = menu.addMenu("Related to Tag")
 
@@ -234,7 +230,6 @@ def build_canvas_context_menu(view, parent_widget):
             if tag_name:
                 tag_sub = analysis_menu.addMenu(f"'{tag_name}'")
                 tag_sub.addAction("🔍 Find Relatives").triggered.connect(lambda checked, t=tag_name: view.trigger_find_tag_relatives(t))
-                tag_sub.addAction("⚖️ Find Opposing Views").triggered.connect(lambda checked, t=tag_name: view.trigger_tag_opposing_views(t))
     else:
         analysis_menu.addAction("No tags created yet").setEnabled(False)
 
@@ -242,96 +237,6 @@ def build_canvas_context_menu(view, parent_widget):
     menu.addMenu(build_ai_menu(view, menu))
     _inject_workspace_plugin_items(menu, view, "canvas")
     return menu, declutter_action
-
-
-def _open_source_picker(view):
-    """Open a dialog listing saved citation sources and add selected ones to workspace."""
-    from PySide6.QtWidgets import (QDialog, QVBoxLayout, QListWidget, QListWidgetItem,
-                                   QDialogButtonBox, QLabel, QLineEdit, QAbstractItemView)
-    import uuid as _uuid
-
-    ctx = getattr(view, "_ctx", None)
-    pm = view._pm()
-    db = getattr(pm, "db_graph", None) if pm else None
-    if not db:
-        return
-
-    entities = db.get_entities_by_type("entity.source")
-    sources = [e for e in entities if e.properties.get("citation_key")]
-    if not sources:
-        from PySide6.QtWidgets import QMessageBox
-        QMessageBox.information(view, "No Sources", "No citation sources saved yet. Extract citations from the Discovery dock first.")
-        return
-
-    dlg = QDialog(view)
-    dlg.setWindowTitle("Add Source to Workspace")
-    dlg.setMinimumSize(480, 400)
-    layout = QVBoxLayout(dlg)
-
-    layout.addWidget(QLabel("Select one or more saved sources to add as workspace nodes:"))
-
-    search = QLineEdit()
-    search.setPlaceholderText("Filter sources…")
-    layout.addWidget(search)
-
-    lst = QListWidget()
-    lst.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
-
-    def _populate(filter_text=""):
-        lst.clear()
-        for ent in sources:
-            title = ent.properties.get("title") or ent.properties.get("citation_key", "")
-            authors = ", ".join(ent.properties.get("authors") or [])[:60]
-            year = ent.properties.get("year", "")
-            display = f"{title[:60]}"
-            if authors or year:
-                display += f"  —  {authors} ({year})"
-            if filter_text and filter_text.lower() not in display.lower():
-                continue
-            item = QListWidgetItem(display)
-            item.setData(256, ent)
-            lst.addItem(item)
-
-    _populate()
-    search.textChanged.connect(_populate)
-    layout.addWidget(lst)
-
-    btns = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-    btns.accepted.connect(dlg.accept)
-    btns.rejected.connect(dlg.reject)
-    layout.addWidget(btns)
-
-    if dlg.exec() != QDialog.DialogCode.Accepted:
-        return
-
-    selected = lst.selectedItems()
-    if not selected:
-        return
-
-    entities_to_add = []
-    for item in selected:
-        ent = item.data(256)
-        props = ent.properties
-        title = props.get("title") or props.get("citation_key", "")
-        authors = ", ".join(props.get("authors") or [])
-        year = props.get("year", "")
-        label = f"{authors} ({year}). {title}" if authors else f"({year}) {title}"
-        entities_to_add.append({
-            "id": ent.id,
-            "type": "entity.source",
-            "text": label[:120],
-            "title": title,
-            "authors": authors,
-            "year": year,
-            "journal": props.get("journal", ""),
-            "citation_key": props.get("citation_key", ""),
-            "in_project": props.get("in_project", False),
-        })
-
-    view.bus.workspace_action_requested.emit(
-        WorkspaceIntent.IMPORT_GRAPH,
-        WorkspacePayload(extra={"graph": {"entities": entities_to_add, "relations": []}}),
-    )
 
 
 def _open_source_metrics_for_node(pdf_path: str, view) -> None:
@@ -392,3 +297,14 @@ def _open_source_metrics_for_node(pdf_path: str, view) -> None:
                     dlg.show()
 
     bus.source_eval_state_changed.connect(_on_complete)
+
+
+def build_ai_menu(view, parent_menu):
+    """The 🤖 submenu in every right-click menu: the registered generative tools (``ai_tools``)."""
+    from gui.workspace import ai_tools
+    return ai_tools.build_menu(view, parent_menu)
+
+
+def _source_picker(view):
+    from gui.workspace.source_picker import open_source_picker
+    return open_source_picker(view)

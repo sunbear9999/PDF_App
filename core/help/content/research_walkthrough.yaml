@@ -1,0 +1,808 @@
+# =============================================================================
+# Papyrus — Guided Research Walkthrough Copy File
+# =============================================================================
+#
+# All user-facing wording for the Guided Research Walkthrough lives in this
+# single file. You can edit any sentence, checklist item, tip, or button label
+# here without touching Python or Qt code. Restart Papyrus (or reopen the
+# walkthrough) to see your changes.
+#
+# BEST APPS TO EDIT THIS FILE (smoother than VS Code for prose editing):
+#   - Linux:   GNOME Text Editor, gedit, Kate, or Mousepad
+#              (enable "Highlight: YAML" and "Show line numbers" if available)
+#   - Windows: Notepad++ (free, clean syntax highlighting, safe UTF-8 saving)
+#   - macOS:   CotEditor or BBEdit (or TextEdit in Plain Text mode)
+#   - Avoid:   Microsoft Word / LibreOffice Writer / Google Docs (they add smart
+#              quotes and break indentation).
+#
+# THREE QUICK YAML RULES:
+#   1. Use SPACES for indentation (never Tab) — keep items aligned as shown.
+#   2. Multi-line paragraphs start with a pipe character:  body: |
+#   3. If a single-line value contains a colon (: ), wrap it in double quotes.
+#
+# IMPORTANT:
+#   - Do not rename `id`, `target_id`, or `before_actions` type keys unless
+#     you also update the matching UI anchor in code.
+#   - Approved `before_actions` types:
+#       open_dock, select_tab, focus_widget, scroll_to_target, show_status
+#     open_dock and select_tab never open anything for the reader: Papyrus first
+#     highlights the button or tab that does it and waits for the reader to click it.
+#   - `advance` (on a hook or a `then` item) says when its highlight moves on:
+#       next_button (default; the reader presses Got it / Next)
+#       click       (the reader clicks the highlighted control)
+#       type        (the reader types into the highlighted box)
+#   - `then` lists further highlights shown after the hook's own, in order.
+# =============================================================================
+
+version: "1.0"
+id: core.walkthrough.research
+title: "Guided Research Walkthrough"
+subtitle: "A human-led workflow for deep, verifiable academic research"
+
+disclaimer_title: "Before you start — honest expectations"
+disclaimer: |
+  Papyrus is designed to make human-led research less frustrating.
+  **It will not write the paper for you.**
+
+  Strong research still takes hours of careful reading, thinking, and checking
+  primary sources. Whenever a Papyrus tool surfaces candidates—search terms,
+  reading ranges, entities, connections, claims, or citations—treat them as
+  *leads to inspect*, not as finished answers. Always  use the built in buttons to jump to the passage,
+  read the paragraph yourself, and verify before accepting or citing.
+
+example_topic_label: "Need an example topic to practice with?"
+example_topic: |
+  **Sample question:** How did early 20th-century public libraries shape
+  immigrant civic participation in North American cities?
+
+  **Starter concepts:** `public libraries`, `civic participation`,
+  `immigration`, `Americanization`
+
+  **Counter-angle to test early:** `assimilation pressure`, `gatekeeping`,
+  `excluded neighborhoods`, `linguistic barriers`
+
+labels:
+  show_where: "Show me where"
+  show_where_unavailable: "That panel isn't open right now: {reason}"
+  show_where_hint: "Optional — highlights the control without locking you in."
+  prev: "← Back"
+  next: "Next →"
+  finish: "Mark Complete"
+  reset: "Reset"
+  reset_title: "Reset Walkthrough"
+  reset_confirm: "Reset your saved walkthrough step and checklist ticks?"
+  ai_off_badge: "AI is off — manual workflow shown"
+  habit_heading: "Research habit"
+  contradiction_heading: "Look for contradictions"
+  loop_heading: "Continuing research loop"
+  checklist_heading: "Try this"
+  hooks_heading: "Interactive shortcuts (optional)"
+  hook_ai_required: "Enable a model in AI Setup to use this shortcut."
+  tip_heading: "Tip"
+  progress_fmt: "Step {current} of {total}"
+  checklist_progress_fmt: "{done}/{total} checked"
+  completed_title: "Walkthrough finished"
+  completed_body: |
+    You now have the full rhythm: frame → search → import → map → challenge →
+    read closely → iterate → synthesize → draft with verified pinpoints.
+    Keep this dock handy whenever you start a new project or loop back for
+    another round of sources.
+  jump_tooltip: "Jump directly to any step"
+  got_it: "Got it"
+
+steps:
+  # ---------------------------------------------------------------------------
+  # Step 0 — Framing & Disclaimer
+  # ---------------------------------------------------------------------------
+  - id: intro
+    short_title: "Starting Disclaimer"
+    title: "Before You Begin"
+    habit: "Treat the software as a careful research assistant, never as the author."
+    body: |
+      This walkthrough helps you take a blank question to a drafted paper with
+      using real quotes from high-quality sources. It focuses on basic research tools and skips
+      power-user tools so you can get real work done right away.
+
+      You can **jump to any step**, leave and return across multiple sessions,
+      and dismiss this panel at any time. Your current step and checked items
+      are saved automatically.
+    checklist:
+      - id: read_disclaimer
+        label: "I understand Papyrus finds candidates; I read and verify them."
+      - id: know_can_skip
+        label: "Pick a real topic of your own (or expand the example above)."
+    tip: "Good papers should loop through Steps 5–9 more than once."
+
+  # ---------------------------------------------------------------------------
+  # Step 1 — Frame Your Question
+  # ---------------------------------------------------------------------------
+  - id: frame_question
+    short_title: "1. Frame Question"
+    title: "Frame Your Question & Initial Scope"
+    habit: "A narrow question is more effective than a broad topic."
+    body: |
+      Create or open a **project** (`.pdfproj`) so all sources, notes, and
+      discoveries live together in one place.
+
+      Then open **Scratchpad** and write down:
+      1. One or two specific questions you are trying to answer.
+      2. Three to five core concepts related to your question.
+      3. Any concepts or questions that are beyond the scope of your question, so you won't get distracted later.
+    checklist:
+      - id: open_project
+        label: "Create or open a .pdfproj project."
+      - id: write_question
+        label: "Write 1–2 focused questions in Scratchpad."
+      - id: write_scope
+        label: "Note 3–5 starter concepts and what is out of scope."
+    tip: "Your question will probably sharpen after you read your first three sources—update it openly."
+    target_id: toolbar.project_btn
+    before_actions: []
+    hooks:
+      - id: show_project_btn
+        label: "Show me: Project menu"
+        target_id: toolbar.project_btn
+        spotlight_text: |
+          Click **Project** to create a new `.pdfproj` file or open an existing one.
+      - id: open_scratchpad
+        label: "Open Scratchpad"
+        target_id: dock.scratchpads
+        spotlight_text: |
+          Jot your 1–2 focused questions, starter concepts, and what is out of scope here.
+        before_actions:
+          - type: open_dock
+            dock_id: scratchpads
+
+  # ---------------------------------------------------------------------------
+  # Step 2 — Search Terms
+  # ---------------------------------------------------------------------------
+  - id: search_terms
+    short_title: "2. Search Terms"
+    title: "Build Search Terms (Manual or AI-Assisted)"
+    habit: "Don't just look for sources that agree with a certain view, look for a wide variety of perspectives"
+    body: |
+      Open **Research Assistant → Search**. You have **two ways** to build search
+      terms—use whichever fits your session (or combine both):
+
+      1. **Formulate your own terms (no AI needed):** Type keywords, `"exact phrases"`,
+         and `AND` / `OR` pairs directly into the **Quick Manual Search** bar at the top,
+         then click **JSTOR**, **Scholar**, **News**, or **Custom**.
+      2. **Optional AI Query Generator:** Describe your goal in plain language, slide
+         **Search cards (1–12)** to choose how many cards you want, and click
+         **Generate Search Terms**. You can even ask for a split—for example, set the
+         slider to **5** and ask for *"3 queries on my main focus and 2 specifically
+         looking for opposing sources or critiques."* **AI generated keywords won't always return useful results.
+         it is reccomended you ask for keywords for multiple angles of your argument instead of one prompt covering all.
+         This makes it more likely you will find relevant sources.**
+
+      Either way, include older terminology, synonyms, and competing framings so your
+      search doesn't miss whole schools of thought. *AI-assisted keyword generation can help with this*
+    contradiction_tip: |
+      Add at least one query aimed at critics or counter-evidence (for example:
+      `critique`, `failure`, `debate`, `reassessment`, or an opposing term).
+    ai_off_note: |
+      AI is currently off, so the **AI Query Generator** controls are paused—the
+      **Write Your Own Search Terms** bar above still opens JSTOR, Google Scholar, and
+      your Custom URL directly. Pair terms with `AND`, `OR`, and `"exact phrases"`.
+    checklist:
+      - id: open_search
+        label: "Open Research Assistant → Search."
+      - id: craft_queries
+        label: "Build 3–5 search queries (manually or with the AI slider), including opposing angles."
+      - id: save_good_terms
+        label: "Copy or jot your strongest queries into your Scratchpad."
+    target_id: research.search_tab
+    before_actions:
+      - type: open_dock
+        dock_id: research
+      - type: select_tab
+        dock_id: research
+        tab_index: 3
+    hooks:
+      - id: show_manual_search
+        label: "Show me: Write my own terms"
+        target_id: search.manual_input
+        advance: type
+        spotlight_text: |
+          **Type your search terms here** (works with AI off): keywords,
+          `"exact phrases"`, and `AND` / `OR` pairs.
+        then:
+          - target_id: search.manual_bar
+            text: |
+              Now click **JSTOR**, **Scholar**, **News**, or **Custom** to run those terms
+              in your browser.
+            advance: click
+        before_actions:
+          - type: open_dock
+            dock_id: research
+          - type: select_tab
+            dock_id: research
+            tab_index: 3
+      - id: show_ai_slider
+        label: "Show me: Query count slider"
+        target_id: search.term_count_slider
+        ai_only: true
+        spotlight_text: |
+          Drag to choose **1–12 search cards**—for example, set **5** and ask for
+          3 main-focus queries and 2 targeting opposing views. You may get better results if you split your topic
+          into multiple seperate prompts.
+        before_actions:
+          - type: open_dock
+            dock_id: research
+          - type: select_tab
+            dock_id: research
+            tab_index: 3
+      - id: show_ai_goal
+        label: "Show me: Generate terms with AI"
+        target_id: search.input_goal
+        ai_only: true
+        advance: type
+        spotlight_text: |
+          **AI-assisted path:** Describe your topic here and the mix you want (for
+          example, main focus vs. opposing views).
+        then:
+          - target_id: search.btn_generate
+            text: |
+              Press **Generate Search Terms**. Cards appear in the scrollable area below.
+            advance: click
+        before_actions:
+          - type: open_dock
+            dock_id: research
+          - type: select_tab
+            dock_id: research
+            tab_index: 3
+
+  # ---------------------------------------------------------------------------
+  # Step 3 — Find Credible Sources
+  # ---------------------------------------------------------------------------
+  - id: find_sources
+    short_title: "3. Find Sources"
+    title: "Locate Credible Sources (Start Small)"
+    habit: "Five strong, relevant sources beat forty unread downloads."
+    body: |
+      Launch your **JSTOR** or **Google Scholar** searches from the Search tab.
+      Before downloading a PDF, quickly check:
+      - **Peer review / publisher:** university press, refereed journal, or primary archive?
+      - **Date & context:** foundational classic or recent reassessment?
+      - **Abstract & references:** does it directly address your question—or just mention a keyword in passing?
+
+      Aim for **3–5 core sources** to start, ideally representing more than one perspective.
+      Don't download the first source you see, skim the abstract to ensure it's relevant first.
+    contradiction_tip: |
+      Try to include at least one source whose conclusion surprises you or
+      pushes back against your initial assumption.
+    checklist:
+      - id: open_db_link
+        label: "Run at least one JSTOR or Google Scholar search."
+      - id: vet_sources
+        label: "Check author, date, venue, and abstract before saving."
+      - id: starter_set
+        label: "Save 3–5 strong core PDFs (you can add more after reading)."
+    target_id: search.manual_bar
+    before_actions:
+      - type: open_dock
+        dock_id: research
+      - type: select_tab
+        dock_id: research
+        tab_index: 3
+    hooks:
+      - id: show_db_links
+        label: "Show me: JSTOR / Scholar links"
+        target_id: search.manual_bar
+        spotlight_text: |
+          Run queries straight from the manual bar or from any generated search card below it.
+        before_actions:
+          - type: open_dock
+            dock_id: research
+          - type: select_tab
+            dock_id: research
+            tab_index: 3
+
+  # ---------------------------------------------------------------------------
+  # Step 4 — Import & Prepare
+  # ---------------------------------------------------------------------------
+  - id: import_prepare
+    short_title: "4. Import & Check"
+    title: "Import & Prepare Your Sources"
+    habit: "Verify text quality first so later tools don't miss half a book."
+    body: |
+      Click **Project → Add PDF to Project…** (or drag files into the Document
+      Explorer). Open one PDF in the **Source Viewer** to confirm text is
+      selectable. If a PDF is a scanned image, run **OCR** before analyzing.
+      (If a source is scanned, the app should automatically prompt OCR)
+
+      Then open **Intelligence → Overview** to check which processing stages
+      have finished and run anything missing.
+
+      **Check each source's quality score.** Right-click a document in the **Document Explorer** and choose **📊 View Source Metrics**. Papyrus scores the source from 0 to 100 using offline reference lists, and shows every point it gave or took away:
+      - **Venue (up to 60):** the journal's SCImago rank (Q1 = 60, Q2 = 45, Q3 = 30, Q4 = 15), or 45 if it is listed in the DOAJ open-access directory.
+      - **DOI found (15), reference list present (15), PDF metadata present (10).**
+      - **Penalties:** −50 if the journal is on the Stop Predatory Journals list; up to −30 if the source cites retracted papers or predatory journals; and the score drops to **0** if the source itself appears in Retraction Watch.
+
+      **The score is not a verdict on quality.** A high score only means the source came out of a ranked journal with complete records; it does not mean its argument is right. A low score is normal for books, reports, archives, newspapers, and other primary sources, which have no journal or DOI to look up. Use the score to *verify further* and to **weed out known bad sources** (retracted papers, predatory journals), not to rank what you read. If Papyrus missed the DOI or journal, type them in and press **Re-score**.
+    checklist:
+      - id: add_pdfs
+        label: "Import your 3–5 starter PDFs into the project."
+      - id: check_ocr
+        label: "Verify text is selectable (run OCR on any scanned PDF)."
+      - id: check_overview
+        label: "Check Intelligence → Overview for processing status."
+      - id: check_source_metrics
+        label: "Right-click each source → View Source Metrics; read why it scored as it did and drop any flagged as retracted or predatory."
+    tip: "Background extraction is runs locally, it may take a few minutes to complete"
+    target_id: dock.intelligence
+    before_actions:
+      - type: open_dock
+        dock_id: intelligence
+      - type: select_tab
+        dock_id: intelligence
+        view_id: overview
+    hooks:
+      - id: show_add_pdf
+        label: "Show me: Add PDFs"
+        target_id: toolbar.project_btn
+        spotlight_text: |
+          Click **Project → Add PDF to Project…** (or drag PDFs into the Document Explorer).
+      - id: show_source_metrics
+        label: "Show me: Source quality score"
+        target_id: dock.explorer
+        spotlight_text: |
+          **Right-click a document** here and choose **📊 View Source Metrics**. The report lists each point the source gained or lost (venue rank, DOI, references, predatory or retraction flags). Treat it as a prompt to check further, not as a quality guarantee.
+      - id: show_overview
+        label: "Open Intelligence → Overview"
+        target_id: dock.intelligence
+        spotlight_text: |
+          Check which local processing stages have finished and run anything missing.
+        before_actions:
+          - type: open_dock
+            dock_id: intelligence
+          - type: select_tab
+            dock_id: intelligence
+            view_id: overview
+
+  # ---------------------------------------------------------------------------
+  # Step 5 — Reading List & Cited Leads
+  # ---------------------------------------------------------------------------
+  - id: reading_list
+    short_title: "5. Reading List"
+    title: "Find High-Density Ranges & Source Leads"
+    habit: "Start reading where concepts intersect—and follow real footnotes."
+    body: |
+      Open **Intelligence → Reading list**. Add 2–4 core concepts. Press the star to save these concepts as research focuses (or click
+      **Load ★ focuses** once you star key entities) and press **Build list**.
+
+      Look at two outputs:
+      - **Suggested reading ranges:** the shortest page stretches covering the most concepts.
+      - **Cited works worth finding:** sources your authors keep leaning on. Send strong leads straight to your **To find** list.
+
+      *Human-in-the-loop:* A range suggestion is a **reading target**, not a
+      summary. Click **Jump to Source** and read the full pages carefully. You may need to read pages outside the suggested range to understand the full context
+    ai_off_note: |
+      Reading list works locally **without** a chat model. Entity matching and
+      cited follow-up sources are deterministic. Only the "General" (by meaning)
+      checkbox needs an embedding model set up in AI Setup.
+    checklist:
+      - id: add_concepts
+        label: "Add 2–4 concepts in Reading list and click Build list."
+      - id: check_ranges
+        label: "Inspect the top suggested page range and click Jump to Source."
+      - id: save_to_find
+        label: "Send 2–3 promising cited works to the To find scratchpad."
+    target_id: reading_list.run_btn
+    before_actions:
+      - type: open_dock
+        dock_id: intelligence
+      - type: select_tab
+        dock_id: intelligence
+        view_id: reading_list
+    hooks:
+      - id: show_rl_concepts
+        label: "Show me: Concept boxes"
+        target_id: reading_list.concepts
+        spotlight_text: |
+          Add 2–4 concepts here (or load your starred ★ research focuses).
+        before_actions:
+          - type: open_dock
+            dock_id: intelligence
+          - type: select_tab
+            dock_id: intelligence
+            view_id: reading_list
+      - id: show_rl_run
+        label: "Show me: Build list"
+        target_id: reading_list.run_btn
+        spotlight_text: |
+          Click **Build list** to find dense covering page ranges and cited works worth finding.
+        before_actions:
+          - type: open_dock
+            dock_id: intelligence
+          - type: select_tab
+            dock_id: intelligence
+            view_id: reading_list
+
+  # ---------------------------------------------------------------------------
+  # Step 6 — Discover New Concepts & Triage
+  # ---------------------------------------------------------------------------
+  - id: discover_concepts
+    short_title: "6. Discover New Concepts"
+    title: "Surface Concepts & Perspectives You Missed"
+    habit: "Not every lead is worth following. Choose what to chase and ignore carefully, based on your original research question."
+    body: |
+      Open **Intelligence → People & Places** (and peek at **Explore**,
+      **Citations**, and **Notes**). Look for recurring actors, institutions,
+      debates, statutes, or footnote leads you never thought to search for.
+
+      *Human-in-the-loop:* Automated extraction produces **candidates**, not
+      truth. Before you **Verify**, **Merge**, or **Reject** any entity or
+      citation match, click **Jump to Source** and read the surrounding paragraph.
+
+      **Choose carefully:** Not every interesting topic belongs in *this*
+      paper. Mark promising leads to investigate next, and explicitly park or
+      ignore tangents that pull you off your research question.
+    loop_note: |
+      When you spot a genuinely important new concept, star it as a **Research
+      Focus (★)** so it feeds straight back into your next Reading list run.
+    checklist:
+      - id: scan_entities
+        label: "Scan People & Places / Explore for at least 2 unexpected concepts."
+      - id: verify_one
+        label: "Jump to Source and read the paragraph before verifying/merging/rejecting an item."
+      - id: triage_leads
+        label: "Decide 1–2 leads worth chasing and 1 tangent to ignore for now."
+    target_id: dock.intelligence
+    before_actions:
+      - type: open_dock
+        dock_id: intelligence
+      - type: select_tab
+        dock_id: intelligence
+        view_id: entities
+    hooks:
+      - id: open_entities
+        label: "Open People & Places"
+        target_id: dock.intelligence
+        spotlight_text: |
+          Scan recurring people, places, and organizations. Click **Jump to Source** before verifying, merging, or rejecting.
+        before_actions:
+          - type: open_dock
+            dock_id: intelligence
+          - type: select_tab
+            dock_id: intelligence
+            view_id: entities
+      - id: open_citations
+        label: "Open Citations"
+        target_id: dock.intelligence
+        spotlight_text: |
+          Check bibliography entries and footnote leads your authors rely on—decide what to chase vs. ignore.
+        before_actions:
+          - type: open_dock
+            dock_id: intelligence
+          - type: select_tab
+            dock_id: intelligence
+            view_id: citations
+
+  # ---------------------------------------------------------------------------
+  # Step 7 — Hunt for Contradictions
+  # ---------------------------------------------------------------------------
+  - id: hunt_contradictions
+    short_title: "7. Contradictions"
+    title: "Actively Hunt for Contradictions & Tensions"
+    habit: "Strong papers explain disagreements instead of cherry-picking quotes."
+    body: |
+      Use Papyrus's Intelligence tabs to look for **friction, exceptions, and
+      competing accounts** across your sources:
+      - **Claims & Evidence:** filter by role (`counterclaim`, `limitation`, vs. `claim`/`evidence`) to compare opposing arguments side by side.
+      - **Timeline:** compare dates and sequences for conflicting accounts of the same event. *(Co-mention does not prove participation—always read the sentence.)*
+      - **Entity Network / Graph:** look for unexpected or competing connections between the same people, groups, and concepts.
+      - **Reading list:** pair a core concept with a contested term to jump straight to pages where sources collide.
+
+      *Human-in-the-loop:* A proposed link or claim label can be wrong. Verify
+      the exact passage before treating any contradiction—or agreement—as real.
+      Just because a claim doesn't appear in intelligence dock doesn't mean a source doesn't make it. Look through sources independently too.
+    contradiction_tip: |
+      Ask yourself: "What is the strongest evidence *against* my current view?"
+      If your notes only agree with you, you haven't searched hard enough yet.
+    ai_off_note: |
+      All four Intelligence checks above run locally without AI. If you turn AI
+      on later, **Research Assistant → Chat** can also help surface candidate
+      disagreements—always verify every quote it points to.
+    checklist:
+      - id: filter_claims
+        label: "Open Claims & Evidence and check counterclaims or limitations."
+      - id: check_timeline_network
+        label: "Check Timeline or Entity Network for competing dates/connections."
+      - id: record_tension
+        label: "Write down at least one real tension or contradiction after reading the source."
+    target_id: dock.intelligence
+    before_actions:
+      - type: open_dock
+        dock_id: intelligence
+      - type: select_tab
+        dock_id: intelligence
+        view_id: claims
+    hooks:
+      - id: open_claims
+        label: "Open Claims & Evidence"
+        target_id: dock.intelligence
+        spotlight_text: |
+          Filter by **counterclaim** or **limitation** to spot disagreements—always read the source paragraph to verify.
+        before_actions:
+          - type: open_dock
+            dock_id: intelligence
+          - type: select_tab
+            dock_id: intelligence
+            view_id: claims
+      - id: open_timeline
+        label: "Open Timeline"
+        target_id: dock.intelligence
+        spotlight_text: |
+          Compare dates and sequences across sources for conflicting accounts of the same event.
+        before_actions:
+          - type: open_dock
+            dock_id: intelligence
+          - type: select_tab
+            dock_id: intelligence
+            view_id: timeline
+      - id: open_network
+        label: "Open Entity Network"
+        target_id: dock.intelligence
+        spotlight_text: |
+          Look for competing or unexpected connections between the same people, groups, and concepts.
+        before_actions:
+          - type: open_dock
+            dock_id: intelligence
+          - type: select_tab
+            dock_id: intelligence
+            view_id: network
+
+  # ---------------------------------------------------------------------------
+  # Step 8 — Read Closely & Iterate
+  # ---------------------------------------------------------------------------
+  - id: read_iterate
+    short_title: "8. Read & Iterate"
+    title: "Read Closely, Annotate & Loop Back"
+    habit: "Research is a continuing cycle, not a straight line."
+    body: |
+      Click **Jump to Source** on your highest-value ranges and contradictions.
+      Keep **Intelligence → On this page** open beside the **Source Viewer** to
+      spot names, citations, and footnotes on the exact page you're reading.
+
+      Highlight sparingly and add brief notes in **your own words**—especially
+      *why* a passage matters, whether it supports or weakens your question, and
+      anything that still needs checking.
+    loop_note: |
+      **Continuing loop:** As you read, you *will* uncover new must-read sources
+      and sharper concepts. Add them to **To find**, import the best ones, and
+      re-run Steps 5–7 until new sources mostly confirm patterns you already see.
+    checklist:
+      - id: read_passage
+        label: "Read a full section around a suggested hit (not just one sentence)."
+      - id: check_on_page
+        label: "Check On this page while reading for linked names and citations."
+      - id: highlight_note
+        label: "Save at least 2 highlights with notes in your own words."
+      - id: decide_loop
+        label: "Decide: do you need another source round from To find, or are you ready to map?"
+    target_id: intelligence.on_this_page
+    before_actions:
+      - type: open_dock
+        dock_id: intelligence
+      - type: select_tab
+        dock_id: intelligence
+        view_id: on_this_page
+    hooks:
+      - id: open_on_this_page
+        label: "Open On this page"
+        target_id: intelligence.on_this_page
+        spotlight_text: |
+          Lists the names, citations, and notes on the exact page open in your Source Viewer.
+        before_actions:
+          - type: open_dock
+            dock_id: intelligence
+          - type: select_tab
+            dock_id: intelligence
+            view_id: on_this_page
+      - id: open_notes
+        label: "Open Notes"
+        target_id: dock.notes
+        spotlight_text: |
+          Review your highlights and own-word notes—especially passages that complicate your thesis.
+        before_actions:
+          - type: open_dock
+            dock_id: notes
+      - id: show_viewer
+        label: "Show me: Source Viewer"
+        target_id: dock.source_viewer
+        spotlight_text: |
+          Read the full surrounding section here—never trust an extracted snippet alone.
+        before_actions:
+          - type: open_dock
+            dock_id: source_viewer
+
+  # ---------------------------------------------------------------------------
+  # Step 9 — Map Argument in Workspace
+  # ---------------------------------------------------------------------------
+  - id: workspace_map
+    short_title: "9. Workspace Map"
+    title: "Organize Evidence & Argument Map in Workspace"
+    habit: "Group ideas by tension and proof—not by which PDF they came from."
+    body: |
+      Open **Workspace** to step back from individual documents. Bring in your
+      verified notes, key concepts, and competing claims, then arrange them into
+      clusters representing the real sections of your argument.
+
+      Draw clear distinctions between **supporting evidence**, **nuance**, and
+      **counterarguments**. Look for empty spots: a big claim with weak or
+      one-sided evidence is a sign to narrow the claim—or loop back for one more
+      targeted read.
+
+      **The map is part of the loop, not the last step.** Come back to it after
+      every round of reading: each pass shows more clearly what your argument
+      still needs, which tells you what to search for and read next.
+
+      **1. Get your material onto the board**
+      - **📥 Inbox** lists notes and highlights not yet on this board, with a count
+        of how many are left. Use **Add all remaining** to bring everything in.
+      - In the **Intelligence** dock, right-click an entity, claim or mention and
+        choose **Send to Workspace** (or **Send with evidence** to bring its
+        supporting quotes, already connected).
+      - **🖼 Add source…** (on the second toolbar row; press **🔽** to show it) adds a
+        source, or a chart image (PNG/JPG) as a Chart card. You can also drop images
+        onto the board, or use **▦ Data Select** in any source viewer to save a chart.
+      - Right-click a person, place or concept card and choose **Expand mentions**
+        to see ten of its mentions as preview quotes. **✓ Keep** the useful ones
+        and **✕ Dismiss** the rest.
+
+      **2. Organize your thoughts with card types**
+      - **Claim:** a point you want to argue. Give it a role: thesis, claim,
+        counterargument, warrant or limitation. **➕ Node → Counterargument** and
+        **Reasoning** make a Claim with that role already set.
+      - **Quote:** evidence from a source. It keeps its document and page, so
+        **Jump to Source** always takes you back to the passage.
+      - **Question:** something you still need to answer. Its progress bar fills as
+        Answers connections come in.
+      - **Section:** one part of your paper. Connect claims to it with
+        **Synthesizes** and number them to set their order.
+      - **Assumption, Open Gap and Benchmark:** a condition a claim depends on,
+        something still missing, and a measured result with its date.
+      - Right-click a card and choose **Change type** if you picked the wrong one.
+        On a quote, **Make claim from quote** turns the evidence into a claim it supports.
+
+      **3. Connect cards so the board can reason with you**
+      - Select one card, then right-click another to connect them. Or turn on the
+        **🔗 Connect** tool (Ctrl+Shift+C) and drag from card to card; Esc cancels.
+        Alt+drag from a card's edge makes one connection without the tool.
+      - Papyrus suggests the connection types that fit the two cards: **Supports**,
+        **Contradicts**, **Critiques** (a weakness in method, sample or scope),
+        **Rebuts** (an answer to a counterargument), **Answers**, **Follow-up**,
+        **Scopes** (links an assumption) and **Supersedes** (newer data replaces older).
+      - Right-click a connection and choose **✎ Edit Connection…** to set its
+        strength, add a description of *why* it holds, or swap its direction.
+
+      **4. See how well supported each claim is**
+      - Claim cards show **For**, **Against**, **Critiques** and **Sources** badges,
+        plus a confidence word (Weak, Moderate or Strong) with a bar. Hover a badge
+        to see which sources count and why; evidence that reaches the claim through
+        a counterargument is marked *via*.
+      - Click a badge, or right-click a claim, question or section and choose
+        **🌳 Show Argument Tree**, to fade everything except the cards behind it.
+        Press **Esc** to see the whole board again.
+      - Sources counts different documents, not quotes: seven quotes from one book
+        is still one source.
+
+      **5. Find what you're missing**
+      - Press **🩺 Health** (second toolbar row). It lists claims with no source or only
+        one, critiques nobody has answered, assumptions that turned out to be false,
+        questions under half answered, open gaps, and quotes connected to nothing.
+        **Focus** shows each one on the board. Health is a checklist, not a verdict:
+        read the cards and decide yourself.
+      - For a thin claim or an open question, right-click it and choose
+        **🔎 Find Evidence…** (or select it and press **🔎** on the toolbar). It
+        searches your whole project for passages that may support, undercut or answer
+        it. Jump to each one, read it in context, then add the ones that hold up with
+        **➕ Supports**, **➕ Contradicts** or **➕ Answers**.
+
+      **6. Mark what you need to come back to**
+      - Add an **Open Gap** card for anything missing and connect it with
+        **Blocks** to the claim it holds up. Right-click it and choose
+        **☐ Create To-do for This Gap**.
+      - Right-click a claim and choose **☐ Add to To-do** (for example *Find
+        disagreeing sources* or *Agreement and disagreement*), or press
+        **☐ Create to-do** on a Health row. Each to-do links back to its card.
+      - Open the **To-do** dock at the start of your next loop: those items are
+        your search and reading list for Steps 5–8.
+    checklist:
+      - id: open_workspace
+        label: "Open Workspace and pull in verified notes or evidence."
+      - id: group_themes
+        label: "Cluster items by theme/argument rather than by author."
+      - id: spot_gaps
+        label: "Include counterarguments and flag any claim missing solid proof."
+      - id: connect_evidence
+        label: "Connect quotes to claims with Supports, Contradicts or Critiques (not just plain links)."
+      - id: check_support
+        label: "Hover the For/Against/Sources badges on your main claims and open Show Argument Tree on one."
+      - id: run_health
+        label: "Run 🩺 Health and look at every claim with no source or only one."
+      - id: mark_todos
+        label: "Turn at least one gap or weak claim into a to-do."
+      - id: decide_next_loop
+        label: "Decide: loop back to Step 5 with your to-dos, or move on to drafting?"
+    loop_note: |
+      **Continuing loop:** The map shows you what to look for next. Take your
+      gaps, weak claims and unanswered critiques back to Step 5 (Reading list) and
+      Step 3 if you need new sources, read, then return here and update the board.
+      You are ready to draft when Health shows no claim you rely on with only one
+      source, and the big counterarguments each have a reply.
+    target_id: dock.workspace
+    before_actions:
+      - type: open_dock
+        dock_id: workspaces
+    hooks:
+      - id: open_workspace
+        label: "Open Workspace"
+        target_id: dock.workspace
+        spotlight_text: |
+          Group verified notes and claims by theme and tension, then check where evidence is thin.
+        before_actions:
+          - type: open_dock
+            dock_id: workspaces
+      - id: show_board_tools
+        label: "Show me: Connect and Health"
+        target_id: dock.workspace
+        spotlight_text: |
+          Press **🔽** to show the second toolbar row. **🔗 Connect** lets you drag
+          from card to card to connect them; **🩺 Health** lists weak claims, open gaps
+          and loose quotes, each with **Focus** and **☐ Create to-do**.
+        before_actions:
+          - type: open_dock
+            dock_id: workspaces
+      - id: show_inbox
+        label: "Show me: Bring in my notes"
+        target_id: dock.workspace
+        spotlight_text: |
+          Click **📥 Inbox** to see every note not yet on this board, then **Add all
+          remaining**. Right-click a card for **Show Argument Tree** and **☐ Add to To-do**.
+        before_actions:
+          - type: open_dock
+            dock_id: workspaces
+
+  # ---------------------------------------------------------------------------
+  # Step 10 — Draft with Verified Pinpoints
+  # ---------------------------------------------------------------------------
+  - id: draft_verify
+    short_title: "10. Draft & Verify"
+    title: "Draft in Your Own Voice with Verified Pinpoints"
+    habit: "Every quote, paraphrase, and page number traces back to a page you checked."
+    body: |
+      Open **Writing (Essay Writer)** and build a short outline from your
+      Workspace clusters. Write paragraphs in **your own voice**, explicitly
+      engaging the strongest contradiction or limitation you uncovered.
+
+      Before keeping any citation or direct quote, jump back to the PDF and
+      verify:
+      - Exact wording and punctuation (no silently altered quotes)
+      - Context (did the author actually endorse this, or were they summarizing someone else?)
+      - Exact page pinpoint and publication details
+    contradiction_tip: |
+      Dedicate real space to the strongest opposing evidence—addressing it
+      honestly makes your conclusion far more persuasive.
+    tip: "Right-click a Section card in Workspace and choose Copy Outline with Citations or Send Outline to Essay Writer to start from its ordered claims and best evidence."
+    checklist:
+      - id: create_outline
+        label: "Draft an outline inside Writing matching your Workspace clusters."
+      - id: write_paragraph
+        label: "Write a section addressing both supporting evidence and a tension."
+      - id: verify_pinpoints
+        label: "Jump back to the PDF to verify wording, context, and exact page number for every citation."
+    target_id: dock.essays
+    before_actions:
+      - type: open_dock
+        dock_id: essays
+    hooks:
+      - id: open_writing
+        label: "Open Writing"
+        target_id: dock.essays
+        spotlight_text: |
+          Build an outline from your Workspace clusters and verify every quote and page pinpoint before citing.
+        before_actions:
+          - type: open_dock
+            dock_id: essays

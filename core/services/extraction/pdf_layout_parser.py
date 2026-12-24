@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 import statistics
 import unicodedata
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import fitz  # PyMuPDF
 
@@ -451,6 +451,7 @@ class DocumentParserRegistry:
 
     def __init__(self) -> None:
         self._parsers: Dict[str, Callable] = {}
+        self._plugin_parsers: Dict[str, Tuple[str, str, Callable]] = {}
         default = PDFLayoutParser()
         self._parsers[_PARSER_PROVIDER] = default.parse
         self._default_id = _PARSER_PROVIDER
@@ -469,5 +470,13 @@ class DocumentParserRegistry:
     def available(self) -> List[str]:
         return list(self._parsers.keys())
 
+    def register_source_parser(self, provider_id, plugin_id, version, parse):
+        self._plugin_parsers[provider_id] = (plugin_id, version, parse)
+
+    def source_parser(self, source):
+        provider_id = (source.get("metadata") or {}).get("document_parser")
+        return self._plugin_parsers.get(provider_id) if isinstance(provider_id, str) else None
+
     def remove_by_plugin(self, plugin_id: str) -> None:
-        pass  # placeholder; plugin parsers can tag themselves for cleanup
+        self._plugin_parsers = {key: value for key, value in self._plugin_parsers.items()
+                                if value[0] != plugin_id}

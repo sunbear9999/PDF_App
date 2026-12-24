@@ -9,6 +9,7 @@ from gui.components.dialogs.artifact_inspector_dialog import ArtifactInspectorDi
 HOVER_DELAY_MS = 300
 LEAVE_GRACE_MS = 250
 MAX_HISTORY = 50
+STATUS_MS = 4000
 
 
 class LinkHoverController(QObject):
@@ -101,8 +102,23 @@ class LinkHoverController(QObject):
                              self.viewer.verticalScrollBar().value()))
         self.history = self.history[-MAX_HISTORY:]
         hit = self.card.selected_hit if self.card.isVisible() else self.hit
-        self.viewer._jump_to_location(hit["target_page"], hit["target_rects"])
         self.card.hide()
+        if hit.get("target_source_id"):
+            self._open_other_source(hit)       # a cited judgment elsewhere in the project
+            return
+        self.viewer._jump_to_location(hit["target_page"], hit["target_rects"])
+
+    def _open_other_source(self, hit):
+        if getattr(self, "navigator", None) is None:
+            from gui.components.artifact_source_navigator import ArtifactSourceNavigator
+            self.navigator = ArtifactSourceNavigator(self.ctx, self._report, self)
+        self.navigator.navigate(hit["target_artifact_id"])
+
+    def _report(self, message):
+        window = self.viewer.window()
+        bar = window.statusBar() if hasattr(window, "statusBar") else None
+        if bar is not None and message:
+            bar.showMessage(message, STATUS_MS)
 
     def next_mention(self):
         self.step_mention(1)

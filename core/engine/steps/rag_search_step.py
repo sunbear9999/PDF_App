@@ -209,7 +209,14 @@ class RagSearchStep(BaseStep):
                 queries_input = [l for l in lines if len(l) > 5]
         if not isinstance(queries_input, list):
             queries_input = [queries_input]
-        return [str(item) for item in queries_input if str(item).strip()]
+        queries = []
+        for item in queries_input:
+            if isinstance(item, dict):
+                item = item.get("query") or item.get("search_query") or ""
+            text = str(item).strip()
+            if text:
+                queries.append(text)
+        return queries
 
     def _context_budget_chars(self, context: StepContext) -> int:
         role_svc = getattr(context, "model_role_service", None)

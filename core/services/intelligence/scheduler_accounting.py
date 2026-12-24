@@ -68,6 +68,26 @@ class SchedulerAccounting:
             db.record_stage_run_identity(run.run_id, result["identity"])
         self._record_job(job, status=status, error_text=error or None,
                          output_artifact_ids=outputs)
+        self._notify_stage_listeners(run.source_id, run.stage, status)
+
+    def add_stage_listener(self, callback) -> None:
+        """``callback(source_id, stage, status)`` after every recorded stage outcome. Keep it cheap:
+        it runs on the thread that finalizes the stage (often the Qt thread)."""
+        listeners = self.__dict__.setdefault("_stage_listeners", [])
+        if callback not in listeners:
+            listeners.append(callback)
+
+    def remove_stage_listener(self, callback) -> None:
+        listeners = self.__dict__.get("_stage_listeners") or []
+        if callback in listeners:
+            listeners.remove(callback)
+
+    def _notify_stage_listeners(self, source_id, stage, status) -> None:
+        for callback in list(self.__dict__.get("_stage_listeners") or []):
+            try:
+                callback(source_id, stage, status)
+            except Exception as exc:       # a listener must never fail the stage ledger
+                print(f"[IntelligenceScheduler] stage listener failed: {exc}")
 
     def _mark_running(self, source_id: str, stage: str, worker: Any) -> None:
         job = getattr(worker, "job", None)

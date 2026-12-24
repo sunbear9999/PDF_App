@@ -125,7 +125,13 @@ class KnowledgeDecisionPanel(QWidget):
         self.suggested.setToolTip('Entities of the same type whose names look alike (same name, one name inside the other, '
                                   'initials, or close spelling). Choosing one makes it the target; nothing merges until you confirm.')
         self.suggested.activated.connect(self._suggestion_chosen)
-        layout.addWidget(self.suggested)
+        from gui.components.merge_mode_toggle import MergeModeToggle
+        self.merge_mode = MergeModeToggle(self)
+        self.merge_mode.mode_changed.connect(self._merge_mode_changed)
+        suggestions = QHBoxLayout()
+        suggestions.addWidget(self.suggested, 1)
+        suggestions.addWidget(self.merge_mode)
+        layout.addLayout(suggestions)
         self.search = QLineEdit(self)
         self.search.setPlaceholderText('Or search any entity of the same type…')
         self.search.setAccessibleName('Search decision candidates')
@@ -150,7 +156,7 @@ class KnowledgeDecisionPanel(QWidget):
         toolbar = QToolBar(self)
         toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.actions = {}
-        for key, label in (('confirm','Confirm decision'),('reject','Reject proposal'),('undo','Undo decision'),('reload','Reload preview'),('discard','Discard decision draft'),('jump_source','Jump to source'),('jump_target','Jump to target'),('jump_evidence','Jump to evidence'),('guide','Decision help')):
+        for key, label in (('confirm','Confirm decision'),('reject','Reject proposal'),('undo','Undo decision'),('reload','Reload preview'),('discard','Discard decision draft'),('jump_source','Jump to source'),('jump_target','Jump to target'),('jump_evidence','Jump to evidence'),('todo','☐ Decide later'),('guide','Decision help')):
             callback = getattr(self, key)
             self.actions[key] = toolbar.addAction(label, callback)
             bind_artifact_action(self.ctx, self, 'intelligence.decision.'+key, label, callback, 'toolbar:intelligence:decision', self.actions[key])
@@ -190,10 +196,10 @@ class KnowledgeDecisionPanel(QWidget):
         merging = command in PAIR_ACTIONS
         self.connection_kind.setVisible(command == 'entity_connect')
         self.suggested.setVisible(merging)
+        self.merge_mode.setVisible(merging)
         self.suggested.clear()
         if merging and identity:
-            self.suggested.addItem('Looking for similar names…', '')
-            self.suggester.start('merge_suggestions', artifact_id=identity)
+            self._suggest(identity)
         with QSignalBlocker(self.name):
             self.name.setText(self.payload.get('display_name') or '')
         with QSignalBlocker(self.search):
@@ -204,11 +210,25 @@ class KnowledgeDecisionPanel(QWidget):
         else:
             self._prepare()
 
+    def _suggest(self, identity):
+        self._suggesting = identity
+        self.suggested.clear()
+        self.suggested.addItem('Looking for similar names…', '')
+        self.suggester.start('merge_suggestions', artifact_id=identity, mode=self.merge_mode.mode())
+
+    def _merge_mode_changed(self, _mode):
+        identity = getattr(self, '_suggesting', '')
+        if identity and self.suggested.isVisible():
+            self._suggest(identity)
+
     def _suggestions_ready(self, _):
         result, self.suggester.result = self.suggester.result or {}, None
         self.suggested.clear()
+        if result.get('mode') == 'meaning' or result.get('unavailable'):
+            self.merge_mode.set_unavailable(result.get('unavailable') or '')
         items = result.get('items') or []
-        self.suggested.addItem(f'Suggested merges ({len(items)})…' if items else 'No similar names found', '')
+        empty = result.get('unavailable') or 'No similar names found'
+        self.suggested.addItem(f'Suggested merges ({len(items)})…' if items else empty, '')
         for item in items:
             index = self.suggested.count()
             self.suggested.addItem(f"{item['name']} · {item['mentions']} mentions · {item['reason']}", item['artifact_id'])
@@ -325,6 +345,10 @@ class KnowledgeDecisionPanel(QWidget):
             self._committed = True
             self.status.setText('Decision undone.' if self._last_command == 'undo' else 'Decision saved. Reload before making another decision.')
             self.decided.emit(self._last_command)
+            if self._last_command in PAIR_ACTIONS and self.payload.get('target_id'):
+                from gui.components.todo_add import resolve_linked
+                from gui.components.todo_requests import merge_ref
+                resolve_linked(self.ctx, 'merge_review', merge_ref(self.identity, self.payload['target_id']), 'Decided')
 
     def _candidate_page(self, result):
         self.source.show_record(result.get('row'), editor_context={'read_only':True, 'strict_read_only':True}, load_context=False, force=True)
@@ -362,6 +386,8 @@ class KnowledgeDecisionPanel(QWidget):
         entities = self.command in PAIR_ACTIONS     # each pane lists its mentions to jump to instead
         for key in ('jump_source', 'jump_target'):
             self.actions[key].setVisible(not entities)
+        self.actions['todo'].setVisible(entities and getattr(self.ctx, 'todo_service', None) is not None)
+        self.actions['todo'].setEnabled(bool(self.payload.get('target_id')))
         self.busy_changed.emit(busy)
 
     def _write(self, command):
@@ -406,6 +432,20 @@ class KnowledgeDecisionPanel(QWidget):
     def undo(self):
         if self.receipt:
             self._write('undo')
+
+    def todo(self):
+        """Put this pair on the To-do list (Reviews to decide); deciding it later ticks it."""
+        target_id = self.payload.get('target_id')
+        if not target_id:
+            self.status.setText('Choose a target first, then add the decision to your To-do list.')
+            return
+        from gui.components.todo_add import add_to_todo
+        from gui.components.todo_requests import merge_request
+        source = self.source.row or {'artifact_id': self.identity}
+        target = self.target.row if self.target.row.get('artifact_id') == target_id else \
+            {'artifact_id': target_id, 'exact_text': self.candidates.currentText().split(' · ')[0]}
+        add_to_todo(self.ctx, merge_request(dict(source, artifact_id=self.identity), target,
+                                            reason=self.explanation.text()), parent=self)
 
     def jump_source(self):
         if self.source.row.get('artifact_id'):

@@ -391,6 +391,10 @@ def build_builtin_key_specs() -> List[KeySpec]:
         KeySpec("viewer.next_mention", "Next mention of this entity", "pdf_viewer", "Jump to the next mention of the entity last hovered", "Alt+]"),
         KeySpec("viewer.prev_mention", "Previous mention of this entity", "pdf_viewer", "Jump to the previous mention of the entity last hovered", "Alt+["),
         KeySpec("viewer.toggle_entity_links", "Show entity links", "pdf_viewer", "Toggle hover cards for entity mentions", ""),
+        KeySpec("viewer.save_selection_entity", "Save selection as entity", "pdf_viewer",
+                "Save the selected name as an entity and find it in every source", ""),
+        KeySpec("viewer.open_selection_entity", "Open selected entity in Intelligence", "pdf_viewer",
+                "Show the entity the selected name belongs to in the Intelligence dock", ""),
         # ── Global ────────────────────────────────────────────────────────────
         KeySpec("app.save",            "Save Project",        "global",
                 "Save the current project to disk",               "Ctrl+S"),
@@ -420,6 +424,14 @@ def build_builtin_key_specs() -> List[KeySpec]:
                 "Open help for the currently focused control",    "F1"),
         KeySpec("app.whats_this",      "What's This?",        "global",
                 "Click a control to see its help topic",          "Shift+F1"),
+        KeySpec("app.walkthrough_toggle", "Open Research Walkthrough", "global",
+                "Open the Guided Research Walkthrough dock",      ""),
+        KeySpec("app.walkthrough_show_where", "Walkthrough: Show Me Where", "global",
+                "Spotlight the control for the current walkthrough step", ""),
+        KeySpec("app.walkthrough_next", "Walkthrough: Next Step", "global",
+                "Advance to the next step in the Research Walkthrough", ""),
+        KeySpec("app.walkthrough_prev", "Walkthrough: Previous Step", "global",
+                "Return to the previous step in the Research Walkthrough", ""),
 
         # ── PDF Viewer ────────────────────────────────────────────────────────
         KeySpec("pdf.zoom_in",      "Zoom In",           "pdf_viewer",
@@ -558,6 +570,28 @@ def build_builtin_key_specs() -> List[KeySpec]:
                 "Put the selected entities under a broader one they belong to; each stays its own entity.", ""),
         KeySpec("intelligence.entity_split", "Split Selected Entity Mentions", "intelligence",
                 "Split Selected Entity Mentions", ""),
+        KeySpec("intelligence.entity_research_focus", "Toggle Research Focus on Selected Entities", "intelligence",
+                "Star the selected entities as research focuses (or unstar them); their types never change.", ""),
+        KeySpec("intelligence.entity_aliases", "Edit Aliases of Selected Entity", "intelligence",
+                "Set other wordings that mean the selected entity; each occurrence becomes its mention.", ""),
+        KeySpec("viewer.selection_research_focus", "Mark Selection as Research Focus", "viewer",
+                "Star the selected entity, or save the selected words as a research concept, from the reading view.", ""),
+        KeySpec("intelligence.reading_list.run", "Build Reading List", "intelligence",
+                "Find the shortest page ranges and cited sources for the concepts in the Reading list.", ""),
+        KeySpec("intelligence.reading_list.save", "Save Reading List", "intelligence",
+                "Keep the current Reading list (concepts, filters and results) to open later.", ""),
+        KeySpec("intelligence.reading_list.open", "Open Saved Reading List", "intelligence",
+                "Open a Reading list you saved earlier.", ""),
+        KeySpec("intelligence.reading_list.add_concept", "Add Reading List Concept", "intelligence",
+                "Add another concept box to the Reading list.", ""),
+        KeySpec("intelligence.reading_list.cancel", "Cancel Reading List", "intelligence",
+                "Stop building the Reading list.", ""),
+        KeySpec("intelligence.reading_list.clear", "Clear Reading List", "intelligence",
+                "Clear the concepts and results (saved lists are kept).", ""),
+        KeySpec("intelligence.reading_list.add_to_find", "Add Source to To-do", "intelligence",
+                "Add the selected recommended source to the To-do list under Sources to find.", ""),
+        KeySpec("intelligence.reading_list.load_focuses", "Load Research Focuses into Reading List", "intelligence",
+                "Fill the Reading list's concept boxes with your research focuses.", ""),
         KeySpec("intelligence.review_connections", "Review Connections", "intelligence",
                 "Go through entity connections one sentence at a time, with optional filters.", ""),
         KeySpec("intelligence.connection.save", "Save Connection", "intelligence",
@@ -675,6 +709,12 @@ def build_builtin_key_specs() -> List[KeySpec]:
                 "Browse the next page of matching artifacts", ""),
         KeySpec("intelligence.processing", "Source Processing and Model Readiness", "intelligence",
                 "Source Processing and Model Readiness.", ""),
+        KeySpec("intelligence.backfill", "Run Missing Stages", "intelligence",
+                "Run every processing stage that has not finished for the chosen sources", ""),
+        KeySpec("intelligence.follow_reading", "Follow Reading", "intelligence",
+                "Let the Intelligence scope follow the source you open, or pin it", ""),
+        KeySpec("intelligence.toggle_page_panel", "Show On This Page", "intelligence",
+                "Switch to the On this page tab: the names, citations and notes on the page you are reading", ""),
         KeySpec("intelligence.processing.save_plan", "Save Source Processing Plan", "intelligence",
                 "Save Source Processing Plan.", ""),
         KeySpec("intelligence.processing.discard_plan", "Discard Source Plan Draft", "intelligence",
@@ -717,6 +757,10 @@ def build_builtin_key_specs() -> List[KeySpec]:
                 "Create a new note",                              ""),
         KeySpec("notes.search", "Search Notes","notes",
                 "Focus the notes search field",                   ""),
+        KeySpec("notes.scratchpad_new", "New Scratchpad Page", "notes",
+                "Start a new, blank saved scratchpad in this dock.", ""),
+        KeySpec("notes.scratchpad_delete", "Delete Scratchpad Page", "notes",
+                "Delete the scratchpad shown in this dock from the project.", ""),
 
         # ── Citations ─────────────────────────────────────────────────────────
         KeySpec("citations.refresh",     "Refresh Citations",    "citations",
@@ -751,4 +795,14 @@ def build_builtin_key_specs() -> List[KeySpec]:
         # ── Audio / TTS ───────────────────────────────────────────────────────
         KeySpec("tts.extract", "Extract Text to Audio", "tts",
                 "Extract page text and prepare for text-to-speech", ""),
-    ]
+    ] + _todo_specs() + _workspace_notes_specs()
+
+
+def _todo_specs() -> List[KeySpec]:
+    from gui.managers.todo_key_specs import todo_key_specs
+    return todo_key_specs(KeySpec)
+
+
+def _workspace_notes_specs() -> List[KeySpec]:
+    from gui.managers.workspace_notes_key_specs import workspace_notes_key_specs
+    return workspace_notes_key_specs(KeySpec)

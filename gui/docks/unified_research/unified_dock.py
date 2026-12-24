@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import (QCheckBox, QDockWidget, QWidget, QHBoxLayout, QVBoxLayout,
-                             QStackedWidget, QDialog, QPushButton, QLabel, QFrame, QButtonGroup, QMessageBox, QMenu, QTextEdit, QScrollArea, QLineEdit)
-from PySide6.QtCore import Qt, Signal, QThread, QTimer
+                             QStackedWidget, QDialog, QPushButton, QLabel, QFrame, QButtonGroup, QMenu, QTextEdit, QScrollArea, QLineEdit)
+from PySide6.QtCore import Qt, Signal, QTimer
 from PySide6.QtGui import QCursor, QAction
 from gui.managers.dialog_manager import exec_as_modal, get_for_widget
 
@@ -22,21 +22,10 @@ from core.events.domains.project_events import ProjectEvent
 from gui.utils.document_helpers import active_pdf_paths, prune_doc_names
 
 
-class IndexWorker(QThread):
-    progress = Signal(str)
-    finished_indexing = Signal(bool, str)
-
-    def __init__(self, llm, filepaths, parent=None):
-        super().__init__(parent)
-        self.llm = llm
-        self.filepaths = filepaths
-
-    def run(self):
-        try:
-            self.llm.index_documents(self.filepaths, progress_callback=lambda msg: self.progress.emit(msg))
-            self.finished_indexing.emit(True, "")
-        except Exception as e:
-            self.finished_indexing.emit(False, str(e))
+# Indexing is the Intelligence "Embeddings" stage (run at import, from Intelligence, or from
+# an "Index now" notice): this dock only reports coverage, it never indexes.
+INDEX_STATUS_TIP = ("Meaning search covers indexed sources. Sources are indexed by Intelligence "
+                    "(Embeddings) when imported; Papyrus offers \"Index now\" if a search needs more.")
 
 
 class UnifiedResearchDock(QDockWidget):
@@ -171,7 +160,7 @@ class UnifiedResearchDock(QDockWidget):
             btn.setCheckable(True)
             btn.setFixedSize(40, 60)
             btn.setStyleSheet("QPushButton { border: none; background: transparent; font-size: 10px; font-weight: bold; color: #888; } QPushButton:checked { color: #b366ff; }")
-            btn.clicked.connect(lambda checked, idx=index: self.stacked_widget.setCurrentIndex(idx))
+            btn.clicked.connect(lambda checked, idx=index: self.select_tab(idx))
             self.nav_group.addButton(btn, index)
             sidebar_layout.addWidget(btn)
         sidebar_layout.addStretch()
@@ -202,10 +191,6 @@ class UnifiedResearchDock(QDockWidget):
         self.btn_default_models.clicked.connect(self._open_ai_setup)
         row1.addWidget(self.btn_default_models)
 
-        self.btn_index = QPushButton("🔄 Index")
-        self.btn_index.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.btn_index.clicked.connect(self.start_indexing)
-        row1.addWidget(self.btn_index)
         header_layout.addLayout(row1)
 
         # Row 2: action buttons
@@ -245,12 +230,29 @@ class UnifiedResearchDock(QDockWidget):
         self._content_stack.addWidget(core_widget)       # index 0 — normal view
         self._content_stack.addWidget(self._build_no_ai_overlay())  # index 1 — setup prompt
 
-        # Show the correct page based on current AI availability
-        ai_available = getattr(self.llm_manager, "ai_enabled", True)
-        self._content_stack.setCurrentIndex(0 if ai_available else 1)
+        # Show the correct page based on current AI availability (Search tab stays usable without AI)
+        self._ai_available = bool(getattr(self.llm_manager, "ai_enabled", True))
+        self._update_ai_gate()
 
         self.bus.ai_availability_changed.connect(self._on_ai_availability_changed)
         self.main_layout.addWidget(self._content_stack)
+
+    _MANUAL_ALLOWED_TABS = (3,)  # SearchTab (JSTOR / Scholar / Custom links work without AI)
+
+    def select_tab(self, index: int) -> None:
+        """Switch sidebar tab and update the AI-availability gate."""
+        btn = self.nav_group.button(index)
+        if btn is not None:
+            btn.setChecked(True)
+        self.stacked_widget.setCurrentIndex(index)
+        self._update_ai_gate()
+
+    def _update_ai_gate(self) -> None:
+        if not hasattr(self, "_content_stack"):
+            return
+        idx = self.stacked_widget.currentIndex() if hasattr(self, "stacked_widget") else 0
+        allow = getattr(self, "_ai_available", True) or idx in self._MANUAL_ALLOWED_TABS
+        self._content_stack.setCurrentIndex(0 if allow else 1)
 
     def _build_no_ai_overlay(self) -> QWidget:
         """Placeholder shown when no AI backend is installed."""
@@ -284,12 +286,18 @@ class UnifiedResearchDock(QDockWidget):
         )
         btn.clicked.connect(self._open_ai_setup)
 
+        btn_search = QPushButton("Open Search (No AI Needed)")
+        btn_search.setFixedHeight(32)
+        btn_search.setFixedWidth(220)
+        btn_search.clicked.connect(lambda: self.select_tab(3))
+
         lay.addStretch()
         lay.addWidget(icon)
         lay.addWidget(title)
         lay.addWidget(body)
         lay.addSpacing(8)
         lay.addWidget(btn, alignment=Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(btn_search, alignment=Qt.AlignmentFlag.AlignCenter)
         lay.addStretch()
         return overlay
 
@@ -310,7 +318,8 @@ class UnifiedResearchDock(QDockWidget):
                 dialog.focus_ai_setup()
 
     def _on_ai_availability_changed(self, available: bool) -> None:
-        self._content_stack.setCurrentIndex(0 if available else 1)
+        self._ai_available = bool(available)
+        self._update_ai_gate()
         if available:
             self._on_active_model_changed(None, None)
 
@@ -450,6 +459,8 @@ class UnifiedResearchDock(QDockWidget):
             send_menu.addAction(search_action)
 
             menu.addMenu(send_menu)
+            from gui.components.todo_add_points import add_chat_claim_action
+            add_chat_claim_action(menu, self.app_context, selected_text, widget)
         menu.exec_(widget.mapToGlobal(pos))
 
     def route_text_to_tab(self, text, tab_idx):
@@ -472,7 +483,6 @@ class UnifiedResearchDock(QDockWidget):
         self.btn_brief.setStyleSheet(widget_style)
         self.btn_bias.setStyleSheet(widget_style)
         self.btn_filter.setStyleSheet(widget_style)
-        self.btn_index.setStyleSheet(widget_style)
 
         # Pass theme safely to child tabs
         if hasattr(self, 'tab_chat'): self.tab_chat.update_theme(theme)
@@ -576,6 +586,7 @@ class UnifiedResearchDock(QDockWidget):
                     self.lbl_status.setText(
                         f"🟢 Indexed ({status['indexed_sources']}/{status['total_sources']})"
                     )
+                    self.lbl_status.setToolTip(INDEX_STATUS_TIP)
                     color = self.theme['success'] if self.theme and 'success' in self.theme else "#00cc66"
                     self.lbl_status.setStyleSheet(f"font-weight: bold; margin-right: 15px; color: {color};")
                 else:
@@ -586,66 +597,8 @@ class UnifiedResearchDock(QDockWidget):
                         f"🟡 Partly indexed ({indexed}/{total})" if indexed
                         else f"🔴 Unindexed (0/{total})" if total else "🔴 Unindexed"
                     )
-                    self.lbl_status.setToolTip(
-                        "Searches use the indexed sources. Waiting sources are indexed by Run missing."
-                        if indexed else ""
-                    )
+                    self.lbl_status.setToolTip(INDEX_STATUS_TIP)
                     color = self.theme['warning'] if self.theme and 'warning' in self.theme else "#ffaa00"
                     self.lbl_status.setStyleSheet(f"font-weight: bold; margin-right: 15px; color: {color};")
             except Exception:
                 self.lbl_status.setText("🔴 Unindexed")
-
-    def start_indexing(self):
-        """Queue canonical artifact embedding stages for active sources."""
-        paths_to_index = active_pdf_paths(self.project_manager)
-        if not paths_to_index:
-            QMessageBox.warning(self, "Error", "No PDFs available in project to index.")
-            return
-
-        service = getattr(self.app_context, "source_intelligence_service", None)
-        index_service = getattr(self.app_context, "index_app_service", None)
-        if service and index_service:
-            result = index_service.queue_indexing(paths_to_index)
-            if result.get("matched", 0) == 0:
-                QMessageBox.warning(
-                    self,
-                    "Indexing",
-                    "None of the selected documents matched a canonical project source.",
-                )
-                return
-            if result.get("queued", 0):
-                self._update_index_progress(
-                    f"Queued {result['queued']} source(s); "
-                    f"{result.get('already_indexed', 0)} already indexed"
-                )
-            else:
-                self.check_index_status()
-            return
-        # Standalone compatibility when intelligence services are not present.
-        self.btn_index.setEnabled(False)
-        self.idx_worker = IndexWorker(self.llm_manager, paths_to_index, parent=self)
-        self.idx_worker.progress.connect(self._update_index_progress)
-        self.idx_worker.finished_indexing.connect(self._on_index_complete)
-        self.idx_worker.start()
-
-    def _update_index_progress(self, msg):
-        self.lbl_status.setText(f"🟡 {msg}")
-        self.lbl_status.setStyleSheet("font-weight: bold; margin-right: 15px; color: #ffcc00;")
-
-    def _on_index_complete(self, success, error_msg):
-        """Called when the background thread finishes."""
-        self.btn_index.setEnabled(True)
-        if success:
-            # Sync any new tags to ChromaDB
-            pm = self.project_manager
-            if hasattr(pm, '_sync_doc_tags_for_llm'):
-                for pdf_path in active_pdf_paths(pm):
-                    pm._sync_doc_tags_for_llm(pdf_path)
-
-            # Re-evaluate the status label
-            self.check_index_status()
-        else:
-            self.lbl_status.setText("❌ Indexing Failed")
-            color = self.theme['error'] if self.theme and 'error' in self.theme else "#ff4444"
-            self.lbl_status.setStyleSheet(f"font-weight: bold; margin-right: 15px; color: {color};")
-            print(f"Indexing Error: {error_msg}")

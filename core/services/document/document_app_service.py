@@ -12,6 +12,7 @@ from core.events.domains.document_events import (
     SourcePayload,
 )
 from core.events.domains.project_events import ProjectEvent, ProjectEventPayload
+from core.services.notifications import notify
 
 
 class ExtractPagesWorker(QThread):
@@ -235,11 +236,11 @@ class DocumentAppService(QObject):
             payload = DocumentEventPayload(path=save_path, source_id=source.id if source else None, source_type="pdf")
             self.bus.source_added.emit(SourceEvent.ADDED, payload)
             self.bus.document_added.emit(DocumentEvent.DOCUMENT_ADDED, payload)
-        self.bus.status_message_requested.emit(f"Extracted {page_count} pages to {os.path.basename(save_path)}.", 5000)
+        notify(f"Extracted {page_count} pages to {os.path.basename(save_path)}.", "success")
         self.bus.document_action_requested.emit(DocumentIntent.OPEN, DocumentPayload(path=save_path))
 
     def _on_extraction_failed(self, message: str):
-        self.bus.status_message_requested.emit(f"Extraction failed: {message}", 8000)
+        notify(f"Page extraction failed: {message}", "error")
 
     def _release_extract_worker(self, worker: ExtractPagesWorker):
         if worker in self.extract_workers:

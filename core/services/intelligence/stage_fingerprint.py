@@ -16,6 +16,16 @@ from core.models.intelligence_models import ModelRole, ProcessingStage
 from core.models.producer_models import ProducerIdentity
 
 
+# Only built-in consumers that take the source sentence plus human assessment.
+# Plugin consumers keep the entire payload unless a contract is added for them.
+_BASE_PROSE_CONSUMERS = frozenset({
+    ProcessingStage.FULL_TEXT_INDEX.value, ProcessingStage.ABBREVIATIONS.value,
+    ProcessingStage.ENTITIES.value, ProcessingStage.DATES.value, ProcessingStage.CITATIONS.value,
+    ProcessingStage.CROSS_REFERENCES.value, ProcessingStage.TABLES.value,
+    ProcessingStage.CLAIMS.value, ProcessingStage.SUMMARIES.value, ProcessingStage.EMBEDDINGS.value,
+})
+
+
 def stage_fingerprint(scheduler: Any, source: Dict[str, Any], stage: str,
                       identity: Optional[ProducerIdentity], *, compute_hash: bool = True) -> Dict[str, str]:
     source_id = source.get("id") or source.get("source_id") or ""
@@ -73,16 +83,10 @@ def _dependency_outputs(scheduler, source: Dict[str, Any], stage: str):
     for dependency in registry.dependencies_for(stage, category):
         latest = db.latest_stage_run(source_id, dependency) or {}
         ids = latest.get("output_artifact_ids") or []
-        rows = db.list_artifacts_by_ids(ids) if ids else []
         outputs.append({
             "stage": dependency,
             "input_hash": latest.get("input_hash"),
-            "outputs": sorted(
-                (str(row.get("artifact_id")), int(row.get("revision") or 1),
-                 str(row.get("input_hash") or ""), str(row.get("review_state") or ""),
-                 str(row.get("status") or ""))
-                for row in rows
-            ),
+            "outputs": db.artifact_fingerprint_rows(ids, base_prose=stage in _BASE_PROSE_CONSUMERS) if ids else [],
         })
     return outputs
 

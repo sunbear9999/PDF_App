@@ -10,7 +10,7 @@ PROGRESS_KEY = "intelligence_review_progress"
 
 
 def review_queue(service, registry, issue_id, source_id="", action="load", artifact_id="", receipt=None, entity_types=(),
-                 count=True):
+                 count=True, merge_mode="names"):
     """The next item of a queue. ``count=False`` skips counting the rest (a full scan), so the
     item shows sooner; ``count_review_queue`` supplies the count afterwards."""
     spec = registry.get(issue_id) if registry else None
@@ -30,8 +30,13 @@ def review_queue(service, registry, issue_id, source_id="", action="load", artif
         return {"row":row, "remaining":count, "resource_kind":"assertion", "progress":_summary(state)}
     if spec.resource_kind == "merge":
         from core.services.intelligence.merge_suggestions import merge_queue
-        pair, count = merge_queue(service, state["skipped"] + state["deferred"], entity_types)
-        return {"row": pair, "remaining": count, "resource_kind": "merge", "progress": _summary(state)}
+        pair, count = merge_queue(service, state["skipped"] + state["deferred"], entity_types, merge_mode)
+        unavailable = ""
+        if merge_mode == "meaning":
+            from core.services.intelligence.semantic_merge import unavailable_reason
+            unavailable = unavailable_reason(getattr(service, "entity_index", None))
+        return {"row": pair, "remaining": count, "resource_kind": "merge", "progress": _summary(state),
+                "merge_mode": merge_mode, "unavailable": unavailable}
     base = coerce_query(spec.query)
     scope = base.source_scope
     unresolved = scope.unresolved_refs or ((scope.source_paths or scope.display_names) and not scope.source_ids)

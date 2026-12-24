@@ -7,6 +7,8 @@ from PySide6.QtWidgets import QDockWidget, QMessageBox
 from PySide6.QtCore import Qt, QTimer
 import shiboken6
 
+from gui.managers.dock_placement import DockPlacement
+
 @dataclass
 class DockDefinition:
     id: str
@@ -22,6 +24,7 @@ class DockManager:
         self.window = main_window
         self.registry: Dict[str, DockDefinition] = {}
         self.instances: Dict[str, List[QDockWidget]] = {}
+        self.placement = DockPlacement(main_window)   # new docks open opposite the active one
 
     def register(self, definition: DockDefinition):
         self.registry[definition.id] = definition
@@ -58,13 +61,12 @@ class DockManager:
         if defn.is_singleton and inst_list:
             dock = inst_list[0]
             self.configure_dock(dock, closable=True)
-            if dock.isFloating():
-                dock.setFloating(False)
-            if self.window.dockWidgetArea(dock) == Qt.DockWidgetArea.NoDockWidgetArea:
-                self.window.addDockWidget(defn.area, dock)
+            docked = (not dock.isFloating()
+                      and self.window.dockWidgetArea(dock) != Qt.DockWidgetArea.NoDockWidgetArea)
             dock.show()
-            dock.raise_()
-            QTimer.singleShot(0, lambda d=dock, df=defn: self._arrange_right_side(d, df))
+            dock.raise_()               # already placed by the user: bring it forward, never move it
+            if not docked:
+                QTimer.singleShot(0, lambda d=dock, df=defn: self._arrange_right_side(d, df))
             return dock
 
         # 2. Instantiate via Factory
@@ -119,6 +121,7 @@ class DockManager:
         return dock
 
     def _arrange_right_side(self, dock: QDockWidget, defn: DockDefinition):
+        """Place a newly opened dock (see gui/managers/dock_placement.py); the name is historical."""
         if not shiboken6.isValid(dock):
             return
         layout_manager = getattr(self.window, "layout_manager", None)
@@ -126,50 +129,7 @@ class DockManager:
             return
         self.configure_dock(dock, closable=True)
         dock.setFloating(False)
-        if self.window.dockWidgetArea(dock) == Qt.DockWidgetArea.NoDockWidgetArea:
-            self.window.addDockWidget(defn.area, dock)
-        anchor = self._right_side_anchor(exclude=dock)
-        pdf_dock = getattr(self.window, "pdf_dock", None)
-        if anchor and anchor is not dock:
-            self.window.tabifyDockWidget(anchor, dock)
-            dock.raise_()
-        elif pdf_dock and shiboken6.isValid(pdf_dock) and pdf_dock is not dock:
-            self.window.splitDockWidget(pdf_dock, dock, Qt.Orientation.Horizontal)
-            try:
-                self.window.resizeDocks([pdf_dock, dock], [max(600, self.window.width() * 2 // 3), 420], Qt.Orientation.Horizontal)
-            except Exception:
-                pass
-        else:
-            self.window.addDockWidget(defn.area, dock)
-        dock.show()
-        dock.raise_()
-
-    def _right_side_anchor(self, exclude: Optional[QDockWidget] = None) -> Optional[QDockWidget]:
-        preferred_prefixes = (
-            "SingleResearchDock",
-            "SingleDataDock",
-            "WorkspaceDock",
-            "NotesDock",
-            "SingleDictionaryDock",
-            "EssayDock",
-            "SingleCitationDock",
-            "SingleOCRDock",
-            "SingleAudioDock",
-            "ScratchDock",
-        )
-        docks = [
-            dock for dock in self.window.findChildren(QDockWidget)
-            if dock is not exclude
-            and shiboken6.isValid(dock)
-            and dock.isVisible()
-            and not dock.isFloating()
-            and dock.objectName() not in {"DocExplorerDock", "PDFViewerDock"}
-        ]
-        for prefix in preferred_prefixes:
-            for dock in docks:
-                if dock.objectName().startswith(prefix):
-                    return dock
-        return docks[0] if docks else None
+        self.placement.place(dock, defn.area)
 
     def get_inner_widgets(self, dock_id: str) -> list:
         return [dock.widget() for dock in self.get_instances(dock_id) if dock.widget()]

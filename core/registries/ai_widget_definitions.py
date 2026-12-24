@@ -51,6 +51,7 @@ def _parse_live_stream(result_str: str, *, step=None, trace_id: Optional[str] = 
     should_extract = getattr(step, "inline_citations", False) if step is not None else True
     success, citations = extract_inline_citations(result_str) if should_extract else (False, [])
     text = strip_inline_citation_block(result_str) if success else result_str
+    text = _visible_answer(text)
     payloads: List[dict] = [{"type": "replace_stream_text", "text": text}]
     if success:
         payloads.append({"type": "citation_cards", "items": citations, "trace_id": trace_id})
@@ -58,6 +59,21 @@ def _parse_live_stream(result_str: str, *, step=None, trace_id: Optional[str] = 
         payloads.append({"type": "prompt_trace_available", "trace_id": trace_id})
     payloads.append({"type": "hide_status"})
     return payloads
+
+
+def _visible_answer(text: str) -> str:
+    """Never leave a completed response blank when a model emits only thought tags."""
+    import re
+    raw = str(text or "").strip()
+    if not re.search(r"<think>.*?</think>", raw, flags=re.I | re.S):
+        return raw
+    visible = re.sub(r"<think>.*?</think>", "", raw, flags=re.I | re.S).strip()
+    if visible:
+        return raw
+    return (
+        "The model stopped after its internal reasoning and did not return a final "
+        "answer. No answer was generated; retry the question or choose another model."
+    )
 
 
 def _parse_chat_widgets(result_str: str, *, step=None, trace_id: Optional[str] = None, title: Optional[str] = None) -> List[dict]:
@@ -145,10 +161,10 @@ _NEW_DEFAULT_PROMPTS = {
         "Do not include any text outside the JSON array."
     ),
     "Format Enforcer - Search Terms": (
-        "CRITICAL: Your output must be a JSON array of search term objects. "
-        "Each object must have a 'term' key (the search query) and a 'description' key "
-        "(one sentence explaining why this search is useful). "
-        "Output ONLY the JSON array. No markdown, no explanation."
+        "Return EXACTLY {term_count} distinct search query objects (defaulting to 5 if no count "
+        "is specified) in the 'search_terms' array. Each object must have 'term' (the search "
+        "query string), 'angle' (a short label such as 'Main focus' or 'Opposing view'), and "
+        "'reason' (one sentence explaining why it helps)."
     ),
     "Format Enforcer - Bias Metrics": (
         "CRITICAL: Your output must be a JSON object with bias metric keys. "

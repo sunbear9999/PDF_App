@@ -19,11 +19,12 @@ class EntitiesProducer:
         """The learned NER layer when it loaded, else the rule layers alone."""
         registry = getattr(self._pipeline, "registry", None)
         configure = getattr(self._pipeline, "configuration_identity", None)
-        configuration = configure(context.settings or {}) if callable(configure) else ""
+        configuration = configure(context.settings or {}, context.source_id) if callable(configure) else ""
         for extractor in registry.all() if registry else []:
             identity = extractor_identity(extractor)
             if identity.model_id:
-                return replace(identity, configuration_digest=configuration) if configuration else identity
+                return replace(identity, producer_version=context.producer_version,
+                               configuration_digest=configuration)
         return replace(
             deterministic("domain_pattern", context.producer_version),
             fallback_reason="no NER model loaded; rules only", configuration_digest=configuration,

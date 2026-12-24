@@ -24,9 +24,11 @@
 !core/analysis_templates.json
 !core/bias_datasets/*.json
 !core/help/content/*.json
+!core/help/content/*.yaml
 !gui/**/*.py
 !gui/components/examples/*.gif
 !plugins/**/*.py
+!plugins/stock_research/README.md
 !web/**/*.py
 !web/requirements-web.txt
 !web/frontend/dist/**
@@ -48,6 +50,8 @@ __pycache__/
 node_modules/
 *.test.ts
 *.test.tsx
+test_*.py
+conftest.py
 # Local Laws plugin downloads and indexes are per-user data, created at runtime
 plugins/locallaws/dbs/
 
@@ -61,6 +65,7 @@ dist/
 !web/frontend/dist/
 .pyarmor/
 /tests/
+/tests/benchmarks/rust_extraction/
 /tools/
 /docs/
 /models/

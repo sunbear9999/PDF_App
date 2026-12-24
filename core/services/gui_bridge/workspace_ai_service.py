@@ -11,8 +11,9 @@ from core.events.domains.workspace_events import WorkspaceEvent, WorkspaceEventP
 
 class WorkspaceAIService(QObject):
     error = Signal(str)
-    dialog_result = Signal(object, object)
-    graph_result = Signal(object, bool)
+    # (tool id, raw model output, {short card id: real node id}); the workspace shows it for review.
+    tool_result = Signal(str, object, object)
+    tool_started = Signal(str)
 
     def __init__(self, main_window, workspace_service, graph_service, annot_service, ai_tools_registry, event_bus=None, workflow_runner_service=None, parent=None):
         super().__init__(parent)
@@ -25,7 +26,8 @@ class WorkspaceAIService(QObject):
         self.workflow_runner_service = workflow_runner_service
         self.api = WorkspaceAIApi(getattr(main_window, "project_manager", None))
 
-        self.active_model = "gemma4:e2b"
+        # Empty = the Main Answer model role chosen in AI Setup; set only when the user picks a model.
+        self.active_model = ""
         self.current_workspace_id = 1
 
         if self.bus:
@@ -103,16 +105,18 @@ class WorkspaceAIService(QObject):
 
         blueprint = self.resolve_blueprint(tool_definition)
         context_model = workspace_model
-        if tool_definition.requires_selection:
+        if selected_ids:
             context_model = self.graph_service.selected_subset(workspace_model, selected_ids)
-            if not context_model.nodes:
-                return False, "Please select nodes to process."
+        elif tool_definition.requires_selection:
+            return False, "Select the cards to use first."
+        if not context_model.nodes:
+            return False, "There are no cards to use."
 
         permissions = tool_definition.resolve_filters(blueprint)
-        initial_state = {
-            "workspace_data": self.build_context(context_model, permissions),
-            "selected_model": self.resolve_active_model(),
-        }
+        initial_state = {"workspace_data": self.build_context(context_model, permissions)}
+        if self.resolve_active_model():
+            initial_state["selected_model"] = self.resolve_active_model()
+        id_map = dict(self.api.ai_to_real_id)
 
         runtime_blueprint = copy.deepcopy(blueprint)
         if not runtime_blueprint.name.startswith("Workspace:"):
@@ -127,16 +131,9 @@ class WorkspaceAIService(QObject):
             runner.prompt_trace.target_id = "workspace"
 
         def _handle_completion(state):
-            if not runtime_blueprint.steps:
-                return
-            last_step = runtime_blueprint.steps[-1]
-            ai_output = state.get(last_step.output_key, "")
-            output_mode = getattr(last_step, "output_mode", "workspace_update")
-            ui_format = getattr(last_step, "ui_format", "")
-            if output_mode == "dialog":
-                self.dialog_result.emit(runtime_blueprint, ai_output)
-            elif ui_format == "workspace_graph" or output_mode == "workspace_update":
-                self.graph_result.emit(ai_output, tool_definition.review_before_apply)
+            if runtime_blueprint.steps:
+                output = state.get(runtime_blueprint.steps[-1].output_key, "")
+                self.tool_result.emit(tool_definition.id, output, id_map)
 
         def _handle_error(err):
             self.error.emit(str(err))
@@ -144,4 +141,5 @@ class WorkspaceAIService(QObject):
         runner.action_complete.connect(_handle_completion)
         runner.error.connect(_handle_error)
         self.workflow_runner_service.start_runner(runner, job_name=runtime_blueprint.name)
+        self.tool_started.emit(tool_definition.id)
         return True, "Queued"

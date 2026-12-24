@@ -86,7 +86,7 @@ class MainWindow(QMainWindow):
         )
         self.app_context.workspace_annotation_service = self.workspace_annotation_service
         self.app_context.workspace_ai_service = self.workspace_ai_service
-        self.workspace_ai_service.error.connect(lambda msg: QMessageBox.warning(self, "AI Error", msg))
+        self.workspace_ai_service.error.connect(_workspace_ai_error)
 
         from core.services.gui_bridge.ai_bootstrap_service import AIBootstrapService
         self.ai_bootstrap_service = AIBootstrapService(self)
@@ -254,10 +254,9 @@ class MainWindow(QMainWindow):
         from gui.components.dialogs.memory_tab import register_memory_actions
         register_memory_actions(self.app_context, self)
 
-        # Toast notifications for api.notify()
-        from gui.components.toast_manager import ToastManager
-        self._toast_manager = ToastManager(self)
-        self.bus.plugin_notification_requested.connect(self._toast_manager._on_notification)
+        # Toasts: the one presenter of NotificationService (api.notify included).
+        from gui.components.notification_wiring import install_toasts
+        self._toast_manager = install_toasts(self, self.app_context)
 
         # Source evaluation — show the metadata prompt dialog on the main thread
         self.bus.source_eval_state_changed.connect(self._on_source_eval_state_changed)
@@ -270,11 +269,13 @@ class MainWindow(QMainWindow):
         self.bus.plugin_unloaded.connect(self._on_plugin_unloaded_keybindings)
         # Re-register plugin themes when a plugin is hot-reloaded
         self.bus.plugin_loaded.connect(self._register_plugin_themes)
+        self.bus.plugin_loaded.connect(self._register_loaded_plugin_ui)
+        self.bus.plugin_unloaded.connect(self._action_registry.remove_plugin)
 
         # Active controller timer management
         from gui.managers.plugin_controller_manager import PluginControllerManager
         self._plugin_controller_manager = PluginControllerManager(
-            core.ontology_registry, self.bus, parent=self
+            core.ontology_registry, self.bus, parent=self, app_context=self.app_context
         )
         self.bus.plugin_loaded.connect(self._plugin_controller_manager.on_plugin_loaded)
         self.bus.plugin_unloaded.connect(self._plugin_controller_manager.teardown_plugin)
@@ -417,11 +418,35 @@ class MainWindow(QMainWindow):
             if hasattr(toolbar, "btn_tag_manager"):
                 reg.register_widget("toolbar.tag_manager_btn", toolbar.btn_tag_manager,
                                     topic_id="core.tags.overview")
+            for target_id, attr, topic in (
+                ("toolbar.research_btn", "btn_research", "core.analysis.overview"),
+                ("toolbar.workspace_btn", "btn_workspaces", "core.workspace.overview"),
+                ("toolbar.essays_btn", "btn_essays", "core.help.research_walkthrough"),
+                ("toolbar.other_tools_btn", "btn_other_tools", "core.help.research_walkthrough"),
+            ):
+                btn = getattr(toolbar, attr, None)
+                if btn is not None:
+                    reg.register_widget(target_id, btn, topic_id=topic)
 
         # Helper: first inner widget of the research dock
         def _research():
-            ws = dm.get_inner_widgets("research")
+            ws = dm.get_instances("research")   # the Research Assistant is itself the dock
             return ws[0] if ws else None
+
+        def _intelligence():
+            ws = dm.get_inner_widgets("intelligence")
+            return ws[0] if ws else None
+
+        def _intel_view(view_id: str):
+            dock = _intelligence()
+            tabs = getattr(dock, "tabs", None)
+            if tabs is None:
+                return None
+            for idx in range(tabs.count()):
+                w = tabs.widget(idx)
+                if w is not None and w.property("intelligence_view_id") == view_id:
+                    return w
+            return None
 
         # Top-level dock resolvers
         reg.register_resolver(
@@ -441,8 +466,78 @@ class MainWindow(QMainWindow):
         )
         reg.register_resolver(
             "dock.intelligence",
-            lambda: next(iter(dm.get_inner_widgets("intelligence")), None),
+            _intelligence,
             topic_id="core.intelligence.artifact_review",
+        )
+        reg.register_resolver(
+            "dock.essays",
+            lambda: next(iter(dm.get_inner_widgets("essays")), None),
+            topic_id="core.help.research_walkthrough",
+        )
+        reg.register_resolver(
+            "dock.scratchpads",
+            lambda: next(iter(dm.get_inner_widgets("scratchpads")), None),
+            topic_id="core.help.research_walkthrough",
+        )
+        reg.register_resolver(
+            "dock.source_viewer",
+            lambda: getattr(self, "pdf_dock", None),
+            topic_id="core.documents.import",
+        )
+
+        # Search tab anchors (work with or without AI)
+        reg.register_resolver(
+            "research.search_tab",
+            lambda: getattr(_research(), "tab_search", None),
+            topic_id="core.help.research_walkthrough",
+        )
+        reg.register_resolver(
+            "search.manual_bar",
+            lambda: getattr(getattr(_research(), "tab_search", None), "manual_search", None),
+            topic_id="core.help.research_walkthrough",
+        )
+        reg.register_resolver(
+            "search.input_goal",
+            lambda: getattr(getattr(_research(), "tab_search", None), "input_goal", None),
+            topic_id="core.help.research_walkthrough",
+        )
+        reg.register_resolver(
+            "search.btn_generate",
+            lambda: getattr(getattr(_research(), "tab_search", None), "btn_generate", None),
+            topic_id="core.help.research_walkthrough",
+        )
+        reg.register_resolver(
+            "search.term_count_slider",
+            lambda: getattr(getattr(_research(), "tab_search", None), "term_count_slider", None),
+            topic_id="core.help.research_walkthrough",
+        )
+
+        # Intelligence reading-list & on-this-page anchors
+        reg.register_resolver(
+            "intelligence.on_this_page",
+            lambda: _intel_view("on_this_page"),
+            topic_id="core.help.research_walkthrough",
+        )
+        reg.register_resolver(
+            "intelligence.reading_list",
+            lambda: _intel_view("reading_list"),
+            topic_id="core.help.research_walkthrough",
+        )
+        reg.register_resolver(
+            "reading_list.concepts",
+            lambda: getattr(_intel_view("reading_list"), "boxes", None),
+            topic_id="core.help.research_walkthrough",
+        )
+        reg.register_resolver(
+            "reading_list.run_btn",
+            lambda: getattr(_intel_view("reading_list"), "run_button", None),
+            topic_id="core.help.research_walkthrough",
+        )
+        reg.register_resolver(
+            "reading_list.results",
+            lambda: getattr(_intel_view("reading_list"), "tabs", None)
+            or _intel_view("reading_list"),
+            topic_id="core.help.research_walkthrough",
         )
 
         # Analysis tab inner widgets (exist once the research dock is open)
@@ -461,6 +556,10 @@ class MainWindow(QMainWindow):
             lambda: getattr(_research(), "tab_editor", None),
             topic_id="core.blueprint.overview",
         )
+
+        # Tutorials point at the controls that open docks and tabs instead of opening them.
+        from gui.help.guidance_targets import install_guidance
+        install_guidance(reg, self, self.app_context)
 
     def show_source_viewer(self) -> None:
         dock = getattr(self, "pdf_dock", None)
@@ -569,6 +668,16 @@ class MainWindow(QMainWindow):
         )
         from gui.managers.dialog_manager import exec_as_modal
         exec_as_modal(dlg)
+
+    def _register_loaded_plugin_ui(self, plugin_id: str) -> None:
+        from gui.managers.dock_registry import register_plugin_docks
+        from gui.registry.extension_spec_bridge import bridge_plugin_extensions
+
+        registry = self.app_context.plugin_extension_registry
+        if registry:
+            register_plugin_docks(self.dock_manager, self.app_context, plugin_id=plugin_id)
+            bridge_plugin_extensions(registry, self._action_registry, plugin_id=plugin_id)
+        self._shortcut_manager.register_plugin_shortcuts(plugin_id)
 
     def _register_plugin_themes(self, plugin_id: str = "") -> None:
         """Re-register plugin themes from the extension registry (called after hot-reload)."""
@@ -792,3 +901,9 @@ class MainWindow(QMainWindow):
         self.dock_manager.spawn("ocrs")
     def toggle_tool_panel(self, tool_name, checked):
         self.dock_manager.toggle_by_menu_name(tool_name, checked)
+
+
+def _workspace_ai_error(message: str) -> None:
+    """Workspace AI tool failures go through the one notification channel."""
+    from core.services.notifications import notify
+    notify(f"Workspace AI tool: {message}", "error", key="workspace.ai_tools")

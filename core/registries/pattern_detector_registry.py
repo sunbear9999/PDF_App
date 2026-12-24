@@ -118,6 +118,11 @@ class PatternDetectorRegistry:
         for kind, pattern in ABBREVIATION_TYPE_CUES.items():
             self.register(PatternPack("abbreviation_type_" + kind, kind + " cues in abbreviation full names",
                                       [pattern], ["abbreviation_type_" + kind]))
+        from core.services.extraction.neutral_citations import CASE_CUE_PATTERN, CUE_PACK, NOT_COURT, NOT_COURT_PACK
+        self.register(PatternPack(CUE_PACK, "Case-name cues before a neutral citation (v, In re, Ex parte)",
+                                  [CASE_CUE_PATTERN], [CUE_PACK]))
+        self.register(PatternPack(NOT_COURT_PACK, "Words after a year that do not name a court (June, Act)",
+                                  [NOT_COURT], [NOT_COURT_PACK]))
         from core.services.extraction.cross_references import DEFAULT_PATTERN as CROSS_REF_MENTION
         self.register(PatternPack("cross_ref_mention", "Cross-references in running text (Table 7.2, note 12)",
                                   [CROSS_REF_MENTION], ["cross_ref_mention"]))

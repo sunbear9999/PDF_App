@@ -22,10 +22,12 @@ from core.models.intelligence_models import (
 )
 from core.db.intelligence_artifact_hashing import (
     artifact_payload_hash as _artifact_payload_hash,
+    fingerprint_rows as _fingerprint_rows,
     hash_values_from_row as _artifact_hash_values_from_row,
     refresh_identity as _refresh_identity,
 )
 from core.db import entity_lexicon_queries as _entity_lexicon
+from core.db import user_entity_queries as _user_entities
 from core.db import intelligence_entity_resolution as _entity_resolution
 from core.db import intelligence_decision_journal as _decision_journal
 from core.db import intelligence_artifact_aliases as _aliases
@@ -347,6 +349,8 @@ class IntelligenceDB(BaseDB):
                 _source_revisions.ensure_tables(self._conn)
                 _aliases.ensure_table(self._conn)
                 _decision_journal.ensure_table(self._conn)
+                from core.db import todo_queries as _todo
+                _todo.ensure_tables(self._conn)          # migration 7: project to-do lists
                 from core.db.intelligence_run_queries import ensure_tables
                 ensure_tables(self._conn)
                 try:
@@ -728,6 +732,10 @@ class IntelligenceDB(BaseDB):
     def document_entity_mentions(self, source_id, pages):
         from core.db.document_link_queries import entity_mentions
         return entity_mentions(self, source_id, pages)
+
+    def document_cited_sources(self, source_id, pages):
+        from core.db.document_link_queries import cited_sources
+        return cited_sources(self, source_id, pages)
 
     def document_link_sources(self, source_id, pages):
         from core.db.document_link_queries import sources
@@ -2122,6 +2130,27 @@ class IntelligenceDB(BaseDB):
     def entity_lexicon_version(self):
         return _entity_lexicon.lexicon_version(self._conn) if self._conn else None
 
+    def user_entity_names(self):
+        """Names the user declared as entities (cached until the next declaration)."""
+        return _user_entities.declared_names(self._conn) if self._conn else []
+
+    def declare_user_entity(self, entity_type: str, key: str, metadata: Dict[str, Any]) -> str:
+        rule_id = self.set_entity_rule(_user_entities.RULE_TYPE, entity_type, key, metadata=metadata)
+        _user_entities.forget_cache(self._conn)
+        return rule_id
+
+    def forget_user_entity(self, rule_id: str) -> int:
+        return _user_entities.delete_declared_name(self._conn, rule_id) if self._conn else 0
+
+    def entities_with_keys(self, keys):
+        return _user_entities.entities_with_keys(self._conn, keys) if self._conn else []
+
+    def entities_with_surface(self, source_id: str, surface: str):
+        return _user_entities.entities_with_surface(self._conn, source_id, surface) if self._conn else []
+
+    def sources_containing_text(self, text: str):
+        return _user_entities.sources_containing(self._conn, text) if self._conn else []
+
     def entity_grouping_constraints(self, entity_type: str):
         if not self._conn:
             return []
@@ -2132,6 +2161,14 @@ class IntelligenceDB(BaseDB):
         if not self._conn:
             return None
         return _entity_resolution.alias_target(self._conn,entity_type,source_key)
+
+    def entity_publication_batch(self, expected_connection):
+        return _entity_resolution.publication_batch(self, expected_connection)
+
+    def existing_artifact_ids(self, artifact_ids):
+        if len(artifact_ids) > MAX_ARTIFACT_BATCH:
+            raise ValueError(f"Read at most {MAX_ARTIFACT_BATCH} artifact IDs per batch.")
+        return _entity_resolution.existing_artifact_ids(self._conn, artifact_ids)
 
     def resolve_entity_mention_parent(self, mention_artifact_id: str) -> Optional[str]:
         if not self._conn:
@@ -2280,6 +2317,10 @@ class IntelligenceDB(BaseDB):
 
     def list_artifacts_by_ids(self, artifact_ids: List[str]) -> List[Dict[str, Any]]:
         return list(self.iter_artifacts_by_ids(artifact_ids or []))
+
+    def artifact_fingerprint_rows(self, artifact_ids, *, base_prose=False):
+        return _fingerprint_rows(self._conn, artifact_ids, self.get_artifact, MAX_ARTIFACT_BATCH,
+                                 base_prose=base_prose)
 
     # -- Analysis-run cache (analysis mode outputs) ------------------------
 

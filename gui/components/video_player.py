@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 
 from core.events.domains.document_events import DocumentEventPayload, SourceEvent, SourceIntent, SourcePayload, VideoEvent
 from core.events.event_bus import EventBus
-from gui.components.dialogs.reference_note_dialog import open_reference_note, open_selection_note
+from gui.components.dialogs.reference_note_dialog import open_reference_note
 from gui.components.transcript_note_selection import render_transcript, selected_segments
 from gui.components.media_export_actions import MediaExportActions
 
@@ -441,10 +441,16 @@ class VideoPlayer(QWidget):
             if segment_indices is None:
                 segment_indices = [index for index, seg in enumerate(self.segments)
                                    if float(seg.get('start', 0)) <= float(timestamp) < float(seg.get('end', 0))]
+            from gui.components.note_popover import PALETTE, open_note_popover
             selection = {'source_path': path, 'source_id': source_id, 'quote': quote,
-                         'segment_indices': segment_indices}
-            dialog = open_selection_note(self._ctx, selection, note, parent=self)
-        self._set_status('Review the recorded source selection before saving.' if dialog
+                         'segment_indices': segment_indices, 'color': PALETTE[0][1]}
+            host = self.transcript_view.viewport()
+            dialog = open_note_popover(self._ctx, host, selection=selection,
+                                       anchor=host.rect().adjusted(8, 8, -8, -host.height() + 24))
+            if dialog is not None and note:
+                dialog.edit.setPlainText(note)
+                dialog.save()
+        self._set_status('Highlight saved; type a note in the box.' if dialog
                          else 'Open a project with linked-note support before saving.', error=not bool(dialog))
 
     def _set_status(self, text, error=False, transient=False):

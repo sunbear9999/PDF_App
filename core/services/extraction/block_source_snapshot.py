@@ -12,9 +12,9 @@ def blocks_digest(rows):
     return hashlib.sha256(json.dumps(content, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-def store(cache, doc_id, rows, source_hash):
+def store(cache, doc_id, rows, source_hash, parser_identity=""):
     cache.set(doc_id, SNAPSHOT_NAME, SNAPSHOT_VERSION, 'snapshot',
-              {'source_hash': source_hash, 'blocks_hash': blocks_digest(rows),
+              {'source_hash': source_hash, 'blocks_hash': blocks_digest(rows), 'parser_identity': parser_identity,
                'producers': {row['block_id']: row.get('provenance') for row in rows},
                'layout': {row['block_id']: {key: row.get(key) for key in
                    ('furniture_spans', 'line_x0', 'structure')} for row in rows}})

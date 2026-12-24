@@ -96,12 +96,13 @@ class ApprovedActionExecutor:
     def _exec_select_tab(self, action: dict) -> bool:
         dock_id = action.get("dock_id", "")
         tab_index = int(action.get("tab_index", 0))
+        view_id = str(action.get("view_id", ""))
         if not dock_id:
             return False
         from core.events.domains.help_events import HelpIntent, HelpPayload
         self._bus.help_action_requested.emit(
             HelpIntent.SELECT_TAB,
-            HelpPayload(dock_id=dock_id, tab_index=tab_index),
+            HelpPayload(dock_id=dock_id, tab_index=tab_index, view_id=view_id),
         )
         return True
 

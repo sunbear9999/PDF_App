@@ -8,7 +8,7 @@ import math
 import re
 import uuid
 import io
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from core.models.data_dock_models import DataGridState, DataProvenance
@@ -22,6 +22,8 @@ class PdfDataSelectionResult:
     image_data: bytes
     image_mime_type: str = "image/png"
     table_state: Optional[DataGridState] = None
+    # Viewer facts that DataProvenance has no field for: source_title, timestamp (s).
+    context: dict = field(default_factory=dict)
 
     def workflow_images(self) -> list[dict]:
         return [{
@@ -93,6 +95,27 @@ class PdfDataSelectionService:
                 return PdfDataSelectionResult("table", provenance, image_data)
             return PdfDataSelectionResult("unsupported", provenance, image_data)
 
+    def inspect_image(self, image_data: bytes, provenance: DataProvenance,
+                      image_mime_type: str = "image/png", context: Optional[dict] = None) -> PdfDataSelectionResult:
+        """Classify a captured picture from any viewer (image, video frame, text page).
+
+        There is no PDF text layer here, so only the raster detector and plugin classifiers
+        decide; a table found this way has no recoverable cells (``table_state`` stays None).
+        """
+        kind = ""
+        for provider in self.provider_registry.selection_classifiers():
+            try:
+                kind = provider.classify_selection(
+                    {"source_path": provenance.source_path, "image_data": image_data,
+                     "bbox": list(provenance.bounding_box_coordinates[:1])}, provenance) or ""
+            except Exception:
+                kind = ""
+            if kind in {"table", "chart", "unsupported"}:
+                break
+        if kind not in {"table", "chart", "unsupported"}:
+            kind = self._raster_geometry_kind(image_data)
+        return PdfDataSelectionResult(kind, provenance, image_data, image_mime_type, context=dict(context or {}))
+
     @staticmethod
     def validate_prompt_managed_blueprint(blueprint) -> None:
         """Reject feature providers that bypass Prompt Manager instructions."""
@@ -159,6 +182,13 @@ class PdfDataSelectionService:
             rgb.thumbnail((256, 256))
             image = rgb.convert("L")
             width, height = image.size
+            # Light-on-dark pictures (dark-theme viewers, slides) would read as solid "lines"
+            # everywhere; look at them as dark-on-light instead.
+            histogram = image.histogram()
+            if sum(count for level, count in enumerate(histogram) if level < 128) > width * height / 2:
+                from PIL import ImageOps
+                image = ImageOps.invert(image)
+                rgb = ImageOps.invert(rgb)
             if width < 24 or height < 24:
                 return "unsupported"
             pixels = image.load()

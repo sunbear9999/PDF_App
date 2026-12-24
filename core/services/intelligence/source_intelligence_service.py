@@ -88,9 +88,12 @@ class SourceIntelligenceService:
         if not self.scheduler:
             return None
         jobs = self.scheduler.enqueue_source(
-            source_id, [stage], force_stages=[stage] if force else []
+            source_id, [stage], force_stages=[stage] if force else [], requested=True
         )
         return jobs[-1] if jobs else None
+
+    def run_stage_background(self, source_id: str, stage: str, *, force: bool = False) -> None:
+        self._submit_background(lambda: self.run_stage(source_id, stage, force=force))
 
     def run_missing(self, source_id: str):
         return self.scheduler.enqueue_source(source_id) if self.scheduler else []

@@ -33,11 +33,17 @@ class CitationCollection(QWidget):
     def _page(self):
         self._retain_draft()
         start = int(self.browser.pager.cursor or 0)
-        rows = [{'title': str(item.get('doc_name') or 'Source'),
+        rows = [{'title': self._title(item),
                  'preview': str(item.get('quote') or '')[:240], 'index': index}
                 for index, item in enumerate(self.items[start:start+PAGE_SIZE], start)]
         next_cursor = str(start+PAGE_SIZE) if start+PAGE_SIZE < len(self.items) else ''
         self.browser.apply({'items': rows, 'next_cursor': next_cursor})
+
+    @staticmethod
+    def _title(item):
+        number = (item.get('source_meta') or {}).get('citation_number')
+        prefix = f"[{number}] " if number not in (None, "") else ""
+        return prefix + str(item.get('doc_name') or 'Source')
 
     def _select(self, index):
         self._retain_draft()

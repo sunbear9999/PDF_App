@@ -7,6 +7,7 @@ import logging
 
 import fitz
 
+from core.db.research_focus_queries import FOCUS_IDS_SQL
 from core.services.extraction.pdf_layout_parser import block_char_rects, parse_block_id
 from core.services.intelligence.entity_reading_links import entity_links
 
@@ -55,6 +56,8 @@ class DocumentLinkService:
         rows = self.db.document_link_sources(source_id, pages) if by_id else []
         result = []
         with fitz.open(path) as document:
+            # Another project source that this citation names comes first: the reader wants the case.
+            result.extend(self._cited_source_links(document, source_id, pages, by_id) if by_id else [])
             for row in rows:
                 result.extend(self._artifact_links(document, row, by_id))
             result.extend(_native_links(document, pages))
@@ -63,12 +66,25 @@ class DocumentLinkService:
                 # A name that also cites a source is a citation link too, offered first on the card.
                 result.extend(self._name_citations(document, names, by_id, source_id))
                 result.extend(names)
+                self._mark_focuses(names)
         for provider, _owner in self._providers.values():
             try:
                 result.extend(provider(source_id, pages))
             except Exception:
                 logging.getLogger(__name__).exception("Document link provider failed")
         return result
+
+    def _mark_focuses(self, names):
+        """★ on entity hits the user marked as a research focus (merged-away targets resolved)."""
+        conn = getattr(self.db, "_conn", None)
+        if not names or conn is None:
+            return
+        focused = set()
+        for (target,) in conn.execute(FOCUS_IDS_SQL).fetchall():
+            focused.add(self.db.resolve_current_artifact_id(target) or target)
+        for hit in names:
+            if hit.get("target_artifact_id") in focused:
+                hit["research_focus"] = True
 
     def _name_citations(self, document, names, blocks, source_id):
         entries = {}
@@ -90,6 +106,21 @@ class DocumentLinkService:
                             "target_rects": _rects(document, entry, blocks)})
         return out
 
+    def _cited_source_links(self, document, source_id, pages, blocks):
+        out = []
+        for row in self.db.document_cited_sources(source_id, pages):
+            rects = _rects(document, row, blocks)
+            if not rects:
+                continue
+            target = row["cited"][0]          # one owner only: an authority two sources claim abstains
+            out.append({"page": row["locator"]["page"], "rects": rects, "kind": "citation",
+                        "label": "Cited case: " + _title(target["title"]),
+                        "source_artifact_id": row["artifact_id"], "target_artifact_id": target["artifact_id"],
+                        "target_source_id": target["source_id"],
+                        "preview_text": target["preview"][:PREVIEW_CHARS],
+                        "target_page": target["locator"].get("page") or 0, "target_rects": []})
+        return out
+
     def _artifact_links(self, document, row, blocks):
         rects = _rects(document, row, blocks)
         if not rects:
@@ -102,8 +133,8 @@ class DocumentLinkService:
             if assertions and not any(a.get("review_state") not in {"rejected", "superseded"} for a in assertions):
                 continue
             target = self.db.get_artifact(edge["target_artifact_id"])
-            if not _current(target) or target.get("source_id") != row.get("source_id"):
-                continue
+            if not _current(target) or target.get("source_id") != row.get("source_id") or _same_spot(target, row):
+                continue          # a first occurrence "linking" to itself offers nothing
             target_rects = _rects(document, target, blocks)
             if not target_rects:
                 continue
@@ -125,6 +156,17 @@ class DocumentLinkService:
         # and click target is always the note, where that reference is shown.
         notes = [hit for hit in results if hit["kind"] == "note"]
         return notes or results
+
+
+def _title(title):
+    import os
+    name = os.path.basename(title or "")
+    return name[:-4] if name.lower().endswith(".pdf") else name
+
+
+def _same_spot(target, row):
+    there, here = target.get("locator") or {}, row.get("locator") or {}
+    return all(there.get(k) == here.get(k) for k in ("block_id", "char_start")) and here.get("block_id") is not None
 
 
 def _current(row):

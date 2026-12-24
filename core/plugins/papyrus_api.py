@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
@@ -58,9 +59,39 @@ class _PluginDBNamespace:
         PluginTableRegistry.get_instance().register_table(
             table_name, schema_dict, self._plugin_id
         )
-        conn = getattr(self._core.project_manager, "_conn", None)
-        if conn is not None:
-            PluginTableRegistry.get_instance().ensure_tables(conn, self._plugin_id)
+        pm = self._core.project_manager
+        with pm.db_lock:
+            if pm._conn is not None:
+                PluginTableRegistry.get_instance().ensure_tables(pm._conn, self._plugin_id)
+
+    def project_token(self):
+        """Opaque identity of the currently open project connection."""
+        pm = self._core.project_manager
+        return (pm.project_filepath, pm._conn) if pm._conn is not None else None
+
+    @contextmanager
+    def project_scope(self, token):
+        """Fence a short operation to the project captured when it was scheduled."""
+        pm = self._core.project_manager
+        with pm.db_lock:
+            if token is None or token != self.project_token():
+                raise RuntimeError("The project changed while the plugin was working.")
+            yield
+
+    @contextmanager
+    def transaction(self, token):
+        """Run a short DB-only unit using the project lock and a nested savepoint."""
+        with self.project_scope(token):
+            cursor = self._core.project_manager._conn.cursor()
+            cursor.execute("SAVEPOINT plugin_api_transaction")
+            try:
+                yield cursor
+            except BaseException:
+                cursor.execute("ROLLBACK TO plugin_api_transaction")
+                raise
+            finally:
+                cursor.execute("RELEASE plugin_api_transaction")
+                cursor.close()
 
     def execute(self, sql: str, params: tuple = ()) -> list:
         """Run SQL against the open project database.
@@ -200,7 +231,7 @@ class _PluginSourceNamespace:
         # plugin handlers that need GUI context should do the same.
         handler.callback(locator, None)
 
-    def import_file(self, request, task_context=None):
+    def import_file(self, request, task_context=None, *, project_token=None):
         """Atomically import a local file into project-owned source storage."""
         from core.models.source_import_models import SourceImportRequest
 
@@ -215,7 +246,18 @@ class _PluginSourceNamespace:
             request,
             cancel_check=getattr(task_context, "cancel_check", None),
             progress=getattr(task_context, "progress_callback", None),
+            project_scope=(
+                lambda: _PluginDBNamespace(self._core, "").project_scope(project_token)
+            ) if project_token is not None else None,
         )
+
+    def get(self, source_id: str):
+        """Return the current registered source record for an ID."""
+        return self._core.project_manager.get_source_record(source_id)
+
+    def get_by_path(self, path: str):
+        """Return the registered source for a tagged document path."""
+        return self._core.project_manager.get_source_record_by_path(path)
 
 
 class _PluginNetworkNamespace:
@@ -235,13 +277,14 @@ class _PluginNetworkNamespace:
         return self._allowed_hosts
 
     def get_json(self, url: str, *, params=None, max_bytes=8 * 1024 * 1024,
-                 timeout=20.0, task_context=None, allow_unlisted_host=False):
+                 timeout=20.0, task_context=None, allow_unlisted_host=False, headers=None):
         response = self._service.request(
             self._plugin_id,
             url,
             allowed_hosts=self._allowed_hosts,
             allow_unlisted_host=allow_unlisted_host,
             params=params,
+            headers=headers,
             max_bytes=max_bytes,
             timeout=timeout,
             cancel_check=getattr(task_context, "cancel_check", None),
@@ -252,26 +295,28 @@ class _PluginNetworkNamespace:
             raise RuntimeError("Archive returned invalid JSON.") from exc
 
     def get_bytes(self, url: str, *, params=None, max_bytes=8 * 1024 * 1024,
-                  timeout=20.0, task_context=None, allow_unlisted_host=False):
+                  timeout=20.0, task_context=None, allow_unlisted_host=False, headers=None):
         return self._service.request(
             self._plugin_id,
             url,
             allowed_hosts=self._allowed_hosts,
             allow_unlisted_host=allow_unlisted_host,
             params=params,
+            headers=headers,
             max_bytes=max_bytes,
             timeout=timeout,
             cancel_check=getattr(task_context, "cancel_check", None),
         )
 
     def download(self, url: str, destination: str, *, max_bytes=250 * 1024 * 1024,
-                 timeout=20.0, task_context=None, allow_unlisted_host=False):
+                 timeout=20.0, task_context=None, allow_unlisted_host=False, headers=None):
         return self._service.download(
             self._plugin_id,
             url,
             destination,
             allowed_hosts=self._allowed_hosts,
             allow_unlisted_host=allow_unlisted_host,
+            headers=headers,
             max_bytes=max_bytes,
             timeout=timeout,
             cancel_check=getattr(task_context, "cancel_check", None),
@@ -686,6 +731,21 @@ class _PluginIntelligenceNamespace:
             records.append(ArtifactRecord(**payload))
         return db.upsert_artifacts(records)
 
+    @contextmanager
+    def source_publication(self, project_token, source_id, source_path, *, file_revision=None):
+        """Atomically publish plugin source artifacts and plugin table rows off Qt."""
+        pm = self._core.project_manager
+        scope = _PluginDBNamespace(self._core, self._plugin_id)
+        with pm.db_intelligence._write_lock, scope.transaction(project_token):
+            source = pm.get_source_record(source_id)
+            if not source or source["path"] != source_path or source["state"].get("is_removed"):
+                raise RuntimeError("The source changed before plugin publication.")
+            if file_revision is not None:
+                current = os.stat(source_path)
+                if file_revision != (current.st_size, current.st_mtime_ns):
+                    raise RuntimeError("The source file changed before plugin publication.")
+            yield
+
     def knowledge_signature(
         self, source_ids: Optional[list] = None,
         artifact_families: Optional[list] = None,
@@ -780,6 +840,65 @@ class _PluginIntelligenceNamespace:
     def save_selection_note(self, selection, body, **guards):
         return self._core.reference_note_service.save({}, body, selection=selection, **guards)
 
+    def lookup_selection_entity(self, text, *, source_path="", source_id=""):
+        """Which entities a selected name belongs to, and whether the user saved it. Call off Qt."""
+        return self._core.user_entity_service.lookup_selection(text, source_path, source_id)
+
+    def declare_entity(self, name, entity_type, *, source_path="", source_id=""):
+        """Save a name as an entity of ``entity_type`` and rerun Entities where it occurs. Call off Qt."""
+        return self._core.user_entity_service.declare_entity(name, entity_type, source_path, source_id)
+
+    def forget_declared_entity(self, rule_id):
+        """Undo ``declare_entity``. Call off Qt."""
+        return self._core.user_entity_service.forget_entity(rule_id)
+
+    def entity_aliases(self, artifact_id):
+        """The aliases the user set on an entity, and the wordings found automatically. Call off Qt."""
+        return self._core.user_entity_service.entity_aliases(artifact_id)
+
+    def set_entity_aliases(self, artifact_id, aliases):
+        """Replace the user's aliases of an entity; every occurrence becomes its mention (sources rerun). Call off Qt."""
+        return self._core.user_entity_service.set_entity_aliases(artifact_id, list(aliases or []))
+
+    def list_research_focuses(self):
+        """Every research focus (★), entity focuses resolved to their current entity. Call off Qt."""
+        return self._core.research_focus_service.list_focuses()
+
+    def set_research_focus(self, *, artifact_id="", text="", focused=True, threshold=None):
+        """Mark an entity (``artifact_id``) or a word/phrase (``text``) as a research focus. Text that names an
+        entity focuses it; other text is also declared as a Concept entity so its mentions are found. Call off Qt."""
+        service = self._core.research_focus_service
+        if artifact_id:
+            return service.set_entity_focus(artifact_id, focused)
+        return service.set_concept_focus(text, threshold)
+
+    def clear_research_focus(self, rule_id):
+        """Remove one research focus by its rule id. Call off Qt."""
+        return self._core.research_focus_service.clear_focus(rule_id)
+
+    def build_reading_list(self, request, cancel_check=None):
+        """Matches, reading ranges and recommended sources for concept terms (see
+        ``ReadingListRequest``). Deterministic; call off Qt."""
+        return self._core.reading_list_service.build(request, cancel_check)
+
+    def save_reading_list(self, name, request, result, *, expected_token="", list_id=""):
+        return self._core.reading_list_service.save_list(name, request, result, expected_token, list_id)
+
+    def list_reading_lists(self):
+        return self._core.reading_list_service.list_saved()
+
+    def open_reading_list(self, list_id):
+        return self._core.reading_list_service.open_saved(list_id)
+
+    def delete_reading_list(self, list_id, *, expected_token=""):
+        return self._core.reading_list_service.delete_saved(list_id, expected_token)
+
+    def register_known_work_provider(self, provider_id, provider):
+        """``provider(work) -> badge`` says a recommended work is already in your library
+        ("In Zotero"); ``work`` has title, authors, year and doi. Must be quick and local."""
+        from core.registries.known_work_registry import default_registry
+        default_registry().register(f"{self._plugin_id}.{provider_id}", provider, self._plugin_id)
+
     def linked_note_snapshot(self, highlight_id):
         return self._core.reference_note_service.note_snapshot(highlight_id)
 
@@ -867,6 +986,18 @@ class _PluginIntelligenceNamespace:
         from core.services.intelligence import connection_review
         connection_review.register_connection_type(key, label, plugin_id=self._plugin_id)
         return key
+
+    def register_embedding_profile(self, profile_id: str, model_pattern: str, *,
+                                   document_prefix: str = "", query_prefix: str = "",
+                                   description: str = "", lowercase: bool = False) -> str:
+        """Task prefixes (and lowercasing, for an uncased model) an embedding model expects (regex on the model name). Changing a profile
+        re-embeds that model's vectors the next time Embeddings runs. Removed on unload."""
+        from core.registries.embedding_profile_registry import EmbeddingProfile, default_registry
+        default_registry().register(EmbeddingProfile(
+            id=f"{self._plugin_id}.{profile_id}", model_pattern=model_pattern,
+            document_prefix=document_prefix, query_prefix=query_prefix,
+            description=description, plugin_id=self._plugin_id, lowercase=lowercase))
+        return f"{self._plugin_id}.{profile_id}"
 
     def register_link_explainer(self, edge_type: str, explainer) -> str:
         """Plain-language reason for links of ``edge_type`` shown when they are reviewed.
@@ -1043,6 +1174,7 @@ class PapyrusAPI:
         self._core = core
         self._plugin_id = plugin_id
         # Tracks (signal, slot) pairs so we can disconnect on unload
+        self._active = True
         self._subscriptions: List[Tuple[Any, Callable]] = []
         # Tracks service IDs registered by this plugin so _cleanup() can remove them
         self._registered_service_ids: List[str] = []
@@ -1064,6 +1196,7 @@ class PapyrusAPI:
         self._intelligence_ns: Optional["_PluginIntelligenceNamespace"] = None
         self._tags_ns: Optional["_PluginTagNamespace"] = None
         self._widgets_ns: Optional["_PluginWidgetNamespace"] = None
+        self._todo_ns = None                       # api.todo (core/plugins/todo_api.py)
         # Per-plugin persistent config (lazy import to avoid circular at module level)
         from core.plugins.plugin_config import PluginConfig
         self._config = PluginConfig(plugin_id or "_unknown", core.user_data_dir)
@@ -1185,7 +1318,7 @@ class PapyrusAPI:
 
     @property
     def discovery_extractors(self) -> "DeterministicExtractorRegistry":
-        """Register custom entity extractors for the Discovery tab.
+        """Register custom deterministic entity extractors (``DeterministicExtractorRegistry``).
 
         Usage::
 
@@ -1290,6 +1423,37 @@ class PapyrusAPI:
             self._tasks_ns = _PluginTaskNamespace(self._core, self._plugin_id)
         return self._tasks_ns
 
+    def workspace_locations(self, token, node_ids) -> dict:
+        """Look up the boards containing these persisted workspace nodes off the UI thread."""
+        with self.db.project_scope(token):
+            return self._core.project_manager.db_workspaces.node_locations(node_ids)
+
+    def import_workspace_graph(self, graph: dict, *, workspace_id=None) -> None:
+        """Place registered node and relation types on a board via the workspace importer."""
+        from core.events.domains.workspace_events import WorkspaceIntent, WorkspacePayload
+
+        token = self.db.project_token()
+        claimed = False
+
+        def claim():
+            nonlocal claimed
+            if claimed:
+                return False
+            claimed = True
+            return True
+
+        self.emit("workspace_action_requested", WorkspaceIntent.IMPORT_GRAPH, WorkspacePayload(
+            extra={"graph": graph, "workspace_id": workspace_id, "registered_types": True,
+                   "claim": claim, "is_current": lambda: self._active and token is not None
+                   and token == self.db.project_token()}
+        ))
+
+    def register_source_parser(self, name, version, parse):
+        """Register an owned parser for sources opting in via document_parser metadata."""
+        identity = f"{self._plugin_id}.{name}"
+        self._core.document_parser_registry.register_source_parser(identity, self._plugin_id, version, parse)
+        return identity
+
     @property
     def sources(self) -> "_PluginSourceNamespace":
         """Source helpers for PDFs/videos stored in the active project."""
@@ -1352,6 +1516,16 @@ class PapyrusAPI:
         if self._tags_ns is None:
             self._tags_ns = _PluginTagNamespace(self._core)
         return self._tags_ns
+
+    @property
+    def todo(self):
+        """The To-do list: register kinds, groups and templates; import items; react to ticks.
+
+        See ``core/plugins/todo_api.py``. Registrations are removed when the plugin unloads."""
+        if self._todo_ns is None:
+            from core.plugins.todo_api import TodoPluginApi
+            self._todo_ns = TodoPluginApi(self._core, self._plugin_id)
+        return self._todo_ns
 
     @property
     def widgets(self) -> "_PluginWidgetNamespace":
@@ -1639,18 +1813,49 @@ class PapyrusAPI:
         )
         self.gui_extensions.register_shortcut(spec)
 
-    def notify(self, message: str, level: str = "info", duration: int = 3000) -> None:
+    def notify(self, message: str, level: str = "info", duration: int = 3000, *, key: str = "",
+               title: str = "", action_label: str = "", action_id: str = "",
+               action_payload: Optional[Dict[str, Any]] = None, once: bool = False) -> bool:
         """
-        Emit a user-visible toast notification.
+        Show a toast through the app's notification service.
 
         :param message: Text to display.
         :param level: One of "info", "success", "warning", "error".
-        :param duration: Display duration in milliseconds.
+        :param duration: Display duration in milliseconds (0 keeps it until closed).
+        :param key: Optional stable id: the same key is not repeated within 30 s
+            (or ever, this session, with ``once=True``) and the user may silence it.
+        :param action_label: Optional button text; ``action_id`` names an action
+            registered with :meth:`register_notification_action` (plugin ids are
+            prefixed automatically).
+        :returns: False when the toast was suppressed.
         """
-        bus = self._core.bus
-        signal = getattr(bus, "plugin_notification_requested", None)
-        if signal is not None:
-            signal.emit(message, level, duration)
+        from core.services.notifications import NotificationAction
+        service = getattr(self._core, "notification_service", None)
+        if service is None:
+            signal = getattr(self._core.bus, "plugin_notification_requested", None)
+            if signal is not None:
+                signal.emit(message, level, duration)
+            return signal is not None
+        action = None
+        if action_label and action_id:
+            action = NotificationAction(action_label, self._scoped_action_id(action_id), dict(action_payload or {}))
+        scoped_key = f"{self._plugin_id}.{key}" if key else ""
+        return service.notify(message, level, title=title, key=scoped_key, duration=duration,
+                              action=action, once=once, can_silence=bool(key), source=self._plugin_id)
+
+    def register_notification_action(self, action_id: str, callback, *, on_ui: bool = False) -> None:
+        """Register ``callback(payload)`` for toast buttons with ``action_id``.
+
+        It runs on a background thread unless ``on_ui`` (open a dialog or dock).
+        Removed automatically when the plugin unloads."""
+        service = getattr(self._core, "notification_service", None)
+        if service is not None:
+            service.register_action(self._scoped_action_id(action_id), callback,
+                                    on_ui=on_ui, plugin_id=self._plugin_id)
+
+    def _scoped_action_id(self, action_id: str) -> str:
+        prefix = f"{self._plugin_id}."
+        return action_id if action_id.startswith(prefix) else prefix + action_id
 
     def register_workflow_step(self, step_cls: type) -> None:
         """Register a CustomExecutionStep subclass as a plugin-contributed workflow step.
@@ -1831,11 +2036,18 @@ class PapyrusAPI:
 
     def _cleanup(self) -> None:
         """Disconnect all tracked subscriptions and remove registered services. Called on plugin unload."""
+        self._active = False
+        parsers = getattr(self._core, "document_parser_registry", None)
+        if parsers is not None:
+            parsers.remove_by_plugin(self._plugin_id)
         if self._intelligence_ns is not None:
             from core.plugins.artifact_type_registration import cleanup
             cleanup(self._intelligence_ns)
         if self._memory_ns is not None:
             self._core.memory_manager_service.registry.remove_by_plugin(self._plugin_id)
+        notifications = getattr(self._core, "notification_service", None)
+        if notifications is not None:
+            notifications.remove_by_plugin(self._plugin_id)
         for signal, slot in self._subscriptions:
             try:
                 signal.disconnect(slot)
@@ -1881,6 +2093,8 @@ class PapyrusAPI:
         # Unregister plugin-contributed widget types
         if self._widgets_ns is not None:
             self._widgets_ns._cleanup()
+        if self._todo_ns is not None:
+            self._todo_ns._cleanup()
         self._registered_step_types.clear()
         # Remove plugin help content
         hs = getattr(self._core, "help_service", None)
@@ -1918,3 +2132,7 @@ class PapyrusAPI:
         from core.services.intelligence import connection_review, link_explanations
         link_explanations.remove_by_plugin(self._plugin_id)
         connection_review.remove_by_plugin(self._plugin_id)
+        from core.registries.embedding_profile_registry import default_registry
+        default_registry().remove_by_plugin(self._plugin_id)
+        from core.registries.known_work_registry import default_registry as known_works
+        known_works().remove_by_plugin(self._plugin_id)

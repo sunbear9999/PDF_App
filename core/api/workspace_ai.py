@@ -36,7 +36,9 @@ class WorkspaceAIApi:
                     node_data["type"] = "user_concept"
             if "color" in filters or "all" in filters:
                 node_data["color"] = n.color
-                
+            if "argument" in filters or "all" in filters:
+                node_data.update(_argument_fields(n))
+
             data["nodes"].append(node_data)
 
         if "edges" in filters or "all" in filters:
@@ -46,7 +48,10 @@ class WorkspaceAIApi:
                     src_short = next((k for k, v in self.ai_to_real_id.items() if v == e.source), None)
                     dst_short = next((k for k, v in self.ai_to_real_id.items() if v == e.target), None)
                     if src_short and dst_short:
-                        data["edges"].append({"source": src_short, "target": dst_short, "label": e.label})
+                        edge = {"source": src_short, "target": dst_short, "label": e.label}
+                        if "argument" in filters or "all" in filters:
+                            edge["relation"] = (e.relation_type or "").split(".")[-1]
+                        data["edges"].append(edge)
                 
         import json
         return json.dumps(data, indent=2)
@@ -150,3 +155,22 @@ class WorkspaceAIApi:
             if real_id: delta.deleted_edge_ids.append(real_id)
 
         return True, delta
+
+
+# Rollup counts the cards already show; the model reads them instead of recounting.
+_METRIC_NAMES = {"supporting_evidence_count": "for", "contradicting_evidence_count": "against",
+                 "critique_count": "critiques", "unique_source_count": "sources", "open_gaps": "open_gaps",
+                 "violated_assumptions": "violated_assumptions"}
+
+
+def _argument_fields(node) -> dict:
+    """Card type, claim role and evidence counts: what an argument critique or outline needs."""
+    props = node.entity_properties or {}
+    fields = {"type": (node.entity_type or "entity.text").split(".")[-1]}
+    if props.get("argument_role"):
+        fields["role"] = props["argument_role"]
+    metrics = props.get("computed_metrics") or {}
+    counts = {name: metrics[key] for key, name in _METRIC_NAMES.items() if isinstance(metrics.get(key), (int, float))}
+    if counts:
+        fields["counts"] = counts
+    return fields

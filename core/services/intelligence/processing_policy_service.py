@@ -13,6 +13,17 @@ from core.models.intelligence_models import (
 
 
 PROJECT_SETTINGS_KEY = "intelligence_project_settings"
+REQUESTED_STAGE_PRIORITY = 30
+SEARCH_READY_PRIORITY = 60
+ENRICHMENT_PRIORITY = 150
+
+
+def queue_priority(stage, readiness_stages, requested):
+    if requested:
+        return REQUESTED_STAGE_PRIORITY
+    if stage in readiness_stages or stage == ProcessingStage.SOURCE_REGISTERED.value:
+        return SEARCH_READY_PRIORITY
+    return ENRICHMENT_PRIORITY
 
 
 DEFAULT_PROJECT_SETTINGS: Dict[str, Any] = {
@@ -46,6 +57,8 @@ DEFAULT_PROJECT_SETTINGS: Dict[str, Any] = {
     "store_graph_seeds": True,
     "generative_policy": "on_demand",
     "ask_processing_on_import": True,
+    # Chat and search rank passages about research focuses (★) higher (research_focus_boost.py).
+    "boost_research_focus": False,
 }
 
 
@@ -222,6 +235,7 @@ class ProcessingPolicyService:
 
 
 _TEXT_CATEGORIES = {"document", "image"}
+_MEDIA_CATEGORIES = {"audio", "video"}
 
 
 def _base_stages(category: str, transcribe: bool) -> List[str]:
@@ -250,8 +264,15 @@ def _balanced_stages(category: str, settings: Dict[str, Any]) -> List[str]:
         ):
             if settings.get(key, True):
                 stages.append(stage.value)
+    if category in _MEDIA_CATEGORIES and settings.get("auto_extract_entities", True):
+        # Names in a transcript join the same entities as names in documents. Planned even when the
+        # source is transcribed by hand: the scheduler shows them waiting until a transcript exists,
+        # and transcription completion resumes this plan.
+        stages += [ProcessingStage.ENTITIES.value, ProcessingStage.ENTITY_LINKING.value]
     if settings.get("auto_embed_sources", True) and settings.get("store_embeddings", True):
         stages.append(ProcessingStage.EMBEDDINGS.value)
+        if category in _TEXT_CATEGORIES | _MEDIA_CATEGORIES and settings.get("auto_extract_entities", True):
+            stages.append(ProcessingStage.ENTITY_EMBEDDINGS.value)
     return stages
 
 

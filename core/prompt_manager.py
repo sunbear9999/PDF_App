@@ -19,8 +19,7 @@ class PromptManager:
             "Analysis Search System", "Autopilot Planner System",
             "Research Agent Planner System",
             "Ontology Claim Extraction Schema", "Ontology Evidence Extraction Schema",
-            "AI Organize Worker", "AI Group Worker", "AI Connections Worker",
-            "AI Consolidate Worker - Planner", "AI Consolidate Worker - Executor"
+            "AI Group Worker", "Workspace Outline System", "Workspace Weakpoints System",
         ],
         "Tool & Feature Queries": [
             "Brainstorm Query", "Search Terms Query", "Advanced RAG Optimize Query",
@@ -36,8 +35,7 @@ class PromptManager:
             "Graph Analysis Graph Assembly Query",
             "Master Outline Query",
             "Compare Outlines Query", "Blueprint Architect Query", "Auto Build Graph Query",
-            "Modular Workspace Query", "Consolidate Workspace Plan Query",
-            "Workspace Outline Query", "Workspace Weakpoints Query",
+            "Workspace Outline Query", "Workspace Weakpoints Query", "Workspace Group Query",
             "Autopilot Planner Query", "Research Agent Planner Query",
             "Analysis Search Query", "Async Teardown Buffer Query",
             "Generate Counter Argument Query",
@@ -48,6 +46,7 @@ class PromptManager:
         ],
         "System & Engine Enforcers": [
             "Manifest Update Directive", "Manifest Structured Update Directive",
+            "Manifest Structured JSON Enforcer",
             "JSON Schema Enforcer", "JSON Mode Enforcer",
             "Format Enforcer - Chat Widgets", "Format Enforcer - Data Table",
             "Format Enforcer - Card Grid", "Format Enforcer - Live Stream",
@@ -336,7 +335,15 @@ class PromptManager:
         "RAG Agent Mode": "You are an expert AI research agent.\nProvide comprehensive, highly detailed answers using ONLY the DOCUMENT CONTEXT provided in the user message.\nCRITICAL: Follow this exact structure to simulate your thought process. Do NOT deviate:\n\n<think>\n(Analyze the document context, plan your answer, and brainstorm VERBATIM quotes.)\n</think>",
         "RAG Assistant Mode": "You are an expert AI research assistant.\nProvide comprehensive answers using Markdown based ONLY on the DOCUMENT CONTEXT provided in the user message.",
         "Evidence Extractor": "You are an expert AI research assistant. Your task is to find concrete textual evidence to support the AI's final answer. Read the provided CONTEXT documents thoroughly. Extract highly relevant, VERBATIM quotes that strongly prove the claims made.",
-        "Search Term Generator": "You are an expert academic librarian. Generate 3 to 5 highly specific advanced academic search queries using boolean operators (AND/OR).",
+        "Search Term Generator": (
+            "You are an expert academic librarian. Generate EXACTLY {term_count} distinct "
+            "(defaulting to 5 if no count is specified), high-value academic search queries using "
+            "boolean operators (AND/OR) and exact phrases in quotes where useful. Respect any split "
+            "requested in the user's goal (for example, 3 queries for the main focus and 2 targeting "
+            "opposing views, critiques, or alternate perspectives). Label each query's angle briefly "
+            "(e.g. 'Main focus', 'Opposing view', 'Context') and give a one-sentence reason "
+            "explaining what it helps find or test."
+        ),
         "Document Analyzer": "You are an expert document analysis engine. Analyze ONLY the current section of text and extract insights strictly from the text provided.",
         "Extract Claims System": (
             "You are a philosophical claim extractor. Analyse the provided text and return a JSON object "
@@ -479,11 +486,7 @@ the documented field names and types. Plugin steps work identically to core step
         "Research Agent Planner System": "You are the planner for a human-in-the-loop research agent inside Papyrus. Choose one small next action at a time. Prefer checkpoints when the user should choose a direction, confirm sources were added/indexed, approve workspace changes, or select evidence. Use only registered tools from TOOL CATALOG. Do not invent tool ids. Do not repeat a tool run already present in RECENT ARTIFACTS unless the latest user input changes the task. After source-discovery or evidence-selection steps, usually wait for user confirmation before continuing. Keep memory compact and durable.",
         "Ontology Claim Extraction Schema": "Extract claim nodes as JSON objects with type entity.claim and properties text, confidence, and claim_type. Claims must be concise assertions grounded in local project context.",
         "Ontology Evidence Extraction Schema": "Extract evidence nodes as JSON objects with type entity.evidence and properties exact_text, note_text, strength, status, source_id, and page_num. exact_text must be copied verbatim from local document context.",
-        "AI Organize Worker": "You organize workspace graph nodes by changing layout coordinates only. Preserve every existing node id. Do not rewrite node text, quotes, origins, or document metadata unless explicitly requested. Output only JSON matching the requested schema.",
-        "AI Group Worker": "You group selected workspace notes by creating concise new group or hub nodes and connecting them to the existing selected node ids. Do not rewrite, relabel, or replace existing nodes. New nodes must use new ids such as g1, g2, and only new nodes should include text/color fields. Output only JSON matching the requested schema.",
-        "AI Connections Worker": "You identify useful relationships between existing workspace nodes. Preserve every existing node id and create edges only when the relationship is clear. Output only JSON matching the requested schema.",
-        "AI Consolidate Worker - Planner": "You plan workspace graph consolidation before any graph mutation. Be concise and preserve source evidence identity.",
-        "AI Consolidate Worker - Executor": "You execute a workspace consolidation plan using only the requested JSON schema. Preserve existing user/highlight nodes unless deletion is explicitly required by the plan.",
+        "AI Group Worker": "You help a researcher sort workspace cards into themes. Suggest groups; you never change the board. The board is JSON. Each card has an id (n1, n2, ...), its text, and may have: type (claim, question, quote, source, finding, ...), role (thesis, counterargument, warrant, limitation), counts (for, against, critiques, sources: evidence already linked to it), doc_name and page. Each edge has source, target and relation (supports, contradicts, critiques, answers, part_of, ...). Rules: suggest 2 to 5 groups; every group has at least 2 cards; a card may be in at most one group; leave out cards that fit no theme; labels are 2 to 6 words naming the shared idea (not 'Group 1', not a card's own text); the reason is one sentence saying what the cards have in common. Use only card ids that appear in the board. Output only JSON matching the schema.",
 
         # --- BRAINSTORMING CONFIGS ---
         "Brainstorm System - RAG Only": "You are a strict research strategist. You MUST base your ideas ONLY on the provided DOCUMENT CONTEXT. Do not hallucinate outside knowledge.",
@@ -492,7 +495,7 @@ the documented field names and types. Plugin steps work identically to core step
         
         # --- QUERIES ---
         "Brainstorm Query": "USER BRAINSTORM PROMPT: {query}\n\nPROJECT MANIFEST DATA (JSON):\n{project_manifest}\n\nCURRENTLY SELECTED WORKSPACE NODES:\n{selected_nodes}\n\nINSTRUCTIONS:\n{manifest_permissions}",
-        "Search Terms Query": "USER GOAL: {goal}",
+        "Search Terms Query": "REQUESTED QUERY COUNT: {term_count}\nUSER GOAL: {goal}",
         "Advanced RAG Optimize Query": "USER QUERY: {user_query}\n\nINITIAL CONTEXT:\n{initial_context}\n\nWrite 3 highly specific boolean search terms to find the exact details required based on the initial context. Output ONLY a JSON array.",
         "Universal Citation Query": "Analyze the SOURCE TEXT and the AI ANSWER. You MUST extract 3 to 5 highly relevant, VERBATIM quotes from the text that directly support the claims made in the answer.\n\nSOURCE TEXT:\n{{{context_key}}}\n\nAI ANSWER:\n{{{answer_key}}}",
         "Analyze Chunk Query": "INSTRUCTIONS: {item.template_instructions}\nREQUIRED JSON SCHEMA:\n{item.template_schema}\n\n--- TEXT TO ANALYZE (Pages: {item.page_range}) ---\n{item.text}",
@@ -505,14 +508,15 @@ the documented field names and types. Plugin steps work identically to core step
         "Compare Outlines Query": "USER QUESTION: {user_query}\n\n--- DOCUMENT A OUTLINE ---\n{doc_a}\n\n--- DOCUMENT B OUTLINE ---\n{doc_b}",
         "Blueprint Architect Query": "CURRENT TOOL JSON:\n{current_json}\n\nUSER REQUEST:\n{user_text}",
         "Auto Build Graph Query": "Translate the preceding AI Response into a spatial workspace graph map. Extract the main ideas as separate nodes, and link them logically with edges.\n\nCRITICAL RULES:\n1. If an idea is an original brainstorm concept, put the text in 'note' and leave 'quote' and 'doc_name' EMPTY.\n2. ONLY use the 'quote' and 'doc_name' fields if the AI Response contains an explicit, verbatim quote from a source document.\n\nAI RESPONSE TO MAP:\n{{{source_key}}}\n\nCURRENT WORKSPACE GRAPH MAP (Do not duplicate these):\n{workspace_data}",
-        "Modular Workspace Query": "Analyze the workspace data and return only the requested graph delta.\n\nCRITICAL RULES:\n1. Output ONLY valid JSON matching the REQUIRED SCHEMA below.\n2. Preserve all existing node ids exactly as given.\n3. For existing nodes, include only fields you are changing.\n4. Do not invent node text, quotes, origins, or document metadata unless the schema asks for them.\n5. Do not add keys outside the schema.\n\nWORKSPACE DATA:\n{workspace_data}",
-        "Consolidate Workspace Plan Query": "Analyze the following workspace data. Draft a step-by-step structural plan to reorganize it into a cohesive argument map. Identify which nodes should group together, what new overarching hub nodes should be created, and EXACTLY how they should connect to the original evidence nodes. Do not write JSON, just write the plan in plain text.\n\nWORKSPACE DATA:\n{workspace_data}",
-        "Workspace Outline Query": "Create a structured outline from this workspace graph.\n\nWORKSPACE DATA:\n{workspace_data}",
-        "Workspace Weakpoints Query": "Identify weak points, unsupported claims, contradictions, and missing evidence in this workspace graph.\n\nWORKSPACE DATA:\n{workspace_data}",
+        "Workspace Outline Query": "Draft the outline for this board.\n\nBOARD:\n{workspace_data}",
+        "Workspace Weakpoints Query": "Review this board.\n\nBOARD:\n{workspace_data}",
         "Autopilot Planner Query": "USER INTENT: {__autopilot_intent__}\n\nAnalyze this goal. Decide if answering it requires: 1) Searching document text (RAG). 2) Reading the Project Manifest. 3) Reading the Workspace Map.",
         "Research Agent Planner Query": "USER RESEARCH GOAL:\n{research_goal}\n\nLATEST USER INPUT:\n{latest_user_input}\n\nAGENT SESSION MEMORY:\n{agent_memory}\n\nRECENT ARTIFACTS:\n{agent_artifacts}\n\nREGISTERED TOOL CATALOG:\n{tool_catalog}\n\nPROJECT MANIFEST DATA:\n{project_manifest}\n\nWORKSPACE DATA:\n{workspace_data}\n\nChoose the next action. If the user needs to choose among directions, verify sources were added/indexed, select evidence, or approve a mutation, return a checkpoint. If a registered blueprint can advance the work without more input, return run_blueprint and include only the inputs needed by that blueprint. If the research is complete, return complete.",
         "Analysis Search Query": "USER INTENT: {__analysis_intent__}\n\nRAW DOCUMENT ANALYSES:\n{raw_analyses}\n\nExtract and summarize any information from the analyses that is directly relevant to the user intent. If nothing is relevant or analyses are empty, output 'None'.",
         "Async Teardown Buffer Query": "Acknowledge process completion with the word 'done'.",
+        "Workspace Group Query": "Suggest theme groups for these cards.\n\nBOARD:\n{workspace_data}",
+        "Workspace Outline System": "You draft a paper outline from a researcher's argument board. The board is JSON. Each card has an id (n1, n2, ...), its text, and may have: type (claim, question, quote, source, finding, ...), role (thesis, counterargument, warrant, limitation), counts (for, against, critiques, sources: evidence already linked to it), doc_name and page. Each edge has source, target and relation (supports, contradicts, critiques, answers, part_of, ...). Rules: use only ideas on the board; do not add facts, sources or claims of your own. Start with the thesis or main question if there is one. Order sections so each builds on the last; put counterarguments next to the claim they answer. Write Markdown: '## ' section headings and '- ' points, at most 6 sections and 5 points each, one line per point. End every point with the ids of the cards it uses in square brackets, like [n3, n7]. After the outline add '## Gaps' with at most 3 lines naming claims that have no supporting card. No introduction or closing remarks.",
+        "Workspace Weakpoints System": "You are a strict reviewer of a researcher's argument board. The board is JSON. Each card has an id (n1, n2, ...), its text, and may have: type (claim, question, quote, source, finding, ...), role (thesis, counterargument, warrant, limitation), counts (for, against, critiques, sources: evidence already linked to it), doc_name and page. Each edge has source, target and relation (supports, contradicts, critiques, answers, part_of, ...). Find at most 6 weak spots, most serious first. Allowed problem values: unsupported_claim (no supporting card), single_source (sources is 1), unanswered_counter (a contradicting or critiquing card with no reply), unanswered_question, vague_claim (too broad to check), missing_link (a card that should connect to a claim but does not), contradiction (two claims that cannot both hold). Prefer the counts over guessing. For each: cards = the ids involved; why = one sentence quoting or naming the card; next_step = one concrete action (what to find, link or narrow). No praise, no summary, no general writing advice. If nothing is weak, return an empty list. Output only JSON matching the schema.",
         "Generate Counter Argument Query": "Generate a rigorous counter-argument for this claim using only local project/workspace context.\n\nCLAIM:\n{text}\n\nWORKSPACE DATA:\n{workspace_data}",
         "Citation Coverage Query": (
             "In one pass, identify every independently verifiable factual claim in the completed answer "
@@ -571,6 +575,10 @@ the documented field names and types. Plugin steps work identically to core step
             "durable project information was added. Never return prose or an "
             "UPDATE_MANIFEST tag outside the JSON response."
         ),
+        "Manifest Structured JSON Enforcer": (
+            "Return only one valid JSON object matching this schema, with no reasoning, "
+            "thoughts wrapper, markdown, or prose: {schema_str}"
+        ),
         "JSON Schema Enforcer": (
             "CRITICAL SYSTEM INSTRUCTION:\n"
             "Output ONLY valid JSON. First reason in the 'thoughts' key, then put your answer in 'final_output'.\n\n"
@@ -599,10 +607,10 @@ the documented field names and types. Plugin steps work identically to core step
             "Do not include any text outside the JSON array."
         ),
         "Format Enforcer - Search Terms": (
-            "CRITICAL: Your output must be a JSON array of search term objects. "
-            "Each object must have a 'term' key (the search query) and a 'description' key "
-            "(one sentence explaining why this search is useful). "
-            "Output ONLY the JSON array. No markdown, no explanation."
+            "Return EXACTLY {term_count} distinct search query objects (defaulting to 5 if no count "
+            "is specified) in the 'search_terms' array. Each object must have 'term' (the search "
+            "query string), 'angle' (a short label such as 'Main focus' or 'Opposing view'), and "
+            "'reason' (one sentence explaining why it helps)."
         ),
         "Format Enforcer - Bias Metrics": (
             "CRITICAL: Your output must be a JSON object with bias metric keys. "

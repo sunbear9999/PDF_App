@@ -25,5 +25,7 @@ def rasterize(service, source_path, page_indices):
                     draw.rectangle(tuple(value*scale for value in rect), fill=color)
             stream = BytesIO()
             image.save(stream, format='PNG')
-            output.append({'page': index, 'png': stream.getvalue(), 'width': width, 'height': height})
+            hits = [{'highlight_id': row.get('highlight_id'), 'rects': row.get('rects') or [],
+                     'color': row.get('color'), 'preview': row.get('preview', '')} for row in by_page.get(index, [])]
+            output.append({'page': index, 'png': stream.getvalue(), 'width': width, 'height': height, 'hits': hits})
     return output

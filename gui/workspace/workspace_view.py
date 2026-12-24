@@ -19,6 +19,7 @@ from PySide6.QtCore import QPointF, Qt, QRectF, QRunnable, QThreadPool, Slot, QT
 from PySide6.QtGui import QColor, QCursor, QPen, QBrush, QFont, QPainter, QImage, QShortcut, QKeySequence
 
 from gui.workspace.workspace_items import Node, Edge
+from gui.workspace import ai_tools, argument_focus, board_sources, board_tools, card_blocks, connection_inspector, edge_style, graph_import_guard, node_type_change, source_jump, toolbar_buttons, type_pickers
 from core.utils.workspace_utils import (
     edge_model_from_edge,
     node_model_from_node,
@@ -28,7 +29,6 @@ from gui.utils.dialog_helpers import style_dialog_with_theme
 from gui.managers.dialog_manager import exec_as_modal, get_for_widget
 from gui.theme.theme import ThemeManager
 from gui.workspace.workspace_context_menus import (
-    build_ai_menu,
     build_selected_nodes_context_menu,
     build_node_context_menu,
     build_edge_context_menu,
@@ -72,6 +72,26 @@ def canonical_analysis_relation_type(value):
 
 def analysis_workspace_node_type(entity_type):
     return analysis_workspace_type(entity_type)
+
+
+def _graph_node_types(view, entity, registered):
+    ontology = getattr(view._ctx, "ontology_registry", None) if registered else None
+    entity_type = entity.get("type") or entity.get("entity_type")
+    node_type = entity.get("node_type_id")
+    if registered and ontology and entity_type in ontology.entities:
+        if node_type and view.workspace_node_types.get(node_type):
+            return entity_type, node_type
+        has_source = bool(entity.get("source_id") or entity.get("pdf_path"))
+        return entity_type, view.workspace_node_types.for_entity_type(
+            entity_type, has_source=has_source, requires_source=has_source and entity_type == "entity.quote")
+    entity_type = canonical_analysis_entity_type(entity_type, entity.get("analysis_role"))
+    return entity_type, analysis_workspace_node_type(entity_type)
+
+def _graph_relation_type(view, relation_type, registered):
+    ontology = getattr(view._ctx, "ontology_registry", None) if registered else None
+    if registered and ontology and relation_type in ontology.relations:
+        return relation_type
+    return canonical_analysis_relation_type(relation_type)
 
 
 def analysis_node_size(is_evidence: bool, text: str):
@@ -287,7 +307,7 @@ class WorkspaceView(QGraphicsView):
         self.workspace_combo.currentIndexChanged.connect(self._on_tab_changed)
         row1_layout.addWidget(self.workspace_combo)
 
-        self.btn_add_workspace = QPushButton("➕ Board")
+        self.btn_add_workspace = QPushButton("🆕 Board")
         self.btn_add_workspace.setStyleSheet(compact_btn_style)
         self.btn_add_workspace.clicked.connect(self._add_workspace)
         row1_layout.addWidget(self.btn_add_workspace)
@@ -345,25 +365,22 @@ class WorkspaceView(QGraphicsView):
         main_tb_layout.addWidget(self.row1_widget)
 
         self.row2_widget = QWidget()
-        row2_layout = QHBoxLayout(self.row2_widget)
+        from gui.components.flow_layout import FlowLayout, flow_policy
+        row2_layout = FlowLayout(self.row2_widget, spacing=4)   # wraps in a narrow dock
         row2_layout.setContentsMargins(0, 4, 0, 0)
-        row2_layout.setSpacing(6)
+        flow_policy(self.row2_widget)
 
         self.filter_combo = CheckableComboBox()
-        self.filter_combo.setFixedWidth(105)
+        self.filter_combo.setFixedWidth(112)
         self.filter_combo.setToolTip("Filter the workspace to only show nodes from specific PDFs.")
         self.filter_combo.model().dataChanged.connect(self._apply_filter)
         row2_layout.addWidget(self.filter_combo)
 
         self.tag_filter_combo = CheckableComboBox()
-        self.tag_filter_combo.setFixedWidth(105)
+        self.tag_filter_combo.setFixedWidth(112)
         self.tag_filter_combo.setToolTip("Filter the workspace to only show nodes with specific Tags.")
         self.tag_filter_combo.model().dataChanged.connect(self._apply_filter)
         row2_layout.addWidget(self.tag_filter_combo)
-
-        line3 = QFrame()
-        line3.setFrameShape(QFrame.Shape.VLine)
-        row2_layout.addWidget(line3)
 
         self.btn_color_pdf = QPushButton("🎨 Colors")
         self.btn_color_pdf.setStyleSheet(compact_btn_style)
@@ -391,42 +408,52 @@ class WorkspaceView(QGraphicsView):
         bind_artifact_action(self._ctx,self,'intelligence.inbox.open','Open Workspace Inbox',self.open_unused_highlights_dialog,'toolbar:workspace')
         row2_layout.addWidget(self.btn_unused_highlights)
 
-        row2_layout.addStretch()
+        self.btn_add_source = QPushButton("🖼 Add source…")
+        self.btn_add_source.setStyleSheet(compact_btn_style)
+        self.btn_add_source.clicked.connect(self.open_add_source_menu)
+        bind_artifact_action(self._ctx, self, 'workspace.add_source', 'Add Source or Image',
+                             self.open_add_source_menu, 'toolbar:workspace', widget=self.btn_add_source)
+        row2_layout.addWidget(self.btn_add_source)
+        self.setAcceptDrops(True)
+        board_tools.install(self, row2_layout, compact_btn_style)
 
-        ghost_inner = QHBoxLayout()
+        from gui.components.todo_add_points import plan_button
+        self.btn_start_plan = plan_button(self._ctx, self, "🗺 Plan", identity="workspace.start_plan")
+        self.btn_start_plan.setStyleSheet(compact_btn_style)
+        row2_layout.addWidget(self.btn_start_plan)
+
+        ghost_box = QWidget()
+        ghost_box.setToolTip("<b>Ghost links</b><br>Faint suggested links between cards with similar meaning "
+                             "(embeddings, no generation). The slider sets how similar they must be.")
+        ghost_inner = QHBoxLayout(ghost_box)
+        ghost_inner.setContentsMargins(4, 0, 0, 0)
         ghost_inner.setSpacing(4)
 
         self.chk_show_ghost_links = QCheckBox("👻")
         self.chk_show_ghost_links.setChecked(False)
-        self.chk_show_ghost_links.setToolTip("Show semantic connections between notes with similar meanings.")
+        self.chk_show_ghost_links.setToolTip(ghost_box.toolTip())
         ghost_inner.addWidget(self.chk_show_ghost_links)
 
         self.slider_ghost_threshold = QSlider(Qt.Orientation.Horizontal)
         self.slider_ghost_threshold.setRange(60, 95)
         self.slider_ghost_threshold.setValue(75)
         self.slider_ghost_threshold.setFixedWidth(60)
-        self.slider_ghost_threshold.setToolTip("Adjust how strict the AI is when suggesting links.")
+        self.slider_ghost_threshold.setToolTip("How similar two cards must be (60–95%) for a ghost link to appear.")
         ghost_inner.addWidget(self.slider_ghost_threshold)
 
-        row2_layout.addLayout(ghost_inner)
+        row2_layout.addWidget(ghost_box)
         main_tb_layout.addWidget(self.row2_widget)
+        toolbar_buttons.compact_toolbar(self)      # same-size emoji buttons, name on hover
         self.row2_widget.hide()
         # --- Subscribe to Global Events ---
 
         def toggle_secondary_tools():
-            if self.row2_widget.isVisible():
-                self.row2_widget.hide()
-                self.btn_toggle_row2.setText("🔽")
-            else:
-                self.row2_widget.show()
-                self.btn_toggle_row2.setText("🔼")
-            main_tb_layout.invalidate()
-            main_tb_layout.activate()
-            self.toolbar_frame.setFixedHeight(main_tb_layout.sizeHint().height())
+            self.row2_widget.setVisible(self.row2_widget.isHidden())
+            toolbar_buttons.set_emoji(self.btn_toggle_row2, "🔽" if self.row2_widget.isHidden() else "🔼")
+            toolbar_buttons.fit(self)
 
         self.btn_toggle_row2.clicked.connect(toggle_secondary_tools)
-        main_tb_layout.activate()
-        self.toolbar_frame.setFixedHeight(main_tb_layout.sizeHint().height())
+        toolbar_buttons.apply_preferences(self, toggle_secondary_tools)
 
         self.chk_show_ghost_links.toggled.connect(self.update_ghost_connections)
         self.slider_ghost_threshold.valueChanged.connect(self.update_ghost_connections)
@@ -462,8 +489,11 @@ class WorkspaceView(QGraphicsView):
             self._apply_layout_positions((payload.changes or {}).get("positions", {}))
         elif event == WorkspaceEvent.CHANGED:
             workspace_id = payload.get("workspace_id") if hasattr(payload, "get") else getattr(payload, "workspace_id", None)
+            summary = (payload.get("summary") if hasattr(payload, "get") else getattr(payload, "summary", None)) or {}
+            if summary.get("from_view"):
+                return  # our own save echoed back: rebuilding would destroy items still in use
             if workspace_id is None or int(workspace_id) == int(self.current_workspace_id):
-                QTimer.singleShot(0, self._sync_workspace)
+                board_tools.schedule_resync(self)
 
     def _handle_document_event(self, event: DocumentEvent, payload: DocumentEventPayload):
         if event == DocumentEvent.HIGHLIGHT_CREATED:
@@ -578,9 +608,7 @@ class WorkspaceView(QGraphicsView):
                 self._toggle_node_verification(node)
 
         elif intent_name == WorkspaceIntent.NODE_JUMP_REQUEST:
-            node = self.nodes.get(payload.get("node_id"))
-            if node:
-                self._jump_to_node_source(node)
+            source_jump.jump(self, self.nodes.get(payload.get("node_id")))
 
         elif intent_name == WorkspaceIntent.SHOW_SOURCE_REFS:
             node = self.nodes.get(payload.get("node_id"))
@@ -659,8 +687,11 @@ class WorkspaceView(QGraphicsView):
         elif intent_name == WorkspaceIntent.NODE_EDIT_START:
             node = self.nodes.get(payload.get("node_id"))
             if node:
-                if (payload.get("extra") or {}).get("action") == "change_type":
+                action = (payload.get("extra") or {}).get("action")
+                if action == "change_type":
                     self._change_node_type(node)
+                elif action == "entity.make_claim":
+                    node_type_change.make_claim_from_quote(self, node)
                 else:
                     node.trigger_edit()
         elif intent_name == WorkspaceIntent.NODE_TAGS_MANAGE:
@@ -686,6 +717,8 @@ class WorkspaceView(QGraphicsView):
                 self._change_color_for_nodes(node_items)
         elif intent_name == WorkspaceIntent.SELECTION_TAGS_MANAGE:
             self._manage_tags_for_node_ids([node.node_id for node in self._selected_nodes()])
+        elif intent_name == WorkspaceIntent.NODE_FOCUS:
+            self._focus_graph_node(payload.get("node_id"), (payload.get("extra") or {}).get("workspace_id"))
         elif intent_name == WorkspaceIntent.IMPORT_GRAPH:
             self._import_graph_from_payload(payload)
 
@@ -695,10 +728,25 @@ class WorkspaceView(QGraphicsView):
             )
             self._apply_source_filter(source_ids)
 
+    def _focus_graph_node(self, node_id, workspace_id):
+        if workspace_id is not None and workspace_id != self.current_workspace_id:
+            index = self.workspace_combo.findData(workspace_id)
+            if index >= 0:
+                self.workspace_combo.setCurrentIndex(index)
+        node = self.nodes.get(node_id)
+        if node:
+            self.scene_obj.clearSelection()
+            node.setSelected(True)
+            self.centerOn(node)
+            self.setFocus()
+
     def _import_graph_from_payload(self, payload: "WorkspacePayload"):
         """Queue a graph import and materialize it in bounded GUI-thread batches."""
         import math
         extra = payload.extra or {}
+        claim = extra.get("claim")
+        if claim and not claim():
+            return
         graph_data = extra.get("graph") or {}
         if isinstance(graph_data, str):
             try:
@@ -710,6 +758,14 @@ class WorkspaceView(QGraphicsView):
         relations = graph_data.get("relations", [])
         if not entities:
             return
+        target = extra.get("workspace_id")
+        if target in (None, "") or str(target) == str(self.current_workspace_id):
+            entities, relations, existing = graph_import_guard.reuse_existing(self, entities, relations)
+            edge_ids = {edge.edge_id for edge in self.edges}
+            if extra.get("focus_existing") and existing and len(existing) == len(entities) and all(
+                    rel.get("id") in edge_ids for rel in relations if isinstance(rel, dict)):
+                self._focus_graph_node(existing[0], None)
+                return
 
         # Layout: arrange in a circle around the current view center
         view_center = self.mapToScene(self.viewport().rect().center())
@@ -731,6 +787,8 @@ class WorkspaceView(QGraphicsView):
             "positions": positions,
             "node_count": n,
             "workspace_id": extra.get("workspace_id"),
+            "registered_types": bool(extra.get("registered_types")),
+            "is_current": extra.get("is_current"),
         })
         if self._active_graph_import is None:
             self._start_next_graph_import()
@@ -740,6 +798,12 @@ class WorkspaceView(QGraphicsView):
             self._active_graph_import = None
             return
         self._active_graph_import = self._graph_import_queue.pop(0)
+        valid = self._active_graph_import.get("is_current")
+        if valid and not valid():
+            self._active_graph_import = None
+            self._rendering_workspace = False
+            QTimer.singleShot(0, self._start_next_graph_import)
+            return
         target_workspace = self._active_graph_import.get("workspace_id")
         try:
             target_workspace = (
@@ -765,21 +829,20 @@ class WorkspaceView(QGraphicsView):
         from core.models.workspace_models import NodeModel, EdgeModel, WorkspaceModel
 
         delta = WorkspaceModel(workspace_id=workspace_id)
-        ids = set()
+        registered = job.get("registered_types", False)
+        ids = {node.id for node in self.workspace_service.load_workspace(workspace_id).nodes} if registered else set()
         total = max(1, int(job.get("node_count") or 1))
         for index, ent in enumerate(job.get("entities") or []):
             if not isinstance(ent, dict):
                 continue
             node_id = str(ent.get("id") or ent.get("temp_id") or uuid.uuid4())
+            if registered and node_id in ids:
+                continue
             ids.add(node_id)
             exact_text = str(ent.get("exact_text") or ent.get("quote") or "")
             body = str(ent.get("text") or ent.get("label") or node_id)
             title = str(ent.get("title") or ent.get("label") or body)
-            entity_type = canonical_analysis_entity_type(
-                ent.get("type") or ent.get("entity_type"),
-                ent.get("analysis_role"),
-            )
-            node_type_id = analysis_workspace_node_type(entity_type)
+            entity_type, node_type_id = _graph_node_types(self, ent, registered)
             is_evidence_node = node_type_id == "workspace.node.quote"
             locator = ent.get("locator") or {}
             page_num = ent.get("page_num", ent.get("page", locator.get("page")))
@@ -811,12 +874,14 @@ class WorkspaceView(QGraphicsView):
             node_width, node_height = analysis_node_size(
                 is_evidence_node, exact_text if is_evidence_node else body
             )
+            if registered and ent.get("width"):
+                node_width = max(node_width, min(640, int(ent["width"])))
             delta.nodes.append(NodeModel(
                 id=node_id,
                 quote=exact_text if node_type_id == "workspace.node.quote" else "",
                 note=title if is_evidence_node else body,
-                color="#333333",
-                is_custom=False,
+                color=self.palette().window().color().name() if registered else "#333333",
+                is_custom=registered,
                 x=x,
                 y=y,
                 width=node_width,
@@ -824,27 +889,28 @@ class WorkspaceView(QGraphicsView):
                 workspace_id=workspace_id,
                 pdf_path=ent.get("pdf_path") or locator.get("path"),
                 page_num=page_num,
-                node_origin="ai",
-                is_verified=0,
+                node_origin="human" if registered else "ai",
+                is_verified=int(registered),
                 node_type_id=node_type_id,
                 entity_type=entity_type,
                 source_id=ent.get("source_id"),
                 entity_properties=properties,
                 entity_state={
-                    "is_verified": False,
-                    "ai_generated": True,
-                    "origin": "analysis_ai",
+                    "is_verified": registered,
+                    "ai_generated": not registered,
+                    "origin": "human" if registered else "analysis_ai",
                 },
             ))
         for rel in job.get("relations") or []:
             if not isinstance(rel, dict):
                 continue
+            rel_type = rel.get("type")
             rel = normalize_analysis_relation(rel)
             source_id = rel["source"]
             target_id = str(rel.get("target") or rel.get("target_id") or "")
             if source_id not in ids or target_id not in ids:
                 continue
-            relation_type = canonical_analysis_relation_type(rel.get("type"))
+            relation_type = _graph_relation_type(self, rel_type if registered else rel.get("type"), registered)
             label = rel.get("label") or relation_type.split(".")[-1].replace("_", " ")
             delta.edges.append(EdgeModel(
                 id=str(rel.get("id") or uuid.uuid4()),
@@ -865,6 +931,12 @@ class WorkspaceView(QGraphicsView):
         job = self._active_graph_import
         if not job:
             return
+        valid = job.get("is_current")
+        if valid and not valid():
+            self._active_graph_import = None
+            self._rendering_workspace = False
+            QTimer.singleShot(0, self._start_next_graph_import)
+            return
         entities = job["entities"]
         relations = job["relations"]
         id_map = job["id_map"]
@@ -884,7 +956,7 @@ class WorkspaceView(QGraphicsView):
             while job["relation_index"] < relation_stop:
                 rel = relations[job["relation_index"]]
                 job["relation_index"] += 1
-                self._import_graph_relation(rel, id_map)
+                self._import_graph_relation(rel, id_map, job.get("registered_types", False))
             if job["relation_index"] < len(relations):
                 QTimer.singleShot(0, self._continue_graph_import)
                 return
@@ -910,11 +982,8 @@ class WorkspaceView(QGraphicsView):
             id_map[ent_id] = self.nodes[ent_id]
             return
 
-        ent_type = canonical_analysis_entity_type(
-            ent.get("type") or ent.get("entity_type"),
-            ent.get("analysis_role"),
-        )
-        node_type_id = analysis_workspace_node_type(ent_type)
+        registered = job.get("registered_types", False)
+        ent_type, node_type_id = _graph_node_types(self, ent, registered)
         exact_text = ent.get("exact_text") or ent.get("quote") or ""
         body = ent.get("text") or ent.get("label") or ent_id
         title = ent.get("title") or ent.get("label") or body
@@ -958,22 +1027,27 @@ class WorkspaceView(QGraphicsView):
             is_evidence_node, exact_text if is_evidence_node else body
         )
 
+        if registered and ent.get("width"):
+            node_width = max(node_width, min(640, int(ent["width"])))
+
         node = Node(
             node_id=ent_id,
+            is_custom=registered,
             quote=quote,
             note=title if is_evidence_node else body,
             width=node_width,
             height=node_height,
             pdf_path=pdf_path,
             page_num=page_num,
-            node_origin="ai",
-            is_verified=False,
+            node_origin="human" if registered else "ai",
+            is_verified=registered,
             node_type_id=node_type_id,
             entity_type=ent_type,
             source_id=ent.get("source_id") or properties.get("source_id"),
             entity_properties=properties,
             entity_state={
-                "is_verified": False, "ai_generated": True, "origin": "ai"
+                "is_verified": registered, "ai_generated": not registered,
+                "origin": "human" if registered else "ai"
             },
             node_type_registry=self.workspace_node_types,
             action_registry=self.workspace_actions,
@@ -986,9 +1060,10 @@ class WorkspaceView(QGraphicsView):
         self.nodes[ent_id] = node
         id_map[ent_id] = node
 
-    def _import_graph_relation(self, rel, id_map):
+    def _import_graph_relation(self, rel, id_map, registered=False):
         if not isinstance(rel, dict):
             return
+        rel_type = rel.get("type")
         rel = normalize_analysis_relation(rel)
         src_id = rel["source"]
         tgt_id = str(rel.get("target") or rel.get("target_id") or "")
@@ -996,7 +1071,7 @@ class WorkspaceView(QGraphicsView):
         tgt_node = id_map.get(tgt_id) or self.nodes.get(tgt_id)
         if not src_node or not tgt_node:
             return
-        rel_type = canonical_analysis_relation_type(rel.get("type"))
+        rel_type = _graph_relation_type(self, rel_type if registered else rel.get("type"), registered)
         label = rel.get("label") or rel_type.split(".")[-1].replace("_", " ")
         edge_id = str(rel.get("id") or uuid.uuid4())
         if any(getattr(edge, "edge_id", None) == edge_id for edge in self.edges):
@@ -1158,7 +1233,7 @@ class WorkspaceView(QGraphicsView):
         elif intent == "node_children_toggle":
             self._toggle_node_children(item)
         elif intent == "node_jump_requested":
-            self._jump_to_node_source(item)
+            source_jump.jump(self, item)
         elif intent == "node_resized":
             self._mark_workspace_dirty(autosave=True)
             self._emit_node_updated(item.node_id, {"width": item.base_width, "height": item.base_height})
@@ -1294,6 +1369,7 @@ class WorkspaceView(QGraphicsView):
                 node.refresh_child_button()
             node.refresh_layout()
         self._apply_collapsed_child_visibility()
+        argument_focus.apply_opacity(self)  # focus fade, superseded dimming
 
     def _apply_collapsed_child_visibility(self):
         hidden_child_ids = set()
@@ -1438,7 +1514,7 @@ class WorkspaceView(QGraphicsView):
         if color.isValid():
             self.save_state_for_undo()
             edge.base_color = color
-            edge.setPen(edge.ui_delegate.pen(edge) if hasattr(edge, "ui_delegate") else QPen(edge.base_color, edge.weight + 2 if edge.isSelected() else edge.weight, Qt.PenStyle.SolidLine))
+            edge_style.apply(edge)
             self._mark_workspace_dirty(autosave=True)
             self._emit_edge_updated(edge.edge_id, {"color": color.name()})
 
@@ -1465,88 +1541,18 @@ class WorkspaceView(QGraphicsView):
             return
         self.save_state_for_undo()
         edge.weight = spinner.value()
-        edge.setPen(edge.ui_delegate.pen(edge) if hasattr(edge, "ui_delegate") else QPen(edge.base_color, edge.weight + 2 if edge.isSelected() else edge.weight, Qt.PenStyle.SolidLine))
+        edge_style.apply(edge)
         self._mark_workspace_dirty(autosave=True)
         self._emit_edge_updated(edge.edge_id, {"weight": edge.weight})
 
     def _valid_relations_for_edge(self, edge):
-        registry = getattr(self._ctx, "ontology_registry", None)
-        if not registry or not edge or not edge.source_node or not edge.dest_node:
-            return []
-        source_type = getattr(edge.source_node, "entity_type", "entity.text")
-        target_type = getattr(edge.dest_node, "entity_type", "entity.text")
-        relations = [rel for rel in registry.all_relations() if rel.allows(source_type, target_type)]
-        return sorted(relations, key=lambda rel: (rel.type_key == "relation.basic", rel.display_name))
+        return connection_inspector.valid_relations_for_edge(getattr(self._ctx, "ontology_registry", None), edge)
 
     def _change_edge_type(self, edge):
-        relations = self._valid_relations_for_edge(edge)
-        if not relations:
-            QMessageBox.warning(self, "No Valid Connection", "No registered relation can connect these node types.")
-            return
-        dialog = QDialog(self)
-        dialog.setWindowTitle("Change Connection Type")
-        dialog.setMinimumWidth(440)
-        layout = QVBoxLayout(dialog)
-        layout.addWidget(QLabel("Choose relationship:"))
-        combo = QComboBox(dialog)
-        for rel in relations:
-            combo.addItem(f"{rel.display_name} ({rel.type_key})", rel.type_key)
-        current_index = next((i for i, rel in enumerate(relations) if rel.type_key == edge.relation_type), 0)
-        combo.setCurrentIndex(current_index)
-        layout.addWidget(combo)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, dialog)
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
-        layout.addWidget(buttons)
-        theme = self._theme().get_theme() if self._theme() else ThemeManager().get_theme()
-        style_dialog_with_theme(dialog, theme)
-        if exec_as_modal(dialog) != QDialog.DialogCode.Accepted:
-            return
-        relation = next((rel for rel in relations if rel.type_key == combo.currentData()), None)
-        if not relation or relation.type_key == edge.relation_type:
-            return
-        field_values = self._prompt_relation_fields(relation, current_values=edge.relation_properties)
-        if field_values is None:
-            return
-        old_relation = getattr(edge, "relation_type", "relation.basic")
-        self.save_state_for_undo()
-        edge.relation_type = relation.type_key
-        edge.relation_properties = relation.build_default_properties(field_values)
-        edge.relation_state = relation.build_default_state(dict(edge.relation_state or {}))
-        edge.label_text = edge.relation_properties.get("label") or relation.display_name
-        edge.text_item.setPlainText(edge.label_text)
-        if hasattr(edge, "refresh_relation_delegate"):
-            edge.refresh_relation_delegate()
-        edge.update_position()
-        self._refresh_graph_annotations()
-        self._mark_workspace_dirty(autosave=True)
-        self._emit_edge_updated(edge.edge_id, {
-            "relation_type": edge.relation_type,
-            "previous_relation_type": old_relation,
-            "relation_properties": dict(edge.relation_properties),
-            "relation_state": dict(edge.relation_state),
-            "label": edge.label_text,
-        })
+        connection_inspector.change_edge_type(self, edge, getattr(self._ctx, "ontology_registry", None), (self._theme().get_theme() if self._theme() else None))
 
     def _edit_edge_attributes(self, edge):
-        registry = getattr(self._ctx, "ontology_registry", None)
-        if not registry or not edge:
-            return
-        relation = registry.get_relation_blueprint(getattr(edge, "relation_type", "relation.basic"))
-        field_values = self._prompt_relation_fields(relation, current_values=edge.relation_properties)
-        if field_values is None:
-            return
-        self.save_state_for_undo()
-        edge.relation_properties = relation.build_default_properties(field_values)
-        if edge.relation_properties.get("label"):
-            edge.label_text = edge.relation_properties["label"]
-            edge.text_item.setPlainText(edge.label_text)
-            edge.update_position()
-        if hasattr(edge, "refresh_relation_delegate"):
-            edge.refresh_relation_delegate()
-        self._refresh_graph_annotations()
-        self._mark_workspace_dirty(autosave=True)
-        self._emit_edge_updated(edge.edge_id, {"relation_properties": dict(edge.relation_properties), "label": edge.label_text})
+        connection_inspector.edit_edge_attributes(self, edge, getattr(self._ctx, "ontology_registry", None), (self._theme().get_theme() if self._theme() else None))
 
     def _change_font_size_for_node(self, node):
         if not node:
@@ -1567,6 +1573,7 @@ class WorkspaceView(QGraphicsView):
         if not rect.isEmpty():
             rect.adjust(-50, -50, 50, 50)
             self.fitInView(rect, Qt.AspectRatioMode.KeepAspectRatio)
+            card_blocks.apply_lod(self)
 
     def _queue_background_embedding(self, node):
         text = f"{node.quote} {node.note}".strip()
@@ -1695,7 +1702,7 @@ class WorkspaceView(QGraphicsView):
         return self.current_workspace_id
 
     def create_ai_menu(self, parent_widget):
-        return build_ai_menu(self, parent_widget)
+        return ai_tools.build_menu(self, parent_widget)
 
     def _register_keybindings(self) -> None:
         """Claim all workspace QShortcuts with the global KeybindingRegistry."""
@@ -1731,6 +1738,7 @@ class WorkspaceView(QGraphicsView):
 
         if hasattr(self, 'toolbar_frame'):
             self.toolbar_frame.setStyleSheet(workspace_toolbar_stylesheet(theme))
+            toolbar_buttons.set_theme(theme)
 
     def _refresh_pdf_list(self):
         checked_data = self.filter_combo.get_checked_items()
@@ -2255,6 +2263,9 @@ class WorkspaceView(QGraphicsView):
         if self.scene_obj.focusItem() is not None:
             super().keyPressEvent(event)
             return
+        if event.key() == Qt.Key.Key_Escape and board_tools.escape(self):
+            event.accept()
+            return
 
         if event.modifiers() == Qt.KeyboardModifier.ControlModifier:
             if event.key() == Qt.Key.Key_Z:
@@ -2271,6 +2282,29 @@ class WorkspaceView(QGraphicsView):
 
         super().keyPressEvent(event)
 
+    def open_add_source_menu(self):
+        board_sources.open_add_source_menu(self, getattr(self, "btn_add_source", None))
+
+    def dragEnterEvent(self, event):
+        if board_sources.dropped_image_paths(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            super().dragEnterEvent(event)
+
+    def dragMoveEvent(self, event):
+        if board_sources.dropped_image_paths(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            super().dragMoveEvent(event)
+
+    def dropEvent(self, event):
+        paths = board_sources.dropped_image_paths(event.mimeData())
+        if paths:
+            board_sources.add_dropped_files(self, paths, self.mapToScene(event.position().toPoint()))
+            event.acceptProposedAction()
+        else:
+            super().dropEvent(event)
+
     def wheelEvent(self, event):
         if event.modifiers() in (Qt.KeyboardModifier.ControlModifier, Qt.KeyboardModifier.ShiftModifier):
             if event.angleDelta().y() > 0: self.zoom_in()
@@ -2282,12 +2316,19 @@ class WorkspaceView(QGraphicsView):
         super().resizeEvent(event)
         if hasattr(self, 'ai_overlay') and self.ai_overlay.isVisible(): self.ai_overlay._reposition()
         if hasattr(self, 'loading_overlay') and not self.loading_overlay.isHidden(): self.loading_overlay.resize(self.viewport().size())
-        if hasattr(self, 'toolbar_frame'): self.toolbar_frame.move(15, 15)
+        if hasattr(self, 'toolbar_frame'): toolbar_buttons.fit(self)
 
-    def zoom_in(self): self.scale(1.15, 1.15)
-    def zoom_out(self): self.scale(1 / 1.15, 1 / 1.15)
+    def zoom_in(self):
+        self.scale(1.15, 1.15)
+        card_blocks.apply_lod(self)
+
+    def zoom_out(self):
+        self.scale(1 / 1.15, 1 / 1.15)
+        card_blocks.apply_lod(self)
 
     def mousePressEvent(self, event):
+        if board_tools.mouse_press(self, event):
+            return
         if self.connecting_node:
             item = self.itemAt(event.pos())
             is_node = False
@@ -2321,7 +2362,13 @@ class WorkspaceView(QGraphicsView):
 
         super().mousePressEvent(event)
 
+    def mouseMoveEvent(self, event):
+        if not board_tools.mouse_move(self, event):
+            super().mouseMoveEvent(event)
+
     def mouseReleaseEvent(self, event):
+        if board_tools.mouse_release(self, event):
+            return
         super().mouseReleaseEvent(event)
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
         self.update_scene_bounds()
@@ -2541,85 +2588,6 @@ class WorkspaceView(QGraphicsView):
         else:
             exec_as_modal(_dlg)
 
-    def trigger_tag_opposing_views(self, tag_name):
-        pm, llm = self._pm(), self._llm()
-        if not pm or not llm: return
-
-        retrieval = getattr(self._ctx, "hybrid_retrieval_service", None)
-        if not retrieval:
-            QMessageBox.warning(
-                self, "Intelligence unavailable",
-                "The universal retrieval service is not available.",
-            )
-            return
-
-        target_nodes = [n for n in self.nodes.values() if tag_name in (n.get_tag_names() if hasattr(n, "get_tag_names") else [])]
-        if not target_nodes:
-            QMessageBox.warning(self, "No Nodes", f"No nodes found with the tag '{tag_name}'.")
-            return
-
-        target_statement = f"The core arguments of the tag '{tag_name}': {' '.join([f'{n.quote} {getattr(n, "note", "")}'.strip() for n in target_nodes])[:1000]}"
-
-        try:
-            plan = retrieval.build_plan(
-                target_statement,
-                allowed_docs=self.get_allowed_docs(),
-                max_results=30,
-            )
-            matches_raw = retrieval.retrieve(plan)
-            if not matches_raw:
-                QMessageBox.information(self, "No Results", "Could not find related chunks to analyze.")
-                return
-            documents = [item.exact_text for item in matches_raw]
-            metadatas = [
-                {
-                    "artifact_id": item.artifact_id,
-                    "doc_name": item.source_title,
-                    "source_id": item.source_id,
-                    "source_locator": item.locator,
-                    "retrieval_reason": item.retrieval_reason,
-                }
-                for item in matches_raw
-            ]
-        except Exception as e:
-            QMessageBox.critical(self, "Database Error", str(e))
-            return
-
-        active_model = self.get_active_ai_model()
-
-        from PySide6.QtWidgets import QProgressDialog
-        self.loading_dialog = QProgressDialog("Initializing AI...", "Cancel", 0, 0, self)
-        self.loading_dialog.setWindowTitle(f"Finding Opposing Views for '{tag_name}'")
-        self.loading_dialog.setWindowModality(Qt.WindowModality.WindowModal)
-        self.loading_dialog.setStyleSheet("QProgressDialog { background-color: #2b2b2b; color: white; }")
-        self.loading_dialog.show()
-
-        from core.ai_opposing_views_worker import AIOpposingViewsWorker
-        self.opposing_worker = AIOpposingViewsWorker(llm.api_base, llm.embedding_model, active_model, target_statement, documents, metadatas, search_mode="opposing", audit_logger=llm.audit_logger, parent=self)
-        self.opposing_worker.progress.connect(self.loading_dialog.setLabelText)
-
-        def on_finished(matches, error):
-            self.loading_dialog.close()
-            self.loading_dialog.deleteLater()
-            try:
-                if error: QMessageBox.warning(self, "Error", error)
-                elif not matches: QMessageBox.information(self, "No Opposing Views", f"The AI could not find any strongly opposing arguments to the tag '{tag_name}'.")
-                else:
-                    _dlg2 = AIResultsDialog(f"⚖️ Opposing Views for '{tag_name}'", matches, self._ctx, self)
-                    dm2 = get_for_widget(self)
-                    if dm2 is not None:
-                        dm2.show_instance(_dlg2)
-                    else:
-                        exec_as_modal(_dlg2)
-            except Exception as e:
-                QMessageBox.critical(self, "UI Error", f"Failed to open results: {str(e)}")
-
-        self.opposing_worker.finished.connect(on_finished)
-        self.loading_dialog.canceled.connect(self.opposing_worker.terminate)
-        self.opposing_worker.start()
-
-
-
     def _manage_tags_for_nodes(self, selected_nodes):
         if not selected_nodes:
             return
@@ -2659,31 +2627,7 @@ class WorkspaceView(QGraphicsView):
         self.connecting_node.setPen(QPen(QColor(theme.get("success", "#00cc66")), 3, Qt.PenStyle.DashLine))
 
     def finish_connection(self, target_node):
-        relation = self._choose_relation_blueprint(self.connecting_node, target_node)
-        if not relation:
-            self._finish_connection_cleanup()
-            return
-        field_values = self._prompt_relation_fields(relation)
-        if field_values is None:
-            self._finish_connection_cleanup()
-            return
-        props = relation.build_default_properties(field_values)
-        label = props.get("label") or relation.display_name
-        edge = Edge(
-            self.connecting_node,
-            target_node,
-            label,
-            relation_type=relation.type_key,
-            relation_properties=props,
-            relation_state=relation.build_default_state({"origin": "workspace"}),
-        )
-        self.scene_obj.addItem(edge)
-        self.edges.append(edge)
-        self._emit_edge_added(edge_model_from_edge(edge))
-        self._refresh_graph_annotations()
-        self._mark_workspace_dirty(autosave=True)
-
-        self._finish_connection_cleanup()
+        type_pickers.finish_connection(self, target_node)
 
     def _finish_connection_cleanup(self):
         if not self.connecting_node:
@@ -2693,102 +2637,12 @@ class WorkspaceView(QGraphicsView):
         self.connecting_node = None
 
     def _choose_relation_blueprint(self, source_node, target_node):
-        registry = getattr(self._ctx, "ontology_registry", None)
-        if not registry:
-            return None
-        source_type = getattr(source_node, "entity_type", "entity.text")
-        target_type = getattr(target_node, "entity_type", "entity.text")
-        relations = [rel for rel in registry.all_relations() if rel.allows(source_type, target_type)]
-        relations = sorted(relations, key=lambda rel: (rel.type_key == "relation.basic", rel.display_name))
-        if not relations:
-            QMessageBox.warning(self, "No Valid Connection", f"No registered relation can connect {source_type} to {target_type}.")
-            return None
-        dialog = QDialog(self)
-        dialog.setWindowTitle("Connection Type")
-        dialog.setMinimumWidth(420)
-        layout = QVBoxLayout(dialog)
-        label = QLabel("Choose relationship:")
-        layout.addWidget(label)
-        combo = QComboBox(dialog)
-        for rel in relations:
-            combo.addItem(f"{rel.display_name} ({rel.type_key})", rel.type_key)
-        layout.addWidget(combo)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, dialog)
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
-        layout.addWidget(buttons)
-        theme = self._theme().get_theme() if self._theme() else ThemeManager().get_theme()
-        style_dialog_with_theme(dialog, theme)
-        if exec_as_modal(dialog) != QDialog.DialogCode.Accepted:
-            return None
-        selected_type = combo.currentData()
-        return next((rel for rel in relations if rel.type_key == selected_type), None)
+        rows = type_pickers.connection_options(getattr(self._ctx, "ontology_registry", None), source_node, target_node) if getattr(self._ctx, "ontology_registry", None) else []
+        picked = type_pickers.pick_from_menu(self, rows) if rows else None
+        return picked[0] if picked else None
 
     def _prompt_relation_fields(self, relation, current_values=None):
-        fields = list(getattr(relation, "fields", []) or [])
-        if not fields:
-            return {}
-        dialog = QDialog(self)
-        dialog.setWindowTitle(f"{relation.display_name} Details")
-        dialog.setMinimumWidth(460)
-        layout = QVBoxLayout(dialog)
-        form = QFormLayout()
-        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
-        editors = {}
-        defaults = relation.build_default_properties()
-        if current_values:
-            defaults.update(current_values)
-        for field in fields:
-            default = defaults.get(field.key, field.default)
-            if field.choices:
-                editor = QComboBox(dialog)
-                for choice in field.choices:
-                    editor.addItem(str(choice), choice)
-                index = max(0, editor.findText(str(default)))
-                editor.setCurrentIndex(index)
-            elif field.value_type in {"float", "number"}:
-                editor = QDoubleSpinBox(dialog)
-                editor.setDecimals(3)
-                editor.setRange(
-                    float(field.minimum if field.minimum is not None else -1_000_000),
-                    float(field.maximum if field.maximum is not None else 1_000_000),
-                )
-                editor.setSingleStep(0.05)
-                editor.setValue(float(default if default is not None else 0.0))
-            elif field.value_type in {"int", "integer"}:
-                editor = QSpinBox(dialog)
-                editor.setRange(
-                    int(field.minimum if field.minimum is not None else -1_000_000),
-                    int(field.maximum if field.maximum is not None else 1_000_000),
-                )
-                editor.setValue(int(default if default is not None else 0))
-            else:
-                editor = QLineEdit(dialog)
-                editor.setText("" if default is None else str(default))
-            editors[field.key] = editor
-            editor.setMinimumWidth(220)
-            form.addRow(field.label, editor)
-        layout.addLayout(form)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, dialog)
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
-        layout.addWidget(buttons)
-        theme = self._theme().get_theme() if self._theme() else ThemeManager().get_theme()
-        style_dialog_with_theme(dialog, theme)
-        if exec_as_modal(dialog) != QDialog.DialogCode.Accepted:
-            return None
-        values = {}
-        for key, editor in editors.items():
-            if isinstance(editor, QComboBox):
-                values[key] = editor.currentData()
-            elif isinstance(editor, QDoubleSpinBox):
-                values[key] = editor.value()
-            elif isinstance(editor, QSpinBox):
-                values[key] = editor.value()
-            else:
-                values[key] = editor.text()
-        return values
+        return connection_inspector.prompt_relation_fields(self, relation, current_values, (self._theme().get_theme() if self._theme() else None))
 
     def add_custom_bubble(self):
         self.save_state_for_undo()
@@ -2797,7 +2651,7 @@ class WorkspaceView(QGraphicsView):
             return None
         node_id = f"custom_{uuid.uuid4()}"
         node = Node(
-            node_id, quote="", note="", color="#005577", is_custom=True, width=180, height=80,
+            node_id, quote="", note="", color=getattr(blueprint, "preset_color", "") or "#005577", is_custom=True, width=180, height=80,
             node_type_id="workspace.node.text",
             node_type_registry=self.workspace_node_types,
             action_registry=self.workspace_actions,
@@ -2823,60 +2677,10 @@ class WorkspaceView(QGraphicsView):
         return node
 
     def _choose_entity_blueprint(self, require_source=False, current_type=None, suggested_types=None):
-        registry = getattr(self._ctx, "ontology_registry", None)
-        if not registry:
-            return None
-        blueprints = [
-            bp for bp in registry.all_entities()
-            if bp.type_key != "entity.source" and (require_source or not getattr(bp, "requires_source", False))
-        ]
-        suggested = set(suggested_types or [])
-        blueprints = sorted(blueprints, key=lambda bp: (0 if bp.type_key in suggested else 1, bp.display_name))
-        labels = [bp.display_name for bp in blueprints]
-        if not labels:
-            return None
-        current_index = next((i for i, bp in enumerate(blueprints) if bp.type_key == current_type), 0)
-        dialog = QDialog(self)
-        dialog.setWindowTitle("Node Type")
-        dialog.setMinimumWidth(420)
-        layout = QVBoxLayout(dialog)
-        layout.addWidget(QLabel("Choose node type:"))
-        combo = QComboBox(dialog)
-        for bp in blueprints:
-            combo.addItem(f"{bp.display_name} ({bp.type_key})", bp.type_key)
-        combo.setCurrentIndex(current_index)
-        layout.addWidget(combo)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, dialog)
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
-        layout.addWidget(buttons)
-        theme = self._theme().get_theme() if self._theme() else ThemeManager().get_theme()
-        style_dialog_with_theme(dialog, theme)
-        if exec_as_modal(dialog) != QDialog.DialogCode.Accepted:
-            return None
-        selected_type = combo.currentData()
-        return next((bp for bp in blueprints if bp.type_key == selected_type), None)
+        return type_pickers.choose_entity(self, require_source, current_type, suggested_types)
 
     def _change_node_type(self, node):
-        if not node:
-            return
-        has_source = bool(getattr(node, "source_id", None) or getattr(node, "pdf_path", None) or getattr(node, "highlight_id", None) or getattr(node, "quote", None))
-        blueprint = self._choose_entity_blueprint(
-            require_source=has_source,
-            current_type=getattr(node, "entity_type", None),
-            suggested_types=(getattr(node, "entity_properties", {}) or {}).get("suggested_entity_types", []),
-        )
-        if not blueprint:
-            return
-        self.save_state_for_undo()
-        node.entity_type = blueprint.type_key
-        node.entity_properties = blueprint.build_default_properties(dict(getattr(node, "entity_properties", {}) or {}))
-        node.entity_state = blueprint.build_default_state(dict(getattr(node, "entity_state", {}) or {}))
-        node.node_type_id = "workspace.node.quote" if blueprint.type_key in {"entity.quote", "entity.evidence"} else "workspace.node.text"
-        node.refresh_layout()
-        self._refresh_graph_annotations()
-        self._mark_workspace_dirty(autosave=True)
-        self._emit_node_updated(node.node_id, {"entity_type": blueprint.type_key})
+        node_type_change.change_node_type(self, node)
 
     def sync_with_project(self, workspace_model: WorkspaceModel, pdf_annotations, force_reload=False):
         selected_ids = [n_id for n_id, n in self.nodes.items() if n.isSelected()]

@@ -458,7 +458,7 @@ class DocumentExplorer(QWidget):
             "id": source_id, "path": doc_path, "source_type": source_type,
         }
         if kind == "stage":
-            svc.run_stage(source_id, stage)
+            svc.run_stage_background(source_id, stage)
         elif kind == "run_missing":
             svc.run_missing_background(source_id)
         elif kind == "rerun_stale":

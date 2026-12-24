@@ -29,7 +29,15 @@ GUI_COMPONENTS: Dict[str, dict] = {
         "ui_format": "search_terms",
         "ui_target": "search_tab",
         "description": "Render search terms as interactive search cards.",
-        "output_schema": {"search_terms": [{"term": "boolean search string", "reason": "Why it helps"}]},
+        "output_schema": {
+            "search_terms": [
+                {
+                    "term": "boolean search string",
+                    "angle": "Short label, e.g. Main focus or Opposing view",
+                    "reason": "One sentence explaining why this query helps",
+                }
+            ]
+        },
     },
     "workflow.ui.citation_cards": {
         "label": "Citation Bubbles",
@@ -83,6 +91,8 @@ STEP_TYPE_TO_NODE_TYPE: Dict[str, str] = {
     "RAG_SEARCH": "workflow.rag_search",
     "BUILD_RETRIEVAL_PLAN": "workflow.build_retrieval_plan",
     "ARTIFACT_RETRIEVE": "workflow.artifact_retrieve",
+    "READING_LIST": "workflow.reading_list",
+    "ADD_TODO": "workflow.add_todo",
     "PACK_ARTIFACT_CONTEXT": "workflow.pack_artifact_context",
     "SOURCE_STAGE": "workflow.source_stage",
     "SOURCE_STATISTICS": "workflow.source_statistics",

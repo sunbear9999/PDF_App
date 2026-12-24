@@ -87,9 +87,8 @@ class EventBus(QObject):
     # --- Essay Domain ---
     essay_action_requested = Signal(object, object)
     essay_data_ready = Signal(object, object)
-    # --- Index / Search Domain ---
-    index_action_requested = Signal(object, object)
-    index_status_ready = Signal(object, object)
+    # --- To-do Domain ---
+    todo_changed = Signal(object, object)  # TodoEvent, TodoPayload (core.events.domains.todo_events)
     # --- Tool & Dialog Domains ---
     tag_action_requested = Signal(object, object)
     tag_data_updated = Signal(object, object)
@@ -115,7 +114,10 @@ class EventBus(QObject):
     workflow_state_changed = Signal(object, object)
 
     # --- Plugin Notification Domain ---
+    # Legacy entry point, still honoured: NotificationService forwards it. New code
+    # calls NotificationService.notify / api.notify instead of emitting it.
     plugin_notification_requested = Signal(str, str, int)  # message, level, duration_ms
+    notification_requested = Signal(object)                # Notification (core.services.notifications)
     plugin_loaded = Signal(str)    # plugin_id
     plugin_unloaded = Signal(str)  # plugin_id
 

@@ -1,4 +1,6 @@
 """Pure retrieval ranking, fusion and coverage helpers."""
+import re
+import unicodedata
 from typing import Any, Dict, List
 from core.models.intelligence_models import RetrievalPlan, RetrievalResult
 
@@ -47,6 +49,20 @@ _INTENT_CLASS_LABELS = {
 }
 
 
+def folded_text(value: Any) -> str:
+    """Case/diacritic-insensitive text used only for retrieval comparison."""
+    decomposed = unicodedata.normalize("NFKD", str(value or "").casefold())
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def query_terms(value: Any) -> set[str]:
+    """Unicode-aware significant query terms with accents folded."""
+    return {
+        term for term in re.findall(r"[^\W_]+", folded_text(value), re.UNICODE)
+        if len(term) > 2
+    }
+
+
 
 
 def _with_score(item: RetrievalResult, score: float, breakdown: Dict[str, float]) -> RetrievalResult:
@@ -91,7 +107,7 @@ def _dedupe_results(items: List[RetrievalResult]) -> List[RetrievalResult]:
 
 
 def _infer_intent(query: str) -> str:
-    q = str(query or "").lower()
+    q = folded_text(query)
     if any(token in q for token in ("highlight", "note", "annotation", "annotated")):
         return "annotation"
     if any(token in q for token in ("citation", "cites", "bibliography", "reference")):
@@ -195,11 +211,11 @@ def _rerank(plan: RetrievalPlan, results: List[RetrievalResult], cross_encoder=N
                                        {**item.score_breakdown, "cross_encoder": float(ce_score)}))
             return out + tail
 
-    query_terms = {term.lower() for term in plan.query.split() if len(term) > 2}
+    terms = query_terms(plan.query)
     reranked = []
     for item in head:
-        text = (item.exact_text or "").lower()
-        lexical = sum(1 for term in query_terms if term in text) / max(1, len(query_terms))
+        text = folded_text(item.exact_text)
+        lexical = sum(1 for term in terms if term in text) / max(1, len(terms))
         reranked.append(_with_score(item, item.score + 0.25 * lexical,
                                     {**item.score_breakdown, "lexical_rerank": lexical}))
     return reranked + tail

@@ -1,5 +1,36 @@
 """Resolve explicit entity grouping rules transitively without resurrecting retired IDs."""
 import json
+from contextlib import contextmanager, nullcontext
+
+from core.models.producer_contract import ProducerCancelled
+
+
+@contextmanager
+def publication_batch(db, expected_connection):
+    """Stay on the captured project connection for the whole bounded write."""
+    project_lock = getattr(db.manager, "db_lock", None)
+    with db._write_lock, project_lock or nullcontext():
+        conn = db._conn
+        if conn is None or conn is not expected_connection:
+            raise ProducerCancelled("Project changed during entity publication")
+        conn.execute("SAVEPOINT entity_publication")
+        try:
+            yield
+            conn.execute("RELEASE SAVEPOINT entity_publication")
+        except BaseException:
+            conn.execute("ROLLBACK TO SAVEPOINT entity_publication")
+            conn.execute("RELEASE SAVEPOINT entity_publication")
+            raise
+
+
+def existing_artifact_ids(conn, ids):
+    if not ids:
+        return set()
+    slots = ",".join("?" for _ in ids)
+    return {row[0] for row in conn.execute(
+        f"SELECT artifact_id FROM intelligence_artifacts WHERE artifact_id IN ({slots})",
+        tuple(ids),
+    ).fetchall()}
 
 
 def alias_target(conn, entity_type, key):

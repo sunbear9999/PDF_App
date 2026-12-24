@@ -6,6 +6,9 @@ from PySide6.QtWidgets import QMessageBox
 
 from core.events.domains.intelligence_events import IntelligenceIntent, ReviewDecisionPayload
 from gui.components.dialogs.artifact_occurrence_dialog import ArtifactOccurrenceDialog
+from gui.components.dialogs.artifact_inspector_dialog import ArtifactInspectorDialog
+
+ENTITY_VIEW = "entities"
 
 MAX_GROUP_MERGE = 50
 
@@ -65,6 +68,71 @@ class IntelligenceDockCommands:
             identity, payload = other["artifact_id"], {"target_id": keep["artifact_id"]}
         self.ctx.bus.intelligence_action_requested.emit(IntelligenceIntent.REVIEW_DECISION,
                                                         ReviewDecisionPayload(identity, command, payload))
+
+    def _toggle_research_focus(self):
+        """★ the selected entities (or un-★ them when all already are); their types never change."""
+        entities = [row for row in self._selected_rows(self._current_view() or ENTITY_VIEW)
+                    if row.get("artifact_type") == "entity"]
+        if not entities:
+            self.nav_status.setText("Select one or more entities (rows with a type) to mark as research focuses.")
+            return
+        focused = not all((row.get("metadata") or {}).get("research_focus") for row in entities)
+        runner = getattr(self, "_focus_runner", None)
+        if runner is None:
+            from gui.components.artifact_tasks import ArtifactTaskRunner
+            runner = self._focus_runner = ArtifactTaskRunner(self.ctx, self, service_name="research_focus_service")
+            runner.completed.connect(self._focus_saved)
+            runner.failed.connect(self.nav_status.setText)
+        if not runner.busy:
+            runner.start("set_entity_focuses", artifact_ids=[row["artifact_id"] for row in entities], focused=focused)
+
+    def _selected_entities(self):
+        return [row for row in self._selected_rows(self._current_view() or ENTITY_VIEW)
+                if row.get("artifact_type") == "entity"]
+
+    def _add_entities_to_todo(self, interactive=False):
+        """Each selected entity becomes one to-do under Entities to investigate (Shift+click: choose where)."""
+        from PySide6.QtWidgets import QApplication
+        from gui.components.todo_add import add_to_todo
+        from gui.components.todo_requests import entity_request
+        entities = self._selected_entities()
+        if not entities:
+            self.nav_status.setText("Select one or more entities (rows with a type) to add to your To-do list.")
+            return
+        shift = bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier)
+        for row in entities[:50]:
+            if not add_to_todo(self.ctx, entity_request(row), interactive=(interactive or shift) and len(entities) == 1,
+                               parent=self):
+                self.nav_status.setText("Open a project to keep a To-do list.")
+                return
+
+    def _entity_todo_selection(self):
+        """For the Add Selection to To-do shortcut: the first selected entity."""
+        from gui.components.todo_requests import entity_request
+        entities = self._selected_entities()
+        return entity_request(entities[0]) if entities else None
+
+    def _edit_entity_aliases(self):
+        """Open the alias editor for the one selected entity."""
+        entities = [row for row in self._selected_rows(self._current_view() or ENTITY_VIEW)
+                    if row.get("artifact_type") == "entity"]
+        if len(entities) != 1:
+            self.nav_status.setText("Select one entity (a row with a type) to edit its aliases.")
+            return
+        editor = getattr(self, "_alias_editor", None)
+        if editor is None:
+            from gui.components.entity_alias_editor import EntityAliasEditor
+            editor = self._alias_editor = EntityAliasEditor(self.ctx, self, self.nav_status.setText)
+        editor.edit(entities[0]["artifact_id"])
+
+    def _focus_saved(self, _operation):
+        runner = self._focus_runner
+        result, runner.result = runner.result or {}, None
+        names = ", ".join(item.get("label") or "entity" for item in result.get("changed") or [])
+        verb = "Marked as research focus" if result.get("focused") else "No longer a research focus"
+        gone = f" ({len(result['missing'])} no longer exist)" if result.get("missing") else ""
+        self.nav_status.setText(f"{verb}: {names or 'nothing changed'}{gone}.")
+        self._state_changed()
 
     def _merge_group(self, entities):
         if len(entities) > MAX_GROUP_MERGE:
@@ -150,11 +218,50 @@ class IntelligenceDockCommands:
         if view_id and view_id in self._rows:
             self._jump_to_source(view_id)
 
+    def reveal_entity(self, artifact_id: str, name: str) -> None:
+        """Show one entity: People & Places, whole project, searched by name, its row selected."""
+        index = next((i for i in range(self.tabs.count())
+                      if self.tabs.widget(i).property("intelligence_view_id") == ENTITY_VIEW), -1)
+        if index < 0:
+            self.nav_status.setText("The People & Places view is not available.")
+            return
+        self._reveal_id = artifact_id
+        self.tabs.setCurrentIndex(index)
+        self.scope.setCurrentIndex(max(0, self.scope.findData("")))
+        if self.search.text() != name:
+            self.search.setText(name)      # the pager resets and asks for a refresh
+        else:
+            self.refresh()
+        self.nav_status.setText(f"Showing “{name}”.")
+
+    def _select_revealed(self) -> None:
+        """After a refresh, select the entity ``reveal_entity`` asked for (once)."""
+        artifact_id = getattr(self, "_reveal_id", "")
+        pair = self._rows.get(ENTITY_VIEW)
+        if not artifact_id or not pair or not self._active_view(ENTITY_VIEW):
+            return
+        self._reveal_id = ""
+        tree = pair[0]
+        for row in range(tree.topLevelItemCount()):
+            item = tree.topLevelItem(row)
+            data = item.data(0, Qt.ItemDataRole.UserRole)
+            if isinstance(data, dict) and data.get("artifact_id") == artifact_id:
+                tree.setCurrentIndex(item.index)     # ArtifactTreeView is a model view, not a QTreeWidget
+                tree.scrollTo(item.index)
+                return
+        self.nav_status.setText("The entity is not on this page of results; opening it in the inspector.")
+        manager = getattr(self.ctx, "dialog_manager", None)
+        if manager is not None:
+            dialog = manager.show(ArtifactInspectorDialog, key="intelligence_expanded", singleton=True,
+                                  factory=lambda: self._expanded_dialog())
+            if dialog:
+                dialog.load_artifact(artifact_id)
+
     def _rerun_selected_stage(self):
         rows = self._selected_rows("runs")
         service = getattr(self.ctx, "source_intelligence_service", None)
         if len(rows) == 1 and service:
-            service.run_stage(rows[0].get("source_id"), rows[0].get("stage"), force=True)
+            service.run_stage_background(rows[0].get("source_id"), rows[0].get("stage"), force=True)
             self.refresh()
 
     def _cancel_selected_source(self):

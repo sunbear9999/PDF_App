@@ -18,6 +18,7 @@ from core.events.domains.document_events import (
 from core.events.event_bus import EventBus
 from core.models.memory_models import ConsumerKind, MemoryConsumer
 from core.services.document.transcript_export import export_transcript
+from core.services.notifications import notify
 
 # Resident memory of a loaded faster-whisper model (int8/float16 on CPU).
 WHISPER_MODEL_BYTES = {
@@ -147,7 +148,6 @@ class VideoTranscriptionService(QObject):
         self._signals = []
         self.bus.source_added.connect(self._on_source_added)
         self.bus.source_removed.connect(self._on_source_removed)
-        self.bus.source_renamed.connect(self._on_source_renamed)
         self.bus.source_action_requested.connect(self._on_source_intent)
 
     def set_processing_policy_service(self, service) -> None:
@@ -198,18 +198,6 @@ class VideoTranscriptionService(QObject):
         # Doing the same Chroma deletion here ran synchronously on the Qt thread
         # and duplicated the lifecycle cleanup for audio/video sources.
         return
-
-    def _on_source_renamed(self, event: SourceEvent, payload: DocumentEventPayload):
-        if event != SourceEvent.RENAMED or payload.source_type not in ("video", "audio") or not self.llm:
-            return
-        source_id = payload.new_source_id or payload.old_source_id
-        self.llm.remove_source_from_index(source_id, fallback_path=payload.old_path)
-        transcript = self.pm.get_video_transcript(source_id) if source_id else {}
-        if transcript.get("segments"):
-            try:
-                self.llm.index_video_transcript(payload.new_path, source_id, transcript.get("segments"))
-            except Exception as exc:
-                print(f"[VideoTranscriptionService] Reindex after video rename failed: {exc}")
 
     def _on_source_intent(self, intent: SourceIntent, payload: SourcePayload):
         if intent == SourceIntent.TRANSCRIBE:
@@ -267,11 +255,8 @@ class VideoTranscriptionService(QObject):
             model=result.get("model", "small"),
             language=result.get("language", ""),
         )
-        if self.llm and getattr(self.llm, "ai_enabled", False):
-            try:
-                self.llm.index_video_transcript(path, source_id, segments)
-            except Exception as exc:
-                print(f"[VideoTranscriptionService] Video transcript indexing failed: {exc}")
+        # The transcript's vectors come from the Intelligence "Embeddings" stage, which
+        # waits for this transcript; there is no separate transcript index.
         self.bus.video_status_updated.emit(
             VideoEvent.TRANSCRIPTION_COMPLETED,
             VideoEventPayload(
@@ -284,7 +269,7 @@ class VideoTranscriptionService(QObject):
                 text=text,
             ),
         )
-        self.bus.status_message_requested.emit(f"Finished transcribing '{os.path.basename(path)}'.", 5000)
+        notify(f"Finished transcribing “{os.path.basename(path)}”. Its processing continues from the transcript.", "success")
 
     def _on_failed(self, result: dict):
         self._task_done(self.sender())
@@ -308,4 +293,5 @@ class VideoTranscriptionService(QObject):
             VideoEvent.TRANSCRIPTION_FAILED,
             VideoEventPayload(path=path, source_id=source_id, status="failed", model=result.get("model", "small"), error=error),
         )
-        self.bus.status_message_requested.emit(f"Video transcription failed: {error}", 8000)
+        notify(f"Transcription failed for “{os.path.basename(path or '')}”: {error}", "error",
+               key=f"transcription_failed.{source_id}")

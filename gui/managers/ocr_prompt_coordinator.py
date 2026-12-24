@@ -11,6 +11,7 @@ from gui.components.dialogs.ocr_required_dialog import OcrRequiredDialog
 
 OCR_REASONS = frozenset({"needs_ocr", "needs_ocr_engine"})
 DIALOG_KEY_PREFIX = "ocr_required:"
+SHOW_PROMPT_ACTION = "ocr.show_prompt"
 
 
 class OcrPromptCoordinator(QObject):
@@ -21,6 +22,9 @@ class OcrPromptCoordinator(QObject):
         bus = getattr(app_context, "bus", None)
         if bus is not None:
             bus.intelligence_state_changed.connect(self._on_state, Qt.ConnectionType.QueuedConnection)
+        notifications = getattr(app_context, "notification_service", None)
+        if notifications is not None:            # a "Run OCR" to-do's ▶ button reopens this prompt
+            notifications.register_action(SHOW_PROMPT_ACTION, self.show_prompt, on_ui=True)
 
     def _on_state(self, _event, payload):
         if not isinstance(payload, dict) or payload.get("status") != StageStatus.BLOCKED.value:
@@ -28,7 +32,7 @@ class OcrPromptCoordinator(QObject):
         if payload.get("reason") not in OCR_REASONS:
             return
         details = {**(payload.get("details") or {}), "reason": payload.get("reason"),
-                   "source_id": payload.get("source_id") or ""}
+                   "source_id": payload.get("source_id") or "", "stage": payload.get("stage") or ""}
         self.show_prompt(details)
 
     def show_prompt(self, details):

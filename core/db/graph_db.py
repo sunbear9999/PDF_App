@@ -563,7 +563,7 @@ class GraphDB(BaseDB):
             x=node.x or 0,
             y=node.y or 0,
             color=node.color,
-            is_collapsed=False,
+            is_collapsed=bool((node.entity_state or {}).get("children_collapsed")),
             properties={
                 "width": node.width or 150,
                 "height": node.height or 80,
@@ -576,7 +576,9 @@ class GraphDB(BaseDB):
         props = entity.properties or {}
         meta = entity.view_meta or {}
         meta_props = meta.get("properties", {}) if isinstance(meta, dict) else {}
-        state = entity.state or {}
+        state = dict(entity.state or {})
+        if isinstance(meta, dict) and meta.get("is_collapsed") and "children_collapsed" not in state:
+            state["children_collapsed"] = True
         try:
             from core.ontology.registry import OntologyRegistry
             entity_blueprint = OntologyRegistry().get_entity_blueprint(entity.entity_type)

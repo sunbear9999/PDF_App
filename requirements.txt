@@ -19,6 +19,7 @@ pandas==3.0.3
 numpy==2.4.6
 scipy==1.17.1
 networkx==3.6.1
+PyYAML==6.0.3            # reads the Research Walkthrough text
 RapidFuzz==3.14.5
 datefinder==1.0.0
 pillow==12.2.0

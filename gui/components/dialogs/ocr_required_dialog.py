@@ -103,6 +103,10 @@ class OcrRequiredDialog(QDialog):
         self.cancel_button = self._button(bar, "Cancel OCR", self.cancel_ocr)
         bar.addStretch()
         self._button(bar, "Help", self.show_help)
+        self.later_button = self._button(bar, "Later (To-do)", self.later,
+                                         "Put “Run OCR” on your To-do list under Housekeeping; it is ticked "
+                                         "once this source has a readable text layer.")
+        self.later_button.setVisible(getattr(self.ctx, "todo_service", None) is not None)
         self.close_button = self._button(bar, "Not now", self.close)
         layout.addLayout(bar)
         self.replace_button.setDefault(True)
@@ -126,7 +130,7 @@ class OcrRequiredDialog(QDialog):
     def _bind_actions(self):
         for name, label in (("run_replace", "Run OCR and Update File"), ("run_copy", "Run OCR to a New Copy"),
                             ("install_engine", "Install OCR Engine"), ("cancel_ocr", "Cancel OCR"),
-                            ("show_help", "OCR Requirement Help")):
+                            ("show_help", "OCR Requirement Help"), ("later", "Run OCR Later (To-do)")):
             identity = "ocr.required." + ("cancel" if name == "cancel_ocr" else
                                           "help" if name == "show_help" else name)
             bind_artifact_action(self.ctx, self, identity, label, getattr(self, name), ACTION_MOUNT)
@@ -246,6 +250,12 @@ class OcrRequiredDialog(QDialog):
             return
         self.status.setText(message or "OCR stopped.")
         self._refresh_engine()
+
+    def later(self):
+        from core.services.todo.housekeeping import ocr_request
+        from gui.components.todo_add import add_to_todo
+        add_to_todo(self.ctx, ocr_request(self.source_id, self.path, str(self.details.get("stage") or "")))
+        self.close()
 
     def show_help(self):
         self.ctx.bus.help_action_requested.emit(HelpIntent.SHOW_TOPIC, HelpPayload(topic_id=HELP_TOPIC))

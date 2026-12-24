@@ -190,14 +190,27 @@ class BaseTab(QWidget):
                 self.receive_ai_widget(widget)
             if payload.get("trace_id") and hasattr(widget, "set_prompt_trace"):
                 widget.set_prompt_trace(payload.get("trace_id"))
-            citations = [{'doc_name': item.get('doc_name', 'Unknown Document'),
-                          'quote': item.get('quote', item.get('text', '')),
-                          'note': item.get('note', item.get('reason', '')),
-                          'source_meta': self._source_meta_for_citation(item)}
-                         for item in items if isinstance(item, dict)]
+            citations = []
+            for number, item in enumerate(
+                (value for value in items if isinstance(value, dict)), 1
+            ):
+                item = dict(item)
+                item.setdefault('citation_number', number)
+                citations.append({
+                    'doc_name': item.get('doc_name', 'Unknown Document'),
+                    'quote': item.get('quote', item.get('text', '')),
+                    'note': item.get('note', item.get('reason', '')),
+                    'source_meta': self._source_meta_for_citation(item),
+                })
             widget.set_citations(citations)
             if hasattr(widget, "hide_status"):
                 widget.hide_status()
+            return
+
+        if payload_type == "citation_coverage_warning":
+            widget = self._ensure_stream_widget()
+            if hasattr(widget, "add_notice"):
+                widget.add_notice(payload.get("text", "Some claims lack source support."))
             return
 
         if payload_type == "outline":

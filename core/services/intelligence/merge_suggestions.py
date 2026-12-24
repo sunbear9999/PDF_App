@@ -216,9 +216,16 @@ def _pair(first, second, best):
             "shorter": min((first, second), key=lambda row: len(_words(row.get("exact_text") or "")))["artifact_id"]}
 
 
-def merge_queue(service, excluded=(), entity_types=()):
-    """The next suggested pair (that both entities still exist), and how many remain."""
+def merge_queue(service, excluded=(), entity_types=(), mode="names"):
+    """The next suggested pair (that both entities still exist), and how many remain.
+
+    ``mode="meaning"`` suggests pairs close in the entity index instead of by name rules."""
     excluded, wanted = set(excluded or []), set(entity_types or [])
-    pairs = [p for p in _all_pairs(service.db) if p["pair_id"] not in excluded
+    if mode == "meaning":
+        from core.services.intelligence import semantic_merge
+        source = semantic_merge.pairs(service, getattr(service, "entity_index", None))
+    else:
+        source = _all_pairs(service.db)
+    pairs = [p for p in source if p["pair_id"] not in excluded
              and (not wanted or p["entity_type"] in wanted)]
     return (pairs[0] if pairs else None), len(pairs)

@@ -83,11 +83,14 @@ class ShortcutManager:
             kr.bind("app.help",           w.show_help_window,     w)
             kr.bind("app.help_f1",        self._help_f1_cb(),     w)
             kr.bind("app.whats_this",     self._whats_this_cb(),  w)
+            kr.bind("app.walkthrough_toggle", lambda: w.dock_manager.spawn("walkthrough"), w)
             kr.bind("app.add_pdf",
                     lambda: w.top_toolbar._trigger_add_pdf()
                     if hasattr(getattr(w, "top_toolbar", None), "_trigger_add_pdf") else None,
                     w)
             kr.bind("data_dock.open", lambda: w.dock_manager.spawn("data_dock"), w)
+            kr.bind("todo.open_dock", lambda: w.dock_manager.spawn("todo"), w)
+            kr.bind("todo.add_selection", self._add_selection_to_todo, w)
             kr.bind(
                 "intelligence.open",
                 lambda: w.dock_manager.spawn("intelligence"),
@@ -98,11 +101,15 @@ class ShortcutManager:
             self._raw_bind("Ctrl+S",  save_cb)
             self._raw_bind("F11",     w.toggle_full_screen)
 
+    def _add_selection_to_todo(self) -> None:
+        from gui.components.todo_add import add_selection
+        add_selection(getattr(self._w, "app_context", None))
+
     # ------------------------------------------------------------------
     # Plugin shortcuts
     # ------------------------------------------------------------------
 
-    def register_plugin_shortcuts(self) -> None:
+    def register_plugin_shortcuts(self, plugin_id: str = "") -> None:
         """Convert ShortcutSpec entries to KeySpecs and bind via KeybindingRegistry."""
         ctx = getattr(self._w, "app_context", None)
         plugin_registry = getattr(ctx, "plugin_extension_registry", None)
@@ -113,6 +120,8 @@ class ShortcutManager:
         from gui.managers.keybinding_registry import KeySpec
 
         for spec in plugin_registry.get_shortcuts():
+            if plugin_id and spec.plugin_id != plugin_id:
+                continue
             if not spec.callback:
                 continue
             action_id = f"plugin.{spec.shortcut_id}"

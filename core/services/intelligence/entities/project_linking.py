@@ -16,7 +16,7 @@ from core.models.intelligence_models import ArtifactRecord, EntityMention, Proce
 from core.models.producer_models import deterministic
 from core.services.intelligence.entities import cross_doc_resolution, surfaces
 from core.services.intelligence.entities.project_lexicon import ProjectLexicon, build_lexicon, core_words
-from core.services.intelligence.entities.publish import MentionPublisher, mention_ref, rebuild_canonical
+from core.services.intelligence.entities.publish import MentionPublisher, mention_ref, rebuild_canonical, rebuild_published
 from core.services.intelligence.entities.recognize import sentence_id
 from core.services.intelligence.entities.retirement import retire
 
@@ -34,6 +34,7 @@ class ProjectEntityLinker:
         self._templates = templates      # EntityExtractionPipeline._templates: one placeholder per sentence
 
     def link(self, source: Dict[str, Any], cancel_check=lambda: False) -> List[str]:
+        connection = self.db.manager._conn
         source_id = source.get("id") or source.get("source_id") or ""
         rows = self._sentences(source_id)
         lexicon = build_lexicon(self.db.entity_lexicon_rows())
@@ -41,13 +42,16 @@ class ProjectEntityLinker:
         added = self._find(source_id, rows, lexicon, existing, cancel_check)
         if added is None:
             return []
-        identities = {EXTRACTOR_ID: deterministic(EXTRACTOR_ID, "1.0")}
-        result = MentionPublisher(self.service, identities, source).publish(added, previous, cancel_check, stage=STAGE)
+        identities = {EXTRACTOR_ID: deterministic(EXTRACTOR_ID, "1.1")}
+        publisher = MentionPublisher(self.service, identities, source, connection=connection)
+        result = publisher.publish(added, previous, cancel_check, stage=STAGE)
         if result.cancelled:
             return result.written
-        retire(self.service, previous, result.written, rebuild_canonical)
-        for canonical_id, (entity_type, key) in result.rebuild.items():
-            rebuild_canonical(self.db, canonical_id, entity_type, key)
+        retire(self.service, previous, result.written, rebuild_canonical,
+               displaced=result.displaced, rebuilding=result.rebuild)
+        rebuild_published(self.db, result.rebuild, publisher.connection)
+        if cancel_check():
+            return result.written
         self._propose(lexicon, source_id)
         return [w for w in result.written if w]
 

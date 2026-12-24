@@ -1,7 +1,7 @@
 """Publish confident citation links and retain ambiguous candidates for review."""
 from collections import defaultdict
 
-MATCHER_VERSION = "2.1"
+MATCHER_VERSION = "2.2"
 
 
 def citation_candidates(index, entry_ids):

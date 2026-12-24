@@ -50,11 +50,12 @@ _STEP_CATEGORIES = [
     ("Ontology", ["ONTOLOGY_UPSERT"]),
     ("Events", ["DISPATCH_EVENT", "AWAIT_EVENT"]),
     ("Data", ["READ_DOCUMENT_TEXT", "QUERY_DATABASE", "NOTES_READ"]),
-    ("Workspace", ["WORKSPACE_WRITE"]),
+    ("Workspace", ["WORKSPACE_WRITE", "ADD_TODO"]),
     ("Interaction", ["SHOW_ITEM_SELECTOR"]),
 ]
 
 _STEP_HINTS = {
+    "ADD_TODO": "Adds to the project's To-do list: a title with sub-steps, or items = a JSON list of to-dos (e.g. an earlier step's output). group_key picks the group (e.g. claims_to_verify). Re-adding the same link.ref appends a note.",
     "LLM_QUERY": "Calls the LLM with an optional system prompt and context. Set Prompt Key to use a saved prompt template, or write the system prompt directly. Query/Input passes context from state. ui_format on the connected GUI node controls how output is rendered.",
     "LLM_SCHEMA_QUERY": "Same as LLM Query but forces JSON mode. Output must match the output_schema you define.",
     "RAG_SEARCH": "Searches indexed documents. 'queries' input = list of search strings (or key holding list). n_results = chunks per query (default 5). tag_filters = CSV of tags. tag_logic = AND or OR.",

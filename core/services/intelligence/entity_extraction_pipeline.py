@@ -18,11 +18,11 @@ from core.services.intelligence.entities.acronyms import apply_acronym_aliases
 from core.services.intelligence.entities.coreference import link_nominals
 from core.services.intelligence.entities.finalize import finalize
 from core.services.intelligence.entities.publish import (
-    RESOLUTION_IDENTITY, MentionPublisher, canonical_entity_id, rebuild_canonical,
+    RESOLUTION_IDENTITY, MentionPublisher, canonical_entity_id, rebuild_canonical, rebuild_published,
 )
 from core.services.intelligence.entities.recognize import recognize, sentence_id
 from core.services.intelligence.entities.relations import write_relations
-from core.services.intelligence.entities import abbreviation_names, roles
+from core.services.intelligence.entities import abbreviation_names, roles, user_names
 from core.services.intelligence.entities.type_resolution import absorb_stragglers, resolve_types
 from core.services.intelligence.entities.retirement import retire
 from core.services.intelligence.entity_refinement import EntityMentionRefiner, defined_acronyms
@@ -61,16 +61,27 @@ class EntityExtractionPipeline:
         self.language_model = language_model     # optional GlotLID runtime (AI Setup)
         self._settings: Dict[str, Any] = {}
 
-    def configuration_identity(self, settings: Dict[str, Any]) -> str:
-        """Optional resources that change results: active evidence sources and the language model."""
+    def configuration_identity(self, settings: Dict[str, Any], source_id: str = "") -> str:
+        """Optional resources that change results: active evidence sources, the language model and
+        the names the user declared that occur in this source."""
         parts = [self.evidence_registry.identity(settings) if self.evidence_registry else ""]
+        db = getattr(self.artifact_service, "db", None)
+        declared = user_names.digest(user_names.scoped(db.user_entity_names(), source_id)) if db and source_id else ""
+        if declared:
+            parts.append("user-names:" + declared[:16])
         # Plugin extractors change what is found: loading or removing one makes Entities stale.
-        plugin_layers = sorted(f"{getattr(e, 'id', '')}@{getattr(e, 'version', '')}" for e in (self.registry.all() if self.registry else [])
+        plugin_layers = sorted(f"{getattr(e, 'id', '')}@{getattr(e, 'version', '')}" for e in self._extractors_for(source_id)
                                if "." in str(getattr(e, "id", "")))
         parts.extend(plugin_layers)
         if self._language_model_on(settings):
             parts.append("glotlid")
         return "+".join(p for p in parts if p)
+
+    def _extractors_for(self, source_id):
+        if not self.registry:
+            return []
+        return [extractor for extractor in self.registry.all()
+                if not hasattr(extractor, "applies_to_source") or extractor.applies_to_source(source_id)]
 
     def _language_model_on(self, settings: Dict[str, Any]) -> bool:
         return bool(settings.get("use_language_model") and self.language_model is not None
@@ -80,6 +91,7 @@ class EntityExtractionPipeline:
         db = getattr(self.artifact_service, "db", None)
         if db is None or not self.registry or not self.artifact_service:
             return []
+        connection = db.manager._conn
         self._settings = dict(settings or {})
         self.language_identifier.model = self.language_model if self._language_model_on(self._settings) else None
         cancel_check = cancel_check or (lambda: False)
@@ -91,7 +103,7 @@ class EntityExtractionPipeline:
         previous = {row["artifact_id"]: row for row in self.artifact_service.get_all_artifacts(
             source_id, {"artifact_type": "entity_mention", "status": "complete"})
             if (row.get("metadata") or {}).get("stage", ProcessingStage.ENTITIES.value) == ProcessingStage.ENTITIES.value}
-        extractors = [*self.registry.all(), *self._key_extractor(source_id)]
+        extractors = [*self._extractors_for(source_id), *self._key_extractor(source_id), *self._user_extractor(db)]
         mentions = recognize(extractors, records, source_id, self._load_glossary(), cancel_check) if records else []
         if mentions is None:
             return []
@@ -101,13 +113,13 @@ class EntityExtractionPipeline:
         mentions = self._resolve_in_document(mentions, records, all_records, db, cancel_check)
         if mentions is None:
             return []
-        result = MentionPublisher(self.artifact_service, self._identities, source).publish(mentions, previous, cancel_check)
+        publisher = MentionPublisher(self.artifact_service, self._identities, source, connection=connection)
+        result = publisher.publish(mentions, previous, cancel_check)
         if result.cancelled:
             return result.written
-        self._retire(previous, result.written)
-        for canonical_id, (entity_type, key) in result.rebuild.items():
-            self._rebuild_canonical(db, canonical_id, entity_type, key)
-        self._write_relations(db, mentions, result.canonical_ids, all_records)
+        self._retire(previous, result.written, displaced=result.displaced, rebuilding=result.rebuild)
+        rebuild_published(db, result.rebuild, publisher.connection, self._rebuild_canonical)
+        self._write_relations(db, mentions, result.canonical_ids, all_records, cancel_check)
         return [w for w in result.written if w]
 
     def _resolve_in_document(self, mentions, records, all_records, db, cancel_check):
@@ -143,14 +155,20 @@ class EntityExtractionPipeline:
         extractor = abbreviation_names.KeyExtractor(rows, self.pattern_registry) if rows else None
         return [extractor] if extractor and extractor.keys else []
 
-    def _retire(self, previous, current):
-        retire(self.artifact_service, previous, current, self._rebuild_canonical)
+    @staticmethod
+    def _user_extractor(db):
+        """Names the user declared as entities (empty when there are none)."""
+        extractor = user_names.UserNameExtractor(db.user_entity_names())
+        return [extractor] if extractor.names else []
+
+    def _retire(self, previous, current, **options):
+        retire(self.artifact_service, previous, current, self._rebuild_canonical, **options)
 
     def _rebuild_canonical(self, db, canonical_id: str, entity_type: str, key: str) -> None:
         rebuild_canonical(db, canonical_id, entity_type, key)
 
-    def _write_relations(self, db, mentions, canonical_ids, records) -> None:
-        write_relations(self.artifact_service, mentions, canonical_ids, records)
+    def _write_relations(self, db, mentions, canonical_ids, records, cancel_check=lambda: False) -> None:
+        write_relations(self.artifact_service, mentions, canonical_ids, records, cancel_check)
 
     def _input_records(self, source: Dict[str, Any]) -> List[Dict[str, Any]]:
         source_id = source.get("id") or source.get("source_id") or ""

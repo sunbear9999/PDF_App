@@ -14,8 +14,9 @@ from core.services.extraction.legal_citation_patterns import (
     LEGAL_SHORT_REPORTER_RE, STATE_STATUTE_RE, LEGISLATIVE_RE, BRIEF_RE, SECONDARY_RE,
 )
 from core.services.extraction.markers import superscript_search_text
+from core.services.extraction.neutral_citations import cues_from, known_courts, neutral_citations, paragraph_label_spans
 
-_EXTRACTOR_VERSION = "2.0"
+_EXTRACTOR_VERSION = "2.1"   # 2.1: neutral citations; judgments' paragraph numbers are not citations
 _CONTEXT_RADIUS = 200
 _MAX_NUMERIC_RANGE = 200
 
@@ -85,7 +86,15 @@ class InTextCitationExtractor:
     ) -> List[InTextCitation]:
         """Extract all in-text citations from body (non-bibliography) blocks."""
         citations: List[InTextCitation] = []
-        seen_spans: Set[Tuple[str, int, int]] = set()  # (block_id, start, end)
+        # "[6]" opening each paragraph of a judgment labels the paragraph; marking the spans
+        # seen keeps them from being read as numbered citations.
+        labels = paragraph_label_spans(body_blocks)
+        seen_spans: Set[Tuple[str, int, int]] = set(labels)
+        # Where paragraphs are numbered, "at [7]" or "[2026] Civ 2 [16]" points at a paragraph
+        # (pinpoint), not at entry 7 of a numbered reference list.
+        numbered_paragraphs = bool(labels)
+        cues = cues_from(self._registry)
+        courts = known_courts((content_text(block) for block in body_blocks), cues)
 
         for block in body_blocks:
             first_citation = len(citations)
@@ -95,12 +104,14 @@ class InTextCitationExtractor:
             if not text.strip():
                 continue
 
-            citations.extend(self._extract_numeric(text, block, doc_id, seen_spans))
+            if not numbered_paragraphs:
+                citations.extend(self._extract_numeric(text, block, doc_id, seen_spans))
             # A superscript in a first-page heading marks an author's
             # affiliation ("Lorenzo Belenguer¹"), not a citation.
             if not (block.page_num == 0 and block.block_type == "heading"):
                 citations.extend(self._extract_superscript(text, block, doc_id, seen_spans))
             citations.extend(self._extract_legal(text, block, doc_id, seen_spans))
+            citations.extend(self._extract_neutral(text, block, doc_id, seen_spans, courts, cues))
             citations.extend(self._extract_author_year(text, block, doc_id, seen_spans))
             for citation in citations[first_citation:]:
                 citation.provenance.parser_provider = (
@@ -281,6 +292,28 @@ class InTextCitationExtractor:
                     provenance=_provenance(method, 0.85),
                 ))
         return results
+
+    def _extract_neutral(self, text, block, doc_id, seen_spans, courts, cues) -> List[InTextCitation]:
+        """Neutral citations ("[2019] UKSC 5", "2026 SDSC 12"), typed ``legal`` like reporter cites."""
+        results = []
+        for found in neutral_citations(text, courts, cues):
+            span_key = (block.block_id, found.start, found.end)
+            if span_key in seen_spans or any(len(s) == 3 and s[0] == block.block_id and s[1] < found.end
+                                             and found.start < s[2] for s in seen_spans):
+                continue
+            seen_spans.add(span_key)
+            raw = text[found.start:found.end]
+            results.append(InTextCitation(
+                citation_id=_stable_citation_id(doc_id, block.block_id, found.start, found.end, "legal", raw),
+                doc_id=doc_id, raw_text=raw, citation_type="legal", author_keys=[raw],
+                year=found.key.split("|")[1],
+                location=SourceLocation(doc_id=doc_id, page_num=block.page_num, block_id=block.block_id,
+                                        char_start=found.start, char_end=found.end),
+                context_text=_context(text, found.start, found.end),
+                provenance=_provenance("regex_neutral_citation", 0.85),
+            ))
+        return results
+
 
 def _without_overlapping_secondary(citations: List[InTextCitation]) -> List[InTextCitation]:
     """A title-pattern match that overlaps a reporter/statute/author-year mark

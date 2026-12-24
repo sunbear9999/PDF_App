@@ -1,4 +1,5 @@
 """Bounded mixed-source Notes pages, including read-only physical observations."""
+import hashlib
 import os
 import fitz
 
@@ -11,11 +12,18 @@ MAX_NOTES = 25
 SCAN_BATCHES = 8
 
 
-def query(service, *, source_path='', tag='', cursor='', limit=MAX_NOTES, cancelled=lambda: False):
+def query(service, *, source_path='', tag='', cursor='', limit=MAX_NOTES, cancelled=lambda: False, excluded_ids=()):
+    """One page of notes. ``excluded_ids`` (annotation ids already placed elsewhere) are skipped
+    before they count toward ``limit``, so a page is only short when the sources run out."""
     if type(limit) is not int or not 1 <= limit <= MAX_NOTES:
         raise ValueError('Choose between 1 and 25 notes.')
     pm = service.project_manager
-    binding = [source_path, tag, limit, 'notes_v1']
+    excluded = frozenset(excluded_ids or ())
+    # The cursor is a position in the collection, not a page size: callers that fill a page in
+    # several reads (the workspace Inbox) ask for a smaller remainder the second time.
+    binding = [source_path, tag, 'notes_v2']
+    if excluded:
+        binding.append(hashlib.sha256('\n'.join(sorted(excluded)).encode()).hexdigest())
     position = browse_cursor.unpack(cursor, binding, browse_cursor.revision(pm))
     items, diagnostics = [], []
     for _ in range(SCAN_BATCHES):
@@ -34,7 +42,7 @@ def query(service, *, source_path='', tag='', cursor='', limit=MAX_NOTES, cancel
             batch, position, issue = physical_page(pm, source, tag, position, remaining, cancelled)
             if issue:
                 diagnostics.append(issue)
-        items.extend(batch)
+        items.extend(item for item in batch if item.get('annot_id') not in excluded)
         if len(items) >= limit:
             break
     for item in items:

@@ -1,7 +1,7 @@
 # gui/managers/dock_registry.py
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDockWidget, QTextEdit, QWidget, QVBoxLayout, QLabel, QPushButton,
+    QDockWidget, QWidget, QVBoxLayout, QLabel, QPushButton,
 )
 from gui.managers.dock_manager import DockDefinition
 
@@ -42,7 +42,10 @@ def register_default_docks(dock_manager, window_ref):
         dock = QDockWidget("📝 Essay Writer", w)
         def build():
             from gui.docks.essay_dock import EssayTab
-            dock.setWidget(EssayTab(w.project_manager))
+            from gui.components.todo_add_points import attach_essay_todo
+            tab = EssayTab(w.project_manager)
+            attach_essay_todo(tab, w.app_context)
+            dock.setWidget(tab)
         if getattr(getattr(w, "layout_manager", None), "_restoring_layout", False):
             _defer_heavy_dock(dock, "Essay Writer", build)
         else:
@@ -81,9 +84,23 @@ def register_default_docks(dock_manager, window_ref):
 
     def make_scratchpad(w):
         dock = QDockWidget("✍️ Scratchpad", w)
-        editor = QTextEdit()
-        editor.setPlaceholderText("Jot down quick thoughts here...\n\n(Stays saved in memory)")
-        dock.setWidget(editor)
+        from gui.docks.scratchpad_dock import ScratchpadWidget
+        dock.setWidget(ScratchpadWidget(w.app_context, dock))
+        return dock
+
+    def make_todo(w):
+        dock = QDockWidget("☑ To-do", w)
+        from gui.docks.todo.todo_dock import TodoWidget
+        dock.setWidget(TodoWidget(w.app_context, dock))
+        return dock
+
+    def make_walkthrough(w):
+        dock = QDockWidget("🧭 Research Walkthrough", w)
+        from gui.help.walkthrough_panel import ResearchWalkthroughPanel
+        from gui.components.todo_add_points import attach_walkthrough_plan
+        panel = ResearchWalkthroughPanel(w.app_context, dock)
+        attach_walkthrough_plan(panel, w.app_context)       # the walkthrough as a To-do plan
+        dock.setWidget(panel)
         return dock
 
     dm = dock_manager
@@ -99,6 +116,8 @@ def register_default_docks(dock_manager, window_ref):
     dm.register(DockDefinition("ocrs", "SingleOCRDock", "OCR Scanner", R, True, make_ocr))
     dm.register(DockDefinition("audios", "SingleAudioDock", "Audio (TTS)", R, True, make_audio))
     dm.register(DockDefinition("scratchpads", "ScratchDock", "Scratchpad", R, False, make_scratchpad))
+    dm.register(DockDefinition("todo", "TodoDock", "To-do", R, True, make_todo))
+    dm.register(DockDefinition("walkthrough", "ResearchWalkthroughDock", "Research Walkthrough", R, True, make_walkthrough))
 
 
 def _defer_heavy_dock(dock, label, build):
@@ -116,7 +135,7 @@ def _defer_heavy_dock(dock, label, build):
     dock.setWidget(placeholder)
 
 
-def register_plugin_docks(dock_manager, app_context) -> None:
+def register_plugin_docks(dock_manager, app_context, *, plugin_id="") -> None:
     """Register docks contributed by plugins via DockSpec / PluginDockSpec."""
     R = Qt.DockWidgetArea.RightDockWidgetArea
 
@@ -124,6 +143,8 @@ def register_plugin_docks(dock_manager, app_context) -> None:
     registry = getattr(app_context, "plugin_extension_registry", None)
     if registry:
         for spec in registry.get_extra_docks():
+            if plugin_id and spec.plugin_id != plugin_id:
+                continue
             _register_plugin_dock_spec(dock_manager, spec, app_context, R)
 
     # 2. PluginDockSpec entries from core.plugin_dock_specs (get_dock_spec() path)

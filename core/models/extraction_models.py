@@ -186,6 +186,20 @@ class CitationMatch:
 
 
 @dataclass
+class CitationResolution:
+    """One citation occurrence's deterministic destination decision."""
+    in_text_citation_id: str
+    citation_style: str
+    state: str                              # accepted | ambiguous | unmatched
+    target_entry_id: Optional[str] = None
+    confidence: float = 0.0
+    margin: float = 0.0
+    candidate_entry_ids: List[str] = field(default_factory=list)
+    score_breakdown: Dict[str, float] = field(default_factory=dict)
+    reason: str = ""
+
+
+@dataclass
 class CitationIndex:
     """
     Canonical per-document citation index built by CitationExtractionService.
@@ -197,6 +211,7 @@ class CitationIndex:
     bibliography_entries: List[BibliographyEntry] = field(default_factory=list)
     in_text_citations: List[InTextCitation] = field(default_factory=list)
     citation_matches: List[CitationMatch] = field(default_factory=list)
+    citation_resolutions: List[CitationResolution] = field(default_factory=list)
     unmatched_bib_entry_ids: List[str] = field(default_factory=list)
     unmatched_in_text_ids: List[str] = field(default_factory=list)
     ambiguous_match_ids: List[str] = field(default_factory=list)

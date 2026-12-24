@@ -3,6 +3,7 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, QThread, Signal
 
 from core.events.domains.workspace_events import WorkspaceEvent, WorkspaceEventPayload, WorkspaceIntent, WorkspacePayload
+from core.services.notifications import notify
 
 
 class WorkspaceLayoutWorker(QThread):
@@ -71,7 +72,7 @@ class WorkspaceLayoutService(QObject):
 
     def _emit_layout_failed(self, message: str):
         if self.bus:
-            self.bus.status_message_requested.emit(f"Layout failed: {message}", 8000)
+            notify(f"Layout failed: {message}", "error")
 
     def _release_worker(self, worker: WorkspaceLayoutWorker):
         if worker in self.workers:

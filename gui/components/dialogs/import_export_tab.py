@@ -45,6 +45,7 @@ from PySide6.QtWidgets import (
 from gui.base.core import FALLBACK_THEME, UnifiedThemedMixin
 from core.models.pack_models import CATEGORY_DISPLAY_NAMES, CATEGORY_ORDER, PackItem
 from core.services.packs.dependency_analysis import UNSAFE_CATEGORIES
+from core.services.notifications import notify
 
 if TYPE_CHECKING:
     from gui.app_context import AppContext
@@ -938,13 +939,7 @@ class _ExportPanel(QWidget, UnifiedThemedMixin):
 
     def _on_exported(self, file_path: str) -> None:
         fname = os.path.basename(file_path)
-        if self._bus:
-            try:
-                self._bus.plugin_notification_requested.emit(
-                    f"Pack exported: {fname}", "success", 4000
-                )
-            except Exception:
-                pass
+        notify(f"Pack exported: {fname}", "success")
         QMessageBox.information(self, "Export Complete", f"Pack saved to:\n{file_path}")
 
     def _on_failed(self, message: str) -> None:
@@ -1206,14 +1201,7 @@ class _ImportPanel(QWidget, UnifiedThemedMixin):
             for cat, count in summary.items()
         ]
         msg = "Successfully imported:\n" + "\n".join(lines)
-        if self._bus:
-            try:
-                total = sum(summary.values())
-                self._bus.plugin_notification_requested.emit(
-                    f"Pack imported: {total} item(s)", "success", 4000
-                )
-            except Exception:
-                pass
+        notify(f"Pack imported: {sum(summary.values())} item(s)", "success")
         QMessageBox.information(self, "Import Complete", msg)
 
     def _on_failed(self, message: str) -> None:

@@ -5,6 +5,7 @@ import hashlib
 import os
 import re
 import threading
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable
 
@@ -40,14 +41,15 @@ class SourceImportService:
         *,
         cancel_check: Callable[[], bool] | None = None,
         progress: Callable[[int, int, str], None] | None = None,
+        project_scope: Callable | None = None,
     ) -> SourceImportResult:
-        with self._lock:
+        with self._lock, (project_scope() if project_scope else nullcontext()):
             return self._import_locked(request, cancel_check, progress)
 
     def _import_locked(self, request, cancel_check, progress) -> SourceImportResult:
         self._validate_project_and_file(request)
         checksum = self._checksum(request.local_path, cancel_check, progress)
-        existing = self._find_existing(checksum, request.provenance)
+        existing = self._find_existing(checksum, request.provenance, request.dedupe_by_provenance)
         if existing:
             return SourceImportResult(
                 source_id=existing["id"],
@@ -138,13 +140,14 @@ class SourceImportService:
                     progress(current, total, "Validating archive asset")
         return digest.hexdigest()
 
-    def _find_existing(self, checksum: str, provenance: Dict[str, Any]) -> Dict[str, Any] | None:
+    def _find_existing(self, checksum: str, provenance: Dict[str, Any],
+                       provenance_only: bool = False) -> Dict[str, Any] | None:
         provider = str(provenance.get("provider", ""))
         record_id = str(provenance.get("provider_record_id", ""))
         for source in self._pm.list_sources():
             metadata = source.get("metadata", {})
             archive = metadata.get("archive_provenance", {})
-            if metadata.get("sha256") == checksum:
+            if not provenance_only and metadata.get("sha256") == checksum:
                 return source
             if provider and record_id:
                 if archive.get("provider") == provider and str(

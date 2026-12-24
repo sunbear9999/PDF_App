@@ -108,6 +108,16 @@ class CitationDock(QWidget):
         self.analysis_panel.setVisible(False)
         layout.addWidget(self.analysis_panel)
 
+        self.btn_cited_todo = QPushButton("☐ Cited works to To-do")
+        self.btn_cited_todo.setToolTip("Add the works this source cites to the To-do list under Sources to find "
+                                       "(works already in the project are skipped).")
+        self.btn_cited_todo.clicked.connect(self._cited_works_to_todo)
+        self.btn_cited_todo.setVisible(False)
+        layout.addWidget(self.btn_cited_todo)
+        from gui.components.artifact_actions import bind_artifact_action
+        bind_artifact_action(self.app_context, self, "citations.cited_todo", "Cited Works to To-do",
+                             self._cited_works_to_todo, "toolbar:citations", self.btn_cited_todo)
+
         self.btn_generate = QPushButton("Generate Works Cited")
         self.btn_generate.clicked.connect(self._request_generation)
         layout.addWidget(self.btn_generate)
@@ -294,6 +304,7 @@ class CitationDock(QWidget):
         self.analysis_label.setVisible(True)
         self.analysis_panel.setPlainText("Running citation extraction...")
 
+        self._analysis_doc = doc_id
         self._index_worker = _CitationIndexWorker(cas, doc_id)
         self._index_worker.finished.connect(self._on_citation_index_ready)
         self._index_worker.start()
@@ -302,6 +313,9 @@ class CitationDock(QWidget):
         self.btn_analyze.setEnabled(True)
         self.btn_analyze.setText("Citation Analysis")
 
+        self._last_index = index
+        self.btn_cited_todo.setVisible(bool(getattr(index, "bibliography_entries", None))
+                                       and getattr(self.app_context, "todo_service", None) is not None)
         if index is None:
             self.analysis_panel.setPlainText("No citation index available for this document.")
             return
@@ -358,6 +372,10 @@ class CitationDock(QWidget):
                     lines.append(f"  {cit.raw_text[:60]}  (type={cit.citation_type})")
 
         self.analysis_panel.setPlainText("\n".join(lines))
+
+    def _cited_works_to_todo(self):
+        from gui.components.todo_add_points import add_cited_works
+        add_cited_works(self.app_context, getattr(self, "_last_index", None), getattr(self, "_analysis_doc", ""))
 
     def update_theme(self, theme):
         self.setStyleSheet(f"CitationDock {{ background-color: {theme['bg_main']}; color: {theme['text_main']}; }}")

@@ -10,10 +10,12 @@ identity is refreshed in place on unreviewed rows instead.
 from __future__ import annotations
 
 import hashlib
+from itertools import islice
 import json
 from typing import Any, Dict, Optional
 
 from core.models.producer_models import PRODUCER_METADATA_KEY
+from core.models.argument_classification import MACHINE_ROLE_FIELDS
 
 _HASHED_KEYS = (
     "source_id", "source_path", "source_type", "artifact_type",
@@ -58,6 +60,42 @@ def stored_semantic_hash(conn: Any, artifact_id: str, row_reader) -> Optional[st
     """Hash of the stored row under the current rule (re-hashes legacy rows)."""
     row = row_reader(artifact_id)
     return artifact_payload_hash(hash_values_from_row(row)) if row else None
+
+
+def _base_prose_projection():
+    # Keep arbitrary parser/plugin metadata. Exclude only identity and fields
+    # written back by the Claims producer, never fields on a reviewed row.
+    paths = ",".join(f"'$.{name}'" for name in (*MACHINE_ROLE_FIELDS, PRODUCER_METADATA_KEY))
+    metadata = f"CASE WHEN json_valid(a.metadata_json) THEN json_remove(a.metadata_json,{paths}) ELSE a.metadata_json END"
+    fields = ",".join(metadata if key == "metadata_json" else f"a.{key}" for key in _HASHED_KEYS)
+    return ("CASE WHEN a.artifact_type IN ('sentence','transcript_segment') AND "
+            f"a.review_state='unreviewed' THEN json_array({fields}) END")
+
+
+def fingerprint_rows(conn, identities, row_reader, batch_size, *, base_prose=False):
+    """Project only fields that can change dependency meaning or eligibility."""
+    if not conn:
+        return []
+    pending = iter(dict.fromkeys(identities))
+    result = []
+    prose = _base_prose_projection() if base_prose else "NULL"
+    while batch := list(islice(pending, batch_size)):
+        slots = ",".join("?" for _ in batch)
+        rows = conn.execute(
+            "SELECT a.artifact_id,a.revision,a.input_hash,a.review_state,a.status,a.payload_hash,"
+            "a.parent_artifact_id,a.model_role,a.model_name,a.extractor_name,a.extractor_version,"
+            f"b.new_artifact_id,b.status,b.reason,{prose} "
+            "FROM intelligence_artifacts a LEFT JOIN intelligence_artifact_aliases b "
+            f"ON b.old_artifact_id=a.artifact_id WHERE a.artifact_id IN ({slots})", batch,
+        ).fetchall()
+        for row in rows:
+            values = list(row[:-1])
+            if row[-1] is not None:
+                values[5] = hashlib.sha256(row[-1].encode("utf-8", "replace")).hexdigest()
+            elif not values[5]:
+                values[5] = stored_semantic_hash(conn, values[0], row_reader)
+            result.append(tuple(value if value is not None else "" for value in values))
+    return sorted(result)
 
 
 def refresh_identity(conn: Any, values: Dict[str, Any], review_state: str) -> None:

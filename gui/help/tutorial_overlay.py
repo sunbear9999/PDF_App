@@ -29,6 +29,7 @@ import re
 from typing import Optional, TYPE_CHECKING
 
 from PySide6.QtCore import QEvent, QPoint, Qt, QRect, Signal
+from core.help.guidance import ADVANCE_NEXT, normalized_advance
 from PySide6.QtGui import QBrush, QColor, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea,
@@ -41,6 +42,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+AUTO_HINT = "Papyrus moves on as soon as you do this."
 _DIM_ALPHA = 140
 _SPOTLIGHT_PADDING = 8
 _CARD_MIN_W = 360
@@ -127,16 +129,39 @@ class TutorialCard(QFrame):
         btn_row.addWidget(self._exit_btn)
         layout.addLayout(btn_row)
 
-    def update_step(self, step: "TutorialStep", index: int, total: int) -> None:
+    def update_step(
+        self, step: "TutorialStep", index: int, total: int, single_step: bool = False
+    ) -> None:
         html = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", step.text)
         html = html.replace("\n\n", "<br><br>").replace("\n", "<br>")
         html = re.sub(r"(?m)^- (.+)(?:<br>|$)", r"• \1<br>", html)
         html = re.sub(r"(?m)^## (.+?)(?:<br>|$)", r"<b style='font-size:14px'>\1</b><br>", html)
+        waits = normalized_advance(step.advance_condition) != ADVANCE_NEXT
+        if waits:                     # the step continues by itself once the user does it
+            html += f"<br><br><i>{AUTO_HINT}</i>"
         self._step_label.setText(html)
-        self._counter_label.setText(f"Step {index + 1} of {total}")
-        self._back_btn.setEnabled(index > 0)
-        self._next_btn.setText("Finish" if index == total - 1 else "Next →")
+        if single_step:
+            self._counter_label.hide()
+            self._back_btn.hide()
+            self._skip_btn.hide()
+            self._exit_btn.hide()
+            self._next_btn.setText("Skip" if waits else "Got it")
+        else:
+            self._counter_label.show()
+            self._back_btn.show()
+            self._skip_btn.show()
+            self._exit_btn.show()
+            self._counter_label.setText(f"Step {index + 1} of {total}")
+            self._back_btn.setEnabled(index > 0)
+            self._next_btn.setText("Skip →" if waits else "Finish" if index == total - 1 else "Next →")
         self._scroll.verticalScrollBar().setValue(0)
+
+    def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Escape:
+            self.exit_clicked.emit()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def apply_theme(self, theme: dict) -> None:
         bg = theme.get("bg_panel", "#2b2b2b")
@@ -236,7 +261,12 @@ class TutorialOverlay(QWidget):
             if target_widget is not None
             else None
         )
-        self._card.update_step(step, self._engine.current_step_index, self._engine.step_count)
+        self._card.update_step(
+            step,
+            self._engine.current_step_index,
+            self._engine.step_count,
+            single_step=getattr(self._engine, "is_single_step", False),
+        )
         self._sync_overlay_geometry()
         self._position_card()
         self.show()
@@ -246,15 +276,7 @@ class TutorialOverlay(QWidget):
         self._card.raise_()
 
     def _on_tutorial_failed(self, tutorial_id: str, reason: str) -> None:
-        self._hide_overlay()
-        try:
-            bus = getattr(self._engine, "_bus", None)
-            if bus:
-                bus.status_message_requested.emit(
-                    f"Tutorial step unavailable: {reason[:80]}", 5000
-                )
-        except Exception:
-            pass
+        self._hide_overlay()          # HelpGUICoordinator reports the reason (one toast)
 
     def _hide_overlay(self) -> None:
         self.hide()

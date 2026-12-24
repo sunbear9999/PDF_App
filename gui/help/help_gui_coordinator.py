@@ -85,7 +85,13 @@ class HelpGUICoordinator(QObject, _ManagedSignalMixin):
 
         if intent in (HelpIntent.SHOW_CENTER, HelpIntent.SHOW_TOPIC):
             topic_id = getattr(payload, "topic_id", "") if payload else ""
-            self._open_help_center(topic_id)
+            initial_tab = (getattr(payload, "data", {}) or {}).get("tab", "") if payload else ""
+            self._open_help_center(topic_id, initial_tab=initial_tab)
+
+        elif intent == HelpIntent.SHOW_WALKTHROUGH:
+            dm = getattr(self._mw, "dock_manager", None)
+            if dm:
+                dm.spawn("walkthrough")
 
         elif intent == HelpIntent.START_TUTORIAL:
             # Ensure the overlay exists so it can wire up to the engine
@@ -110,22 +116,24 @@ class HelpGUICoordinator(QObject, _ManagedSignalMixin):
         elif intent == HelpIntent.SELECT_TAB:
             dock_id = getattr(payload, "dock_id", "") or (getattr(payload, "data", {}) or {}).get("dock_id", "")
             tab_index = getattr(payload, "tab_index", 0)
+            view_id = getattr(payload, "view_id", "") or (getattr(payload, "data", {}) or {}).get("view_id", "")
             if dock_id:
-                self._select_tab(dock_id, tab_index)
+                self._select_tab(dock_id, tab_index, view_id=view_id)
 
     def _handle_event(self, event, payload) -> None:
+        from core.services.notifications import notify
         if event == HelpEvent.TUTORIAL_COMPLETED:
-            self._ctx.bus.status_message_requested.emit("Tutorial completed!", 3000)
+            notify("Tutorial completed!", "success")
         elif event == HelpEvent.TUTORIAL_FAILED:
             reason = getattr(payload, "reason", "") if payload else ""
-            short = reason[:100] if reason else "A tutorial target could not be found."
-            self._ctx.bus.status_message_requested.emit(f"Tutorial unavailable: {short}", 5000)
+            short = reason[:160] if reason else "A tutorial target could not be found."
+            notify(f"Tutorial step unavailable: {short}", "warning", key="help.tutorial_failed")
 
     # ------------------------------------------------------------------
     # Helper methods
     # ------------------------------------------------------------------
 
-    def _open_help_center(self, topic_id: str = "") -> None:
+    def _open_help_center(self, topic_id: str = "", initial_tab: str = "") -> None:
         dm = getattr(self._mw, "dialog_manager", None)
         if dm is None:
             log.warning("HelpGUICoordinator: no dialog_manager on main_window")
@@ -137,7 +145,9 @@ class HelpGUICoordinator(QObject, _ManagedSignalMixin):
             singleton=True,
             factory=lambda: HelpCenterDialog(self._ctx, parent=self._mw),
         )
-        if topic_id and dlg is not None and hasattr(dlg, "show_topic"):
+        if initial_tab == "tutorials" and dlg is not None and hasattr(dlg, "show_tutorials_tab"):
+            dlg.show_tutorials_tab()
+        elif topic_id and dlg is not None and hasattr(dlg, "show_topic"):
             dlg.show_topic(topic_id)
 
     def _ensure_overlay(self) -> None:
@@ -153,15 +163,26 @@ class HelpGUICoordinator(QObject, _ManagedSignalMixin):
         self._overlay = TutorialOverlay(self._mw, hs.tutorial_engine, theme)
         log.debug("HelpGUICoordinator: TutorialOverlay created")
 
-    def _select_tab(self, dock_id: str, tab_index: int) -> None:
+    def _select_tab(self, dock_id: str, tab_index: int = 0, view_id: str = "") -> None:
         dm = getattr(self._mw, "dock_manager", None)
         if dm is None:
             return
         for widget in dm.get_inner_widgets(dock_id):
+            if view_id and hasattr(widget, "show_view"):
+                widget.show_view(view_id)
+                break
+            if hasattr(widget, "select_tab"):
+                widget.select_tab(tab_index)
+                break
+            if hasattr(widget, "stacked_widget") and hasattr(widget, "nav_group"):
+                btn = widget.nav_group.button(tab_index)
+                if btn is not None:
+                    btn.setChecked(True)
+                widget.stacked_widget.setCurrentIndex(tab_index)
+                break
             if hasattr(widget, "setCurrentIndex"):
                 widget.setCurrentIndex(tab_index)
                 break
-            # Also try stacked widget children
             if hasattr(widget, "nav_stack"):
                 try:
                     widget.nav_stack.setCurrentIndex(tab_index)

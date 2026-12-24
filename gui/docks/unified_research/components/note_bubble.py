@@ -23,7 +23,11 @@ class NoteBubbleWidget(BaseCard):
 
         # Header: Document Name
         icon = "🎬" if self.source_meta.get("source_type") == "video" else "📄"
-        self.lbl_doc = self.add_title(f"<b>{icon} {escape(str(doc_name))}</b>")
+        number = self.source_meta.get("citation_number")
+        prefix = f"[{number}] " if number not in (None, "") else ""
+        self.lbl_doc = self.add_title(
+            f"<b>{escape(prefix)}{icon} {escape(str(doc_name))}</b>"
+        )
 
         # Body: The Exact Quote (Styled as a blockquote)
         self.lbl_quote = self.add_body_text(f"<i>\"{escape(str(quote))}\"</i>", muted=True)

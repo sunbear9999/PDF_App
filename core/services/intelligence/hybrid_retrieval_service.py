@@ -19,6 +19,11 @@ from core.services.intelligence.retrieval_ranking import (
 )
 
 
+# Bump when retrieval output changes for the same plan and data, so cached results are not reused.
+# 2: vectors tagged "model:latest" match an untagged active model; entity contexts read once.
+RETRIEVAL_CACHE_VERSION = 2
+
+
 class HybridRetrievalService:
     def __init__(self, project_manager=None, llm_manager=None, artifact_service=None,
                  cross_encoder=None, language_feature_service=None,
@@ -49,6 +54,18 @@ class HybridRetrievalService:
         plan = self.build_plan(query, allowed_docs=allowed_docs, has_citation=True,
                                graph_expansion=0, max_results=5)
         return [asdict(item) for item in self.retrieve(plan)]
+
+    def _provider_tokens(self):
+        """A provider whose output depends on settings exposes ``cache_token()``; it joins the cache key."""
+        tokens = {}
+        for provider_id, provider in list(self._providers.items()):
+            token = getattr(provider, "cache_token", None)
+            if callable(token):
+                try:
+                    tokens[provider_id] = str(token())
+                except Exception:
+                    tokens[provider_id] = "error"
+        return tokens
 
     def unregister_provider(self, provider_id: str) -> None:
         self._providers.pop(provider_id, None)
@@ -231,7 +248,7 @@ class HybridRetrievalService:
         import heapq
         from core.db.intelligence_artifact_queries import plan_query
         query = plan_query(plan, self._source_ids(plan))
-        terms = {term.lower() for term in plan.query.split() if len(term) > 2}
+        terms = _ranking.query_terms(plan.query)
         pool, per_section = [], {}
         capacity = max(plan.max_results * 8, 100)
         for row in self.artifact_service.iter_artifacts(query):
@@ -239,7 +256,8 @@ class HybridRetrievalService:
                 continue
             text = row.get("exact_text") or row.get("normalized_text") or ""
             score = _type_boost(row.get("artifact_type") or "", plan)
-            score += sum(term in text.lower() for term in terms) / max(1, len(terms))
+            folded = _ranking.folded_text(text)
+            score += sum(term in folded for term in terms) / max(1, len(terms))
             candidate = (score, row["artifact_id"], row)
             heapq.heappush(pool, candidate)
             if len(pool) > capacity:
@@ -319,13 +337,18 @@ class HybridRetrievalService:
                         keys.add(key)
             except Exception:
                 pass
-        if not keys:
-            # Fallback: capitalized multi-word spans / significant tokens.
-            import re
-            for match in re.findall(r"\b[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)*", query or ""):
-                key = normalize_key(match)
-                if len(key) > 2:
-                    keys.add(key)
+        # Always include significant individual terms. Canonical entity keys
+        # are accent-folded, so a lowercase query such as ``tiho`` can anchor
+        # the source entity ``Tihō`` even when no language model is installed.
+        stop = {
+            "about", "could", "does", "document", "find", "from", "have",
+            "into", "mention", "mentions", "please", "show", "that", "the",
+            "this", "what", "when", "where", "which", "with", "would",
+        }
+        for term in _ranking.query_terms(query):
+            key = normalize_key(term)
+            if len(key) > 2 and key not in stop:
+                keys.add(key)
         return keys
 
     def _rrf_fuse(self, signal_lists: List[List[RetrievalResult]]) -> List[RetrievalResult]:
@@ -358,7 +381,9 @@ class HybridRetrievalService:
             except Exception:
                 scorer = {}
         blob = json.dumps(
-            {"plan": asdict(plan), "reranker": scorer, "embedding_model": self._embedding_model_name(), "providers": [sorted(self._providers), self._provider_revision]},
+            {"plan": asdict(plan), "reranker": scorer, "embedding_model": self._embedding_model_name(),
+             "version": RETRIEVAL_CACHE_VERSION,
+             "providers": [sorted(self._providers), self._provider_revision, self._provider_tokens()]},
             sort_keys=True, ensure_ascii=False, default=str,
         )
         query_hash = hashlib.sha256(blob.encode("utf-8", "replace")).hexdigest()

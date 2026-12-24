@@ -23,6 +23,7 @@ MARK_GLYPHS = "’”°*!?'\"¹²³⁴⁵⁶⁷⁸⁹⁰"
 _CANDIDATE = re.compile(r"(?<=[^\W\d_]|[.,;:)\]?!])([" + re.escape(MARK_GLYPHS) + r"0-9]{1,3})(?=\s|$)")
 _CLOSING = {"”", '"', "’"}
 SCALE = 4                       # render zoom for the crop
+MAX_CROP_PIXELS = 4 * 1024 * 1024
 CROP_ABOVE = 0.3                # of line height
 CROP_BELOW = 0.75
 CROP_WIDTH = 1.4                # of line height, beyond the run
@@ -150,46 +151,89 @@ class PdfMarkerImages:
     def __init__(self, path: str) -> None:
         import fitz
         self._doc = fitz.open(path)
+        self._page_number = None
+        self._page = self._layout = self._display = self._rect = None
+        self._boxes = {}
 
     def close(self) -> None:
+        self._page = self._layout = self._display = self._rect = None
+        self._page_number = None
+        self._boxes.clear()
         self._doc.close()
 
+    def _load_page(self, page_number):
+        from core.services.extraction.pdf_layout_parser import page_layout
+        self._page_number = page_number
+        self._page = page = self._doc[page_number]
+        self._layout = page_layout(page)
+        self._boxes.clear()
+        # Text geometry is unrotated. Capture the display list in that same
+        # frame so OCR sees upright glyphs and never receives an empty clip.
+        rotation = page.rotation
+        try:
+            if rotation:
+                page.set_rotation(0)
+            self._rect = page.rect
+            self._display = page.get_displaylist()
+        finally:
+            if rotation:
+                page.set_rotation(rotation)
+
+    def _marker_rect(self, block, start, end):
+        from core.services.extraction.pdf_layout_parser import block_char_boxes, merge_line_rects, parse_block_id
+        parsed = parse_block_id(block.block_id)
+        if not parsed or block.page_num is None or parsed[0] != block.page_num:
+            return None
+        if block.page_num != self._page_number:
+            self._load_page(block.page_num)
+        index = parsed[1]
+        if index not in self._boxes:
+            self._boxes[index] = block_char_boxes(self._page, index, self._layout)
+        found = self._boxes[index]
+        if not found or found[0] != block.exact_text:
+            return None
+        rects = merge_line_rects(found[1][max(0, start):max(0, end)])
+        return rects[0] if rects else None
+
     def crop(self, block, start: int, end: int):
-        import io
         import fitz
         from PIL import Image
-        from core.services.extraction.pdf_layout_parser import block_char_rects, parse_block_id
-        parsed = parse_block_id(block.block_id)
-        if not parsed or block.page_num is None:
+        rect = self._marker_rect(block, start, end)
+        if rect is None or (height := rect[3] - rect[1]) <= 0:
             return None
-        page = self._doc[block.page_num]
-        found = block_char_rects(page, parsed[1], start, end)
-        if not found or found[0] != block.exact_text or not found[1]:
-            return None               # text no longer matches the page: never guess a position
-        rect = found[1][0]
-        height = rect[3] - rect[1]
-        if height <= 0:
+        matrix = fitz.Matrix(SCALE, SCALE)
+        clip = fitz.Rect(*crop_box(rect, height)) & self._rect
+        pixel_box = (clip * matrix).irect
+        if clip.is_empty or pixel_box.width * pixel_box.height > MAX_CROP_PIXELS:
             return None
-        clip = fitz.Rect(*crop_box(rect, height)) & page.rect
-        pixmap = page.get_pixmap(clip=clip, matrix=fitz.Matrix(SCALE, SCALE), colorspace=fitz.csGRAY)
-        return Image.open(io.BytesIO(pixmap.tobytes("png")))
+        pix = self._display.get_pixmap(clip=clip, matrix=matrix, colorspace=fitz.csGRAY)
+        return Image.frombytes("L", (pix.width, pix.height), pix.samples) if pix.width and pix.height else None
 
 
 def recover(blocks, images: PdfMarkerImages, tesseract: str,
             accept: Callable[[MarkerCandidate], bool]) -> List[MarkerCandidate]:
     """Read every candidate; ``accept`` validates a number against the notes in scope."""
-    out, crops = [], []
-    for block in blocks:
-        for candidate in candidates(block):
-            image = images.crop(block, candidate.start, candidate.end)
-            marker = isolate(image) if image is not None else None
-            candidate.reason = "no_image" if marker is None else ""
-            out.append(candidate)
-            if marker is not None:
-                crops.append((candidate, marker))
+    out = [candidate for block in blocks for candidate in candidates(block)]
+    crops = _page_crops(out, images)
     for (candidate, _marker), (number, readings) in zip(crops, read_digits([m for _c, m in crops], tesseract)):
         candidate.number, candidate.readings = number, readings
         candidate.reason = "" if number is not None else "readings_disagree"
         if number is not None and not accept(candidate):
             candidate.reason, candidate.number = "not_a_note_in_scope", None
     return out
+
+
+def _page_crops(candidates, images):
+    pages = {}
+    for index, candidate in enumerate(candidates):
+        pages.setdefault(candidate.block.page_num, []).append((index, candidate))
+    crops = []
+    for page in pages.values():
+        for index, candidate in page:
+            image = images.crop(candidate.block, candidate.start, candidate.end)
+            marker = isolate(image) if image is not None else None
+            candidate.reason = "no_image" if marker is None else ""
+            if marker is not None:
+                crops.append((index, candidate, marker))
+    # Feed Tesseract and return diagnostics in their original order.
+    return [(candidate, marker) for _, candidate, marker in sorted(crops, key=lambda row: row[0])]

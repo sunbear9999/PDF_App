@@ -13,7 +13,7 @@ from gui.components.reading_mode_widget import ReadingModeWidget
 from gui.components.search_bar_widget import SearchBarWidget
 from core.reading_mode import ReadingModeController
 from core.events.event_bus import EventBus
-from core.events.domains.document_events import AnnotationIntent, AnnotationPayload, DocumentEvent, DocumentEventPayload, DocumentIntent, DocumentPayload
+from core.events.domains.document_events import DocumentEvent, DocumentEventPayload, DocumentIntent, DocumentPayload
 from core.events.domains.project_events import ProjectEvent, ProjectEventPayload
 from core.events.domains.data_dock_events import DataDockIntent
 from core.models.data_dock_models import PdfRegion
@@ -105,10 +105,14 @@ class PDFViewer(QGraphicsView):
         register_viewer_pages(self, app_context)
         from gui.components.project_highlight_layer import ProjectHighlightLayer
         self.project_highlights = ProjectHighlightLayer(app_context, self)
+        from gui.components.note_hit_controller import NoteHitController
+        self.note_hits = NoteHitController(app_context, self, self.project_highlights)
         from gui.components.document_link_layer import DocumentLinkLayer
         from gui.components.link_hover_controller import LinkHoverController
         self.document_links = DocumentLinkLayer(app_context, self)
         self.link_hover = LinkHoverController(app_context, self, self.document_links)
+        from gui.components.reading_position import ReadingPositionReporter
+        self.reading_position = ReadingPositionReporter(app_context, self)
         self._data_select_active = False
         self._data_select_start = None
         self._data_select_rect_item = None
@@ -171,7 +175,7 @@ class PDFViewer(QGraphicsView):
 
         self.data_select_btn = QPushButton("Data Select", self.viewer_toolbar)
         self.data_select_btn.setCheckable(True)
-        self.data_select_btn.setToolTip("Drag over a table or chart to send structured data to Data Dock")
+        self.data_select_btn.setToolTip("Drag over a chart or table: save it as a chart card, approximate its data with a vision model, or send a table to the Data Dock")
         self.data_select_btn.setStyleSheet("""
             background: #285e61;
             color: white;
@@ -624,6 +628,7 @@ class PDFViewer(QGraphicsView):
 
         # Reset HUD page tracking to avoid out-of-range errors
         self._last_hud_page = 0
+        self.reading_position.document_loaded()
 
         # Show and update HUD
         self.page_hud.setVisible(True)
@@ -777,6 +782,7 @@ class PDFViewer(QGraphicsView):
             if not hasattr(self, '_last_hud_page') or self._last_hud_page != current_page:
                 self.page_hud.update_hud(current_page + 1, len(self.doc))
                 self._last_hud_page = current_page
+                self.reading_position.page_changed(current_page)
     def _hud_jump_requested(self):
         try:
             text = self.page_hud.line_edit.text()
@@ -1081,10 +1087,9 @@ class PDFViewer(QGraphicsView):
         except Exception as exc:
             self._status_tip(f"Data selection failed: {exc}")
             return
-        from core.events.domains.data_dock_events import DataDockIntent, DataDockPayload
         self.bus.pdf_data_selection_ready.emit(None, result)
-        self.bus.data_dock_action_requested.emit(DataDockIntent.LOAD_SELECTION, DataDockPayload(selection=result))
-        self._status_tip("Data selection captured; opening Data Dock.")
+        from gui.components.capture_actions import handle_capture
+        handle_capture(self._app_ctx, result, self)
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape and self._data_select_active:
@@ -1137,6 +1142,9 @@ class PDFViewer(QGraphicsView):
             if link:
                 if self._open_link_target(link):
                     return
+            if not is_shift and self.note_hits.press(scene_pos):
+                event.accept()
+                return
 
         if is_right and self.annot_manager.has_selection():
             scene_pos = self._event_scene_pos(event)
@@ -1172,20 +1180,20 @@ class PDFViewer(QGraphicsView):
                         if hitbox.contains(point) and annot.info:
                                 title = annot.info.get("title", "")
                                 if title.startswith("UserNote") or title.startswith("AINote"):
-                                    self.bus.annotation_action_requested.emit(
-                                        AnnotationIntent.EDIT_POPUP,
-                                        AnnotationPayload(
-                                            target_annot=annot,
-                                            annot_id=title,
-                                            page_num=page_idx,
-                                            pdf_path=getattr(self, 'pdf_path', None),
-                                        ),
-                                    )
+                                    self._adopt_physical_note(annot, page_idx)
                                     return
                 except Exception as e:
                     print(f"Ignoring PyMuPDF annot error: {e}")
 
             super().mousePressEvent(event)
+
+    def _adopt_physical_note(self, annot, page_idx):
+        """A note stored inside the PDF file opens the guarded adoption preview (the file is never changed)."""
+        from core.services.intelligence.legacy_note_adoption import fingerprint
+        from gui.components.dialogs.reference_note_dialog import open_selection_note
+        selection = {"source_path": getattr(self, "pdf_path", None),
+                     "legacy_annotation": {"page_index": page_idx, "xref": annot.xref, "fingerprint": fingerprint(annot)}}
+        open_selection_note(self._app_ctx, selection, (annot.info or {}).get("content") or "", parent=self)
 
     def mouseMoveEvent(self, event):
         if self._data_select_active and self._data_select_rect_item is not None:
@@ -1200,15 +1208,19 @@ class PDFViewer(QGraphicsView):
                 self.link_hover.move(scene_pos)
                 link = self._get_link_at_scene_pos(scene_pos)
                 if self.document_links.hit_at(scene_pos):
+                    self.note_hits.clear()
                     self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
                     self.viewport().setToolTip("")
                 elif link:
+                    self.note_hits.clear()
                     self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
                     link_tip = self._get_link_tooltip(link)
                     self.viewport().setToolTip(link_tip if link_tip else "Link")
+                elif self.note_hits.move(scene_pos, event.position().toPoint()):
+                    self.viewport().setToolTip("")
                 else:
                     self.viewport().unsetCursor()
-                    self.viewport().setToolTip("")
+                    self.viewport().setToolTip(self.annot_manager.selection_tooltip(scene_pos))
 
     def mouseReleaseEvent(self, event):
         if self._data_select_active and self._data_select_rect_item is not None:

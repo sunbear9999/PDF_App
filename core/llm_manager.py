@@ -30,7 +30,6 @@ import subprocess
 import time
 import platform
 import base64
-import uuid
 from dataclasses import dataclass, field
 from typing import Callable, List, Optional, Protocol, runtime_checkable
 
@@ -1106,7 +1105,8 @@ class LocalLLMManager:
     - Provider selection / lifecycle
     - ChromaDB collection management (embeddings index)
     - Public interfaces: query(), get_embedding(), get_batch_embeddings(),
-      index_documents(), query_by_raw_embedding()
+      query_by_raw_embedding(). Vectors are written only by the Intelligence
+      "Embeddings" stage (ArtifactEmbeddingService); this class never indexes.
 
     Everything else (prompt assembly, RAG orchestration, JSON parsing) lives
     in step classes and MasterActionRunner.
@@ -1116,6 +1116,7 @@ class LocalLLMManager:
         self._provider: LLMProvider = provider or OllamaProvider()
         self.chroma_client: Optional[chromadb.PersistentClient] = None
         self.collection = None
+        self.entity_collection = None
         self.audit_logger = None
         self._query_interceptors: List[Callable] = []
         self._rag_sources: dict[str, Callable] = {}
@@ -1370,6 +1371,17 @@ class LocalLLMManager:
     def get_batch_embeddings(self, texts: List[str]) -> List[List[float]]:
         return self._provider.embed_batch(texts)
 
+    def get_query_embedding(self, text: str) -> List[float]:
+        """Embed a search query with the active model's query prefix (see EmbeddingProfileRegistry)."""
+        from core.registries.embedding_profile_registry import profile_for
+        return self.get_embedding(profile_for(self._embedding_model_name()).query(text))
+
+    def get_document_embeddings(self, texts: List[str]) -> List[List[float]]:
+        """Embed indexed text with the active model's document prefix."""
+        from core.registries.embedding_profile_registry import profile_for
+        profile = profile_for(self._embedding_model_name())
+        return self.get_batch_embeddings([profile.document(text) for text in texts])
+
     # -- ChromaDB management -------------------------------------------------
 
     def set_project_database(self, project_filepath: str) -> None:
@@ -1381,11 +1393,13 @@ class LocalLLMManager:
             except Exception:
                 pass
             self.collection = None
+            self.entity_collection = None
             self.chroma_client = None
             gc.collect()
 
         if not project_filepath:
             self.collection = None
+            self.entity_collection = None
             return
 
         db_path = project_filepath + "_chroma_db"
@@ -1394,6 +1408,9 @@ class LocalLLMManager:
             path=db_path, settings=Settings(anonymized_telemetry=False)
         )
         self.collection = self.chroma_client.get_or_create_collection(name="pdf_workspace")
+        # Entity names live apart from passages, in cosine space (EntityIndexService).
+        self.entity_collection = self.chroma_client.get_or_create_collection(
+            name="papyrus_entities", metadata={"hnsw:space": "cosine"})
 
     def query_by_raw_embedding(
         self,
@@ -1513,227 +1530,6 @@ class LocalLLMManager:
             "metadatas": [[item[3] for item in top]],
             "distances": [[item[0] for item in top]],
         }
-    # -- Document indexing ---------------------------------------------------
-
-    def index_documents(
-        self,
-        pdf_paths: List[str],
-        progress_callback: Optional[Callable[[str], None]] = None,
-    ) -> None:
-        if not self.collection:
-            raise RuntimeError("Vector database not initialized. Please save the project first.")
-
-        if progress_callback:
-            progress_callback("Making room for the embedding model...")
-        self._make_room_for_embedding()
-        self.check_and_pull_embedding_model(progress_callback)
-
-        existing_ids = set(self.collection.get(include=["metadatas"]).get("ids", []))
-
-        chunks, metadatas, ids = [], [], []
-        char_limit = 1500
-        overlap = 250
-
-        for pdf_path in pdf_paths:
-            doc_name = os.path.basename(pdf_path)
-            import uuid as _uuid
-            source_id = f"source:{_uuid.uuid5(_uuid.NAMESPACE_URL, pdf_path or '')}"
-            source_type = "pdf"
-            try:
-                if self._document_extraction_service is not None:
-                    _path, detected_source_type = self._document_extraction_service._resolve_source(pdf_path)
-                    source_type = detected_source_type or source_type
-            except Exception:
-                pass
-
-            # Phase 7: prefer block-based chunking when extraction service is available
-            indexed = False
-            if self._document_extraction_service is not None:
-                try:
-                    blocks = self._document_extraction_service.get_blocks(pdf_path)
-                    if blocks:
-                        chunk_counter = 0
-                        for block in blocks:
-                            text = re.sub(r"\s+", " ", block.exact_text.replace("\n", " ").strip())
-                            if len(text) < 30:
-                                continue
-                            for i in range(0, max(1, len(text)), max(1, char_limit - overlap)):
-                                chunk_text = text[i: i + char_limit].strip()
-                                if len(chunk_text) < 30:
-                                    continue
-                                chunk_id = f"{doc_name}_blk_{block.block_id}_c{chunk_counter}"
-                                if chunk_id not in existing_ids:
-                                    section = " > ".join(block.section_path) if block.section_path else ""
-                                    artifact_id = f"artifact:{_uuid.uuid5(_uuid.NAMESPACE_URL, str(source_id) + '|chunk|chroma|' + chunk_id)}"
-                                    chunks.append(chunk_text)
-                                    metadatas.append({
-                                        "artifact_id": artifact_id,
-                                        "artifact_type": "chunk",
-                                        "storage_ref_type": "chroma",
-                                        "storage_ref_id": chunk_id,
-                                        "doc_name": doc_name,
-                                        "doc_id": pdf_path,
-                                        "source_id": str(source_id),
-                                        "source_type": source_type,
-                                        "page": block.page_num,
-                                        "block_id": block.block_id,
-                                        "block_type": block.block_type,
-                                        "section_path": section,
-                                        "section_type": block.block_type,
-                                        "has_citation": block.has_superscript,
-                                        "model_role": "embedding_model",
-                                        "model_name": self._embedding_model_name(),
-                                    })
-                                    ids.append(chunk_id)
-                                chunk_counter += 1
-                        indexed = True
-                except Exception as exc:
-                    print(f"[LocalLLMManager] Block-based indexing failed for {doc_name}, falling back: {exc}")
-
-            if not indexed:
-                try:
-                    with fitz.open(pdf_path) as doc:
-                        chunk_counter = 0
-                        for page_num in range(len(doc)):
-                            text = re.sub(r"\s+", " ", doc.load_page(page_num).get_text("text").replace("\n", " ").strip())
-                            for i in range(0, len(text), char_limit - overlap):
-                                chunk_id = f"{doc_name}_p{page_num}_c{chunk_counter}"
-                                if chunk_id not in existing_ids:
-                                    chunk_text = text[i: i + char_limit].strip()
-                                    if len(chunk_text) > 50:
-                                        artifact_id = f"artifact:{_uuid.uuid5(_uuid.NAMESPACE_URL, str(source_id) + '|chunk|chroma|' + chunk_id)}"
-                                        chunks.append(chunk_text)
-                                        metadatas.append({
-                                            "artifact_id": artifact_id,
-                                            "artifact_type": "chunk",
-                                            "storage_ref_type": "chroma",
-                                            "storage_ref_id": chunk_id,
-                                            "doc_name": doc_name,
-                                            "doc_id": pdf_path,
-                                            "source_id": str(source_id),
-                                            "source_type": source_type,
-                                            "page": page_num,
-                                            "model_role": "embedding_model",
-                                            "model_name": self._embedding_model_name(),
-                                        })
-                                        ids.append(chunk_id)
-                                chunk_counter += 1
-                except Exception as exc:
-                    print(f"[LocalLLMManager] Failed to index {doc_name}: {exc}")
-
-        if not chunks:
-            if progress_callback:
-                progress_callback("Search index is already up to date!")
-            return
-
-        batch_size = 50
-        total_batches = (len(chunks) + batch_size - 1) // batch_size
-        for i in range(0, len(chunks), batch_size):
-            batch_num = i // batch_size + 1
-            if progress_callback:
-                progress_callback(f"Embedding batch {batch_num}/{total_batches}...")
-            batch_texts = chunks[i : i + batch_size]
-            self.collection.upsert(
-                documents=batch_texts,
-                embeddings=self.get_batch_embeddings(batch_texts),
-                metadatas=metadatas[i : i + batch_size],
-                ids=ids[i : i + batch_size],
-            )
-
-        self._release_after_embedding(progress_callback)
-
-    def index_video_transcript(
-        self,
-        video_path: str,
-        source_id: str,
-        segments: list,
-        progress_callback: Optional[Callable[[str], None]] = None,
-    ) -> None:
-        if not self.collection:
-            raise RuntimeError("Vector database not initialized. Please save the project first.")
-        if not segments:
-            return
-        if progress_callback:
-            progress_callback(f"Indexing transcript for {os.path.basename(video_path)}...")
-        if self.ai_enabled:
-            self._make_room_for_embedding()
-            self.check_and_pull_embedding_model(progress_callback)
-
-        self.remove_source_from_index(source_id, fallback_path=video_path)
-        doc_name = os.path.basename(video_path)
-        chunks, metadatas, ids_list = [], [], []
-        current, start, end, chunk_idx = [], None, None, 0
-        char_limit = 1500
-
-        def flush():
-            nonlocal current, start, end, chunk_idx
-            text = " ".join(current).strip()
-            if len(text) > 30:
-                chunks.append(text)
-                chunk_id = f"{source_id}_v{chunk_idx}"
-                artifact_id = f"artifact:{uuid.uuid5(uuid.NAMESPACE_URL, str(source_id) + '|transcript_segment|chroma|' + chunk_id)}"
-                metadatas.append({
-                    "artifact_id": artifact_id,
-                    "artifact_type": "transcript_segment",
-                    "storage_ref_type": "chroma",
-                    "storage_ref_id": chunk_id,
-                    "doc_name": doc_name,
-                    "doc_id": video_path,
-                    "source_id": source_id,
-                    "source_type": "video",
-                    "start": float(start or 0),
-                    "end": float(end or start or 0),
-                    "segment_index": chunk_idx,
-                    "model_role": "embedding_model",
-                    "model_name": self._embedding_model_name(),
-                })
-                ids_list.append(chunk_id)
-                chunk_idx += 1
-            current.clear()
-            start = end = None
-
-        for seg in segments:
-            text = str(seg.get("text", "")).strip()
-            if not text:
-                continue
-            if start is None:
-                start = seg.get("start", 0)
-            end = seg.get("end", start)
-            if sum(len(p) for p in current) + len(text) > char_limit:
-                flush()
-                start = seg.get("start", 0)
-                end = seg.get("end", start)
-            current.append(text)
-        flush()
-
-        if not chunks:
-            return
-        for i in range(0, len(chunks), 50):
-            batch = chunks[i : i + 50]
-            self.collection.upsert(
-                documents=batch,
-                embeddings=self.get_batch_embeddings(batch),
-                metadatas=metadatas[i : i + 50],
-                ids=ids_list[i : i + 50],
-            )
-        if progress_callback:
-            progress_callback("Video transcript index updated.")
-
-    def _make_room_for_embedding(self) -> None:
-        if self.memory_manager is None:
-            self.unload_all_models()
-            return
-        name = getattr(self._provider, "embedding_model_name", lambda: "")()
-        size = getattr(self._provider, "model_size", lambda _name: 0)(name) if name else 0
-        self.memory_manager.reserve(size, "embedding model", protect=[f"llm:{name}"])
-
-    def _release_after_embedding(self, progress_callback=None) -> None:
-        # With a memory manager the idle limit unloads it; reloading for every
-        # batch of sources would cost more than it saves.
-        if self.memory_manager is None:
-            if progress_callback:
-                progress_callback("Releasing embedding model from memory...")
-            self.unload_all_models()
 
     def _embedding_model_name(self) -> str:
         svc = self._model_role_service
@@ -1743,24 +1539,6 @@ class LocalLLMManager:
             except Exception:
                 pass
         return getattr(self, "embedding_model", OllamaProvider.EMBEDDING_MODEL)
-
-    def remove_document_from_index(self, pdf_path: str) -> None:
-        if not self.collection:
-            return
-        try:
-            results = self.collection.get(where={"doc_id": pdf_path})
-            ids_to_delete = results.get("ids", [])
-            if not ids_to_delete:
-                results = self.collection.get(where={"doc_name": os.path.basename(pdf_path)})
-                ids_to_delete = results.get("ids", [])
-            if ids_to_delete:
-                self.collection.delete(ids=ids_to_delete)
-                print(f"[LocalLLMManager] Purged {len(ids_to_delete)} vectors for {os.path.basename(pdf_path)}.")
-        except Exception as exc:
-            print(f"[LocalLLMManager] Failed to remove document from index: {exc}")
-
-    def rename_document_in_index(self, old_path: str, new_path: str) -> None:
-        self.remove_document_from_index(old_path)
 
     def remove_source_from_index(self, source_id: str, fallback_path: str = "") -> None:
         if not self.collection or not source_id:

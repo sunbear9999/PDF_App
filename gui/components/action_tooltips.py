@@ -28,6 +28,24 @@ TIPS: Dict[str, str] = {
     "intelligence.entity_never_merge": "Record that the two selected entities are different, so they are never merged automatically.",
     "intelligence.entity_subgroup": "Put the selected entities under a broader one (e.g. Yucatec Maya under Maya). Each stays its own entity with its own mentions; the broader one lists them.",
     "intelligence.entity_split": "Move the selected mentions out of this entity into a new one you name.",
+    "intelligence.entity_research_focus": "Star the selected entities as research focuses (★), or unstar them. Their types stay as they are; "
+                                          "focuses can be listed first, filtered, and loaded into the Reading list.",
+    "intelligence.entity_aliases": "Other wordings that mean the selected entity (e.g. “sickness” for “disease”). "
+                                   "Every place one is written becomes a mention of the entity; sources are reprocessed.",
+    "viewer.selection_research_focus": "Star the selected entity as a research focus, or save the selected words as a research concept.",
+    # Reading list
+    "intelligence.reading_list.run": "Find the shortest page ranges that cover your concepts, the matches for each concept, "
+                                     "and cited sources worth adding. Local; uses meaning matches when the embedding model is set up.",
+    "intelligence.reading_list.save": "Keep this Reading list (concepts, filters and results) in the project to open later.",
+    "intelligence.reading_list.open": "Open a saved Reading list; it says when the project changed since it was saved.",
+    "intelligence.reading_list.add_concept": "Add a concept box. Unticked: match entities. Ticked (General): match any passage by meaning.",
+    "intelligence.reading_list.load_focuses": "Fill the concept boxes with your research focuses (★).",
+    "intelligence.reading_list.cancel": "Stop building the Reading list; nothing is saved.",
+    "intelligence.reading_list.clear": "Clear the concept boxes and results. Saved Reading lists are kept.",
+    "intelligence.reading_list.add_to_find": "Append this work to the “To find” scratchpad (saved with the project). "
+                                             "A work already listed there is not added twice.",
+    "notes.scratchpad_new": "Start a new, blank scratchpad here. Every scratchpad is saved with the project.",
+    "notes.scratchpad_delete": "Delete the scratchpad shown here from the project (after you confirm).",
     # Review queue
     "intelligence.review_issues": "Work through items the system is unsure about, one at a time.",
     "intelligence.review_save_next": "Save your decision on this item and show the next one.",
@@ -57,9 +75,21 @@ TIPS: Dict[str, str] = {
     "intelligence.refresh": "Reload this tab from the project.",
     "intelligence.backfill": "Run every processing stage that has not finished for the chosen sources.",
     "intelligence.processing": "See and control processing stages for each source.",
+    "intelligence.follow_reading": "Follow reading: the scope switches to the source you open. Choosing a scope yourself pins it.",
+    "intelligence.toggle_page_panel": "Switch to the “On this page” tab: the names, citations and notes on the page you are reading.",
     "intelligence.previous_page": "Show the previous page of results.",
     "intelligence.next_page": "Show the next page of results.",
+    # Guided Research Walkthrough
+    "app.walkthrough_toggle": "Open the Guided Research Walkthrough: a human-led step-by-step path from question to verified draft.",
+    "app.walkthrough_show_where": "Dim the background and spotlight the exact control for this step. Click Got it or Escape anytime.",
+    "app.walkthrough_next": "Move to the next step in the Research Walkthrough.",
+    "app.walkthrough_prev": "Go back to the previous step in the Research Walkthrough.",
 }
+
+from gui.managers.todo_key_specs import TIPS as _TODO_TIPS  # noqa: E402
+TIPS.update(_TODO_TIPS)
+from gui.managers.workspace_notes_key_specs import TIPS as _WORKSPACE_NOTES_TIPS  # noqa: E402
+TIPS.update(_WORKSPACE_NOTES_TIPS)
 
 
 def tooltip(ctx, identity: str, label: str = "") -> str:

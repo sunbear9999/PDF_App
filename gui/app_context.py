@@ -156,6 +156,15 @@ class AppContext:
     artifact_service: Optional[Any] = field(default=None)
     source_anchor_resolver: Optional[Any] = field(default=None)
     reference_note_service: Optional[Any] = field(default=None)
+    user_entity_service: Optional[Any] = field(default=None)
+    review_summary_service: Optional[Any] = field(default=None)
+    entity_index_service: Optional[Any] = field(default=None)
+    research_focus_service: Optional[Any] = field(default=None)
+    reading_list_service: Optional[Any] = field(default=None)
+    notification_service: Optional[Any] = field(default=None)
+    scratchpad_service: Optional[Any] = field(default=None)
+    todo_service: Optional[Any] = field(default=None)
+    todo_template_service: Optional[Any] = field(default=None)
     processing_plan_service: Optional[Any] = field(default=None)
     model_readiness_service: Optional[Any] = field(default=None)
     memory_manager_service: Optional[Any] = field(default=None)
@@ -164,7 +173,9 @@ class AppContext:
     sentence_classifier_service: Optional[Any] = field(default=None)
     intelligence_scheduler: Optional[Any] = field(default=None)
     source_intelligence_service: Optional[Any] = field(default=None)
+    index_app_service: Optional[Any] = field(default=None)   # read-only index coverage (status_snapshot)
     hybrid_retrieval_service: Optional[Any] = field(default=None)
+    workspace_preferences: Optional[Any] = field(default=None)   # Settings → Workspace
     context_packing_service: Optional[Any] = field(default=None)
     structured_query_service: Optional[Any] = field(default=None)
     entity_extractor_registry: Optional[Any] = field(default=None)
@@ -301,6 +312,15 @@ class AppContext:
             document_link_service=getattr(core, "document_link_service", None),
             source_anchor_resolver=getattr(core, "source_anchor_resolver", None),
             reference_note_service=getattr(core, "reference_note_service", None),
+            user_entity_service=getattr(core, "user_entity_service", None),
+            review_summary_service=getattr(core, "review_summary_service", None),
+            entity_index_service=getattr(core, "entity_index_service", None),
+            research_focus_service=getattr(core, "research_focus_service", None),
+            reading_list_service=getattr(core, "reading_list_service", None),
+            notification_service=getattr(core, "notification_service", None),
+            scratchpad_service=getattr(core, "scratchpad_service", None),
+            todo_service=getattr(core, "todo_service", None),
+            todo_template_service=getattr(core, "todo_template_service", None),
             processing_plan_service=getattr(core, "processing_plan_service", None),
             model_readiness_service=getattr(core, 'model_readiness_service', None),
             intelligence_stage_registry=getattr(core, "intelligence_stage_registry", None),
@@ -308,7 +328,9 @@ class AppContext:
             sentence_classifier_service=getattr(core, "sentence_classifier_service", None),
             intelligence_scheduler=getattr(core, "intelligence_scheduler", None),
             source_intelligence_service=getattr(core, "source_intelligence_service", None),
+            index_app_service=getattr(core, "index_app_service", None),
             hybrid_retrieval_service=getattr(core, "hybrid_retrieval_service", None),
+            workspace_preferences=_workspace_preferences(),
             context_packing_service=getattr(core, "context_packing_service", None),
             structured_query_service=getattr(core, "structured_query_service", None),
             entity_extractor_registry=getattr(core, "entity_extractor_registry", None),
@@ -319,3 +341,8 @@ class AppContext:
             deterministic_graph_analysis_service=getattr(core, "deterministic_graph_analysis_service", None),
             core=core,
         )
+
+
+def _workspace_preferences():
+    from core.services.knowledge.workspace_preferences import WorkspacePreferences
+    return WorkspacePreferences()

@@ -41,3 +41,42 @@ def fill_generic(dock, view_id, spec, rows):
     """Rows of the view's declared artifact types, newest page first."""
     wanted = set(spec.required_artifact_types or [])
     dock._fill(view_id, [row for row in rows if not wanted or row.get("artifact_type") in wanted], generic_columns)
+
+
+def fill_rows(dock, view_id, rows, columns):
+    """A flat list tab: one row per artifact, source ids shown as titles."""
+    pair = dock._rows.get(view_id)
+    if not pair or not dock._active_view(view_id):
+        return
+    tree, raw = pair
+    tree.clear()
+    raw.clear()
+    cells = []
+    for row in rows:
+        values = list(columns(row))
+        if len(values) > 2 and values[2] == row.get("source_id"):
+            values[2] = dock._source_title(row.get("source_id"))
+        cells.append([str(value or '') for value in values])
+    tree.set_artifact_rows(rows, cells)
+    if not rows:
+        spec = dock.registry.get(view_id) if dock.registry else None
+        raw.show_record({"Next step": spec.empty_state if spec else "No items in this view."})
+    tree.resizeColumnToContents(0)
+
+
+def fill_entities(dock, rows):
+    from gui.components.intelligence_view_builders import populate_entity_tree
+    pair = dock._rows.get("entities")
+    if pair and dock._active_view("entities"):
+        populate_entity_tree(*pair, rows, dock._source_title)
+
+
+def fill_citations(dock, rows, links):
+    from gui.components.intelligence_view_builders import populate_citation_tree
+    pair = dock._rows.get("citations")
+    if not pair or not dock._active_view("citations"):
+        return
+    populate_citation_tree(*pair, rows, links, dock._source_title)
+    if not rows:
+        spec = dock.registry.get("citations") if dock.registry else None
+        pair[1].show_record({"Next step": spec.empty_state if spec else "Run Citations."})

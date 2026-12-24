@@ -46,7 +46,6 @@ from core.events.domains.citation_events import (
 )
 from core.events.domains.content_events import (
     EssayIntent, EssayPayload, EssayEvent, EssayEventPayload,
-    IndexIntent, IndexPayload, IndexEvent, IndexEventPayload,
 )
 from core.events.domains.metadata_events import (
     NotesIntent, NotesPayload, NotesEvent, NotesEventPayload,
@@ -118,7 +117,6 @@ __all__ = [
     "CitationIntent", "CitationPayload", "CitationEvent", "CitationEventPayload",
     # Content
     "EssayIntent", "EssayPayload", "EssayEvent", "EssayEventPayload",
-    "IndexIntent", "IndexPayload", "IndexEvent", "IndexEventPayload",
     # Metadata
     "NotesIntent", "NotesPayload", "NotesEvent", "NotesEventPayload",
     "TagIntent", "TagPayload", "TagEvent", "TagEventPayload",

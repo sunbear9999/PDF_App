@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QMenu, QToolButton
 
 from core.models.entity_categories import MEASURE_TYPES, type_label
 from core.registries.intelligence_view_registry import FILTER_LABELS, SORT_LABELS
+from gui.components.flow_layout import FlowLayout, flow_policy
 
 REVIEW_LABELS = {"unreviewed": "Not reviewed", "verified": "Verified", "corrected": "Corrected",
                  "rejected": "Rejected", "superseded": "Superseded"}
@@ -21,7 +22,8 @@ ROLE_LABELS = {"claim": "Claim", "evidence": "Evidence", "reasoning": "Reasoning
                "methodology": "Methodology", "limitation": "Limitation", "": "Unclassified"}
 FIELD_QUERY = {"entity_type": "entity_types", "artifact_type": "artifact_types",
                "review_state": "review_states", "argument_role": "argument_roles",
-               "tag": "tag_filters", "source_tag": "source_tags"}
+               "tag": "tag_filters", "source_tag": "source_tags", "research_focus": "research_focus"}
+FOCUS_LABELS = {"focus": "★ Research focus", "other": "Not a focus"}
 VERBATIM_FIELDS = {"tag", "source_tag"}      # user-made names, shown as written
 DEFAULT_CHOICES = {"review_state": ["unreviewed", "verified", "corrected"]}
 
@@ -35,6 +37,8 @@ def _label(field: str, value: str) -> str:
         return REVIEW_LABELS.get(value, value)
     if field == "argument_role":
         return ROLE_LABELS.get(value, value.capitalize())
+    if field == "research_focus":
+        return FOCUS_LABELS.get(value, value)
     return value.rsplit(".", 1)[-1].replace("_", " ").capitalize()     # "locallaws.holding" -> "Holding"
 
 
@@ -146,9 +150,8 @@ class IntelligenceFilterBar(QWidget):
     def __init__(self, spec, parent=None):
         super().__init__(parent)
         self.spec = spec
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(4)
+        layout = FlowLayout(self)              # wraps onto a second row in a narrow dock
+        flow_policy(self)
         self.sort = QComboBox(self)
         self.sort.setAccessibleName("Sort this tab")
         self.sort.setToolTip("Choose the order of rows. Paging follows this order across the whole result.")
@@ -157,8 +160,14 @@ class IntelligenceFilterBar(QWidget):
         self.sort.setCurrentIndex(max(0, self.sort.findData(spec.default_sort or (spec.sorts or [""])[0])))
         self.sort.currentIndexChanged.connect(self.changed)
         if spec.sorts:
-            layout.addWidget(QLabel("Sort:", self))
-            layout.addWidget(self.sort)
+            sort_box = QWidget(self)
+            sort_row = QHBoxLayout(sort_box)
+            sort_row.setContentsMargins(0, 0, 0, 0)
+            sort_row.setSpacing(4)
+            sort_row.addWidget(QLabel("Sort:", sort_box))
+            self.sort.setParent(sort_box)
+            sort_row.addWidget(self.sort)
+            layout.addWidget(sort_box)
         self.menus = {}
         for field in spec.filters:
             menu = ChoiceMenu(field, self)
@@ -167,7 +176,6 @@ class IntelligenceFilterBar(QWidget):
             menu.changed.connect(self.changed)
             self.menus[field] = menu
             layout.addWidget(menu)
-        layout.addStretch(1)
         self.setVisible(bool(spec.sorts or spec.filters))
 
     def facet_fields(self) -> Iterable[str]:

@@ -23,6 +23,18 @@ class AnnotationManager(QObject):
         self.page_words = []
         self.temp_highlights = []
         self.selected_words = []
+        from gui.components.selection_entity_actions import SelectionEntityActions
+        self.entity_actions = SelectionEntityActions(
+            app_context, viewer, self.selected_text,
+            lambda: getattr(viewer, "current_pdf_path", "") or getattr(viewer, "pdf_path", "") or "",
+            lambda: self.current_page_idx if self.current_page_idx >= 0 else None)
+
+    def selected_text(self) -> str:
+        return " ".join(w[4] for w in self.selected_words) if self.selected_words else ""
+
+    def selection_tooltip(self, scene_pos) -> str:
+        """Whether the hovered selection is a saved entity ("" outside it or before the lookup answers)."""
+        return self.entity_actions.tooltip() if self.selected_words and self.is_pos_in_selection(scene_pos) else ""
 
     def toggle_search(self):
         if hasattr(self.viewer, 'toggle_search_bar'):
@@ -156,6 +168,8 @@ class AnnotationManager(QObject):
                 lo, hi = sorted([self.start_word_idx, end_word_idx])
                 self.selected_words = self.page_words[lo:hi+1]
 
+                if self.selected_words:
+                    self.entity_actions.lookup()
                 # Notify plugins that subscribed via api.on_text_selected()
                 if self.selected_words:
                     try:
@@ -254,6 +268,7 @@ class AnnotationManager(QObject):
 
         data_action = menu.addAction("▦ Send to Data Dock")
         data_action.triggered.connect(lambda: self.send_selection_to_data_dock(extracted_text))
+        self.entity_actions.add_to_menu(menu)
 
         self._inject_plugin_items(menu, extracted_text)
         self._inject_dock_actions(menu, extracted_text)
@@ -406,15 +421,19 @@ class AnnotationManager(QObject):
             return
 
         extracted_text = " ".join(w[4] for w in self.selected_words)
-        from gui.components.dialogs.reference_note_dialog import open_selection_note
+        from gui.components.note_popover import open_note_popover
         selection = {"source_path": getattr(self.viewer, "pdf_path", None),
                      "page_index": self.current_page_idx, "quote": extracted_text,
                      "rects": [list(word[:4]) for word in self.selected_words],
                      "color": QColor.fromRgbF(*color_tuple[:3]).name()}
-        dialog = open_selection_note(self._ctx, selection, parent=self.viewer)
-        if dialog:
-            dialog.finished.connect(lambda *_: self.clear_selection())
-        else:
+        pixmaps = getattr(self.viewer, "page_pixmaps", [])
+        page_item = pixmaps[self.current_page_idx] if 0 <= self.current_page_idx < len(pixmaps) else None
+        hits = getattr(self.viewer, "note_hits", None)
+        anchor = hits.anchor_for(selection, page_item) if hits is not None and page_item is not None else None
+        # The highlight is saved at once; the small box below it takes an optional note.
+        popover = open_note_popover(self._ctx, self.viewer.viewport(), selection=selection, anchor=anchor)
+        self.clear_selection()
+        if popover is None:
             self.bus.status_message_requested.emit("Open a project with linked-note support before saving a highlight.", 5000)
 
     def ask_ai_about_selection(self):

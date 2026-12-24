@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog
 
 from gui.registry.action_spec import ActionSpec
 from gui.registry.context_menu_registry import ContextMenuContext
+from core.services.notifications import notify
 
 ACTION_ID = "video.export_transcript"
 ACTION_LABEL = "Save with Transcript…"
@@ -210,12 +211,13 @@ class MediaExportActions(QObject):
         self._status("Saving transcript export…")
 
     def _saved(self, path):
-        self.viewer.bus.status_message_requested.emit(f"Saved transcript export: {path}", 8000)
+        notify(f"Saved transcript export: {path}", "success")
         if hasattr(self.viewer, "_set_status"):
             self.viewer._set_status(f"Saved: {path}")
 
     def _failed(self, message):
         self._status(message, error=True)
+        notify(f"Transcript export failed: {message}", "error")
 
     def _status(self, message, error=False):
         if hasattr(self.viewer, "_set_status"):

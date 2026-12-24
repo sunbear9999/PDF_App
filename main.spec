@@ -7,6 +7,7 @@
 #   core/project_manager.py   -> analysis_templates.json at the bundle ROOT
 #   core/engine/bias_evaluator.py -> bias_datasets/ at the bundle ROOT
 #   core/help/content_loader.py   -> core/help/content/
+#   core/help/walkthrough_loader.py -> core/help/content/research_walkthrough.yaml
 #   core/plugins/plugin_loader.py -> plugins/<name>/plugin.py (loaded from disk)
 #   core/papyrus_core.py      -> assets/metrics.db, assets/default_english.json
 #   web/server/app.py         -> web/frontend/dist/
@@ -33,6 +34,7 @@ datas = [
     ('core/analysis_templates.json', '.'),
     ('core/bias_datasets/*.json', 'bias_datasets'),
     ('core/help/content/*.json', 'core/help/content'),
+    ('core/help/content/*.yaml', 'core/help/content'),
     ('assets/default_english.json', 'assets'),
     ('assets/metrics.db', 'assets'),
     ('assets/quill', 'assets/quill'),

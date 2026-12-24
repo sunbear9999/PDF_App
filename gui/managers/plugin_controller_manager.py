@@ -27,10 +27,13 @@ class PluginControllerManager(QObject):
         ontology_registry: "OntologyRegistry",
         bus: "EventBus",
         parent: QObject = None,
+        *,
+        app_context=None,
     ) -> None:
         super().__init__(parent)
         self._registry = ontology_registry
         self._bus = bus
+        self._app_context = app_context
         self._start_all()
         bus.workspace_node_updated.connect(self._on_node_updated)
 
@@ -42,6 +45,9 @@ class PluginControllerManager(QObject):
     def _start_controller_timer(self, type_key: str, meta: dict) -> None:
         if meta.get("timer") is not None:
             return
+        bind_context = getattr(meta["controller"], "set_ui_context", None)
+        if bind_context is not None:
+            bind_context(self._app_context)
         interval = getattr(meta["controller"], "tick_interval_ms", 5000)
         timer = QTimer(self)
         timer.timeout.connect(meta["controller"].tick)
@@ -61,6 +67,7 @@ class PluginControllerManager(QObject):
                 timer = meta.get("timer")
                 if timer is not None:
                     timer.stop()
+                    timer.deleteLater()
                     meta["timer"] = None
 
     def _on_node_updated(self, event: object, payload: object) -> None:

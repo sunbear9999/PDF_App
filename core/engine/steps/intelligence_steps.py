@@ -18,6 +18,16 @@ from core.services.intelligence.retrieval_audit import (
 from core.services.intelligence.analysis_model_context import build_analysis_context_items, supplied_analysis_scope
 
 
+MIN_CITATION_MATCH_SCORE = 0.35
+MIN_CITATION_TERM_COUNT = 2
+CITATION_STOP_WORDS = {
+    "about", "after", "also", "answer", "because", "before", "being",
+    "could", "does", "from", "have", "into", "more", "other", "that",
+    "their", "there", "these", "this", "those", "through", "using",
+    "what", "when", "where", "which", "while", "with", "would",
+}
+
+
 class BuildRetrievalPlanStep(BaseStep):
     step_type = "BUILD_RETRIEVAL_PLAN"
     label = "Build Retrieval Plan"
@@ -252,51 +262,13 @@ class CitationValidateStep(BaseStep):
         from core.services.intelligence import context_sources
         state = context.state if isinstance(context.state, dict) else {}
         blocks = context_sources.blocks(source_context, state.get(context_sources.STATE_KEY))
-        citations = []
-        unsupported = []
-        for sentence in re.split(r"(?<=[.!?])\s+", answer):
-            sentence = sentence.strip()
-            if len(sentence) < 20:
-                continue
-            terms = {
-                token.lower() for token in re.findall(r"[A-Za-z0-9]{4,}", sentence)
-            }
-            scored = []
-            for block in blocks:
-                haystack = block["text"].lower()
-                overlap = len([term for term in terms if term in haystack])
-                score = overlap / max(1, len(terms))
-                scored.append((score, block))
-            score, match = max(scored, key=lambda item: item[0], default=(0.0, None))
-            if match and score >= 0.25:
-                citations.append({
-                    "artifact_id": match.get("artifact_id", ""),
-                    "doc_name": match.get("doc_name", ""),
-                    "source_id": match.get("source_id", ""),
-                    "source_locator": match.get("locator", {}),
-                    "quote": match.get("text", "")[:500],
-                    "note": sentence,
-                    "validation_score": round(score, 3),
-                    "validation": "deterministic",
-                })
-            else:
-                unsupported.append(sentence)
-        payload = {
-            "citations": citations,
-            "unsupported_sentences": unsupported,
-            "warning": (
-                f"{len(unsupported)} answer sentence(s) were not matched to evidence."
-                if unsupported else ""
-            ),
-        }
+        citations, unsupported, numbered_answer = self._validate(answer, blocks)
+        payload = self._payload(citations, unsupported)
         audit = apply_selected_quotes(
             context.state.get("retrieval_context_audit"), citations
         )
-        from core.engine.ui_payloads import build_ui_payloads
-        ui_payloads = build_ui_payloads(
-            "chat_widgets", json.dumps(payload, ensure_ascii=False),
-            step=getattr(context, "_step_proxy", None),
-            trace_id=context.trace_id,
+        ui_payloads = self._ui_payloads(
+            context, payload, citations, unsupported, blocks, numbered_answer
         )
         if audit.get("candidates"):
             highlight_payload = {
@@ -321,6 +293,85 @@ class CitationValidateStep(BaseStep):
             },
             ui_payloads=ui_payloads,
         )
+
+    @staticmethod
+    def _payload(citations: list[dict], unsupported: list[str]) -> dict:
+        return {
+            "citations": citations,
+            "unsupported_sentences": unsupported,
+            "warning": (
+                f"{len(unsupported)} answer sentence(s) were not matched to evidence."
+                if unsupported else ""
+            ),
+        }
+
+    @staticmethod
+    def _ui_payloads(context, payload, citations, unsupported, blocks, answer):
+        from core.engine.ui_payloads import build_ui_payloads
+        items = build_ui_payloads(
+            "chat_widgets", json.dumps(payload, ensure_ascii=False),
+            step=getattr(context, "_step_proxy", None), trace_id=context.trace_id,
+        )
+        if citations:
+            items.insert(0, {"type": "replace_stream_text", "text": answer})
+        if blocks and unsupported:
+            count = len(unsupported)
+            items.insert(-1, {
+                "type": "citation_coverage_warning", "count": count,
+                "text": (
+                    f"Source check: {count} answer sentence(s) could not be "
+                    "matched confidently to the retrieved passages."
+                ),
+            })
+        return items
+
+    @classmethod
+    def _validate(cls, answer: str, blocks: list[dict]):
+        parts = re.split(r"(?<=[.!?])(\s+)", answer)
+        citations, unsupported = [], []
+        for index in range(0, len(parts), 2):
+            sentence = parts[index].strip()
+            if len(sentence) < 20:
+                continue
+            score, match = cls._best_match(sentence, blocks)
+            if not match or score < MIN_CITATION_MATCH_SCORE:
+                unsupported.append(sentence)
+                continue
+            number = len(citations) + 1
+            citations.append(cls._citation(match, sentence, score, number))
+            parts[index] = parts[index].rstrip() + f" [{number}]"
+        return citations, unsupported, "".join(parts)
+
+    @staticmethod
+    def _best_match(sentence: str, blocks: list[dict]):
+        from core.services.intelligence.retrieval_ranking import folded_text, query_terms
+        terms = {
+            term for term in query_terms(sentence)
+            if len(term) >= 4 and term not in CITATION_STOP_WORDS
+        }
+        if len(terms) < MIN_CITATION_TERM_COUNT:
+            return 0.0, None
+        scored = []
+        for block in blocks:
+            haystack = folded_text(block.get("text", ""))
+            overlap = sum(term in haystack for term in terms)
+            scored.append((overlap / max(1, len(terms)), block))
+        return max(scored, key=lambda item: item[0], default=(0.0, None))
+
+    @staticmethod
+    def _citation(match: dict, sentence: str, score: float, number: int) -> dict:
+        return {
+            "citation_number": number,
+            "source": match.get("label", ""),
+            "artifact_id": match.get("artifact_id", ""),
+            "doc_name": match.get("doc_name", ""),
+            "source_id": match.get("source_id", ""),
+            "source_locator": match.get("locator", {}),
+            "quote": match.get("text", "")[:500],
+            "note": sentence,
+            "validation_score": round(score, 3),
+            "validation": "deterministic",
+        }
 
 
 class GraphEnrichmentValidateStep(BaseStep):

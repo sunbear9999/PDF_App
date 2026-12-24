@@ -22,15 +22,17 @@ class IntelligenceViewSpec:
     filters: List[str] = field(default_factory=list)
     default_sort: str = ""
     hide_measures: bool = False   # entity lists start without dates, numbers and measures
+    icon: str = ""                # one emoji: the tab shows it, and its name on hover
 
 
 SORT_LABELS = {"mentions_desc": "Most mentioned", "mentions_asc": "Least mentioned", "alpha": "Name A–Z",
                "alpha_desc": "Name Z–A", "recent": "Recently updated", "date": "Date",
-               "confidence_desc": "Most confident"}
+               "confidence_desc": "Most confident", "focus_first": "★ Research focus first"}
 FILTER_LABELS = {"entity_type": "Types", "artifact_type": "Kinds", "review_state": "Review",
-                 "argument_role": "Roles", "edge_type": "Connections", "tag": "Tags", "source_tag": "Document tags"}
+                 "argument_role": "Roles", "edge_type": "Connections", "tag": "Tags", "source_tag": "Document tags",
+                 "research_focus": "Research focus"}
 TAG_FILTERS = ["tag", "source_tag"]          # every tab with a filter row narrows by tags too
-ENTITY_SORTS = ["mentions_desc", "mentions_asc", "alpha", "alpha_desc", "recent"]
+ENTITY_SORTS = ["mentions_desc", "focus_first", "mentions_asc", "alpha", "alpha_desc", "recent"]
 TEXT_SORTS = ["recent", "alpha", "alpha_desc", "confidence_desc"]
 
 
@@ -59,13 +61,31 @@ class IntelligenceViewRegistry:
             self._views.pop(view_id, None)
 
 
+BUILTIN_ICONS = {"overview": "📊", "on_this_page": "📄", "artifacts": "🔎", "entities": "👤", "reading_list": "📚",
+                 "timeline": "🕒", "claims": "⚖️", "network": "🕸️", "graph": "🌐", "citations": "❞", "notes": "📝",
+                 "contents": "📑", "runs": "⚙️"}
+
+
 def builtin_intelligence_views() -> List[IntelligenceViewSpec]:
+    views = _builtin_views()
+    for spec in views:
+        spec.icon = spec.icon or BUILTIN_ICONS.get(spec.id, "")
+    return views
+
+
+def _builtin_views() -> List[IntelligenceViewSpec]:
     return [
         IntelligenceViewSpec(
             "overview", "Overview", renderer_id="intelligence.overview",
             actions=["refresh", "backfill", "rebuild_stale"],
             empty_state="Add a source or select sources to backfill.",
             description="Extraction coverage and processing status. Run missing prepares stages that have not completed.",
+        ),
+        IntelligenceViewSpec(
+            "on_this_page", "On this page", renderer_id="intelligence.on_this_page",
+            empty_state="Open a PDF and turn to a page.",
+            description="The names, citations and notes on the page you are reading. Hover a row to see it on the page; "
+                        "double-click to open it.",
         ),
         IntelligenceViewSpec(
             "artifacts", "Explore", renderer_id="intelligence.artifact_list",
@@ -81,7 +101,14 @@ def builtin_intelligence_views() -> List[IntelligenceViewSpec]:
             actions=["verify", "correct", "reject", "merge", "split", "promote"],
             empty_state="Run the Entities stage to extract typed entities.",
             description="People, places, organisations, groups and other names, most mentioned first. Sort, filter by type, or search; select two or more to merge spellings of the same name.",
-            sorts=ENTITY_SORTS, filters=["entity_type", "review_state", *TAG_FILTERS], default_sort="mentions_desc", hide_measures=True,
+            sorts=ENTITY_SORTS, filters=["entity_type", "review_state", "research_focus", *TAG_FILTERS], default_sort="mentions_desc", hide_measures=True,
+        ),
+        IntelligenceViewSpec(
+            "reading_list", "Reading list", renderer_id="intelligence.reading_list",
+            actions=["run", "save", "open", "add_to_find", "jump_to_source"],
+            empty_state="Add one or more concepts and press Build list.",
+            description="Where to start reading: the shortest page ranges that cover the most of your concepts, "
+                        "the matches for each concept, and cited works worth finding. Info explains every suggestion.",
         ),
         IntelligenceViewSpec(
             "timeline", "Timeline", ["date_mention"],

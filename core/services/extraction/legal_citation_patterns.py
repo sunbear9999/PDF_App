@@ -68,11 +68,13 @@ BRIEF_RE = re.compile(
 
 
 def authority_key(text: str) -> str:
-    """Volume/reporter/base page or section; pin cites are not identity."""
+    """Volume/reporter/base page or section; pin cites are not identity. Neutral citations
+    ("[2019] UKSC 5") key by year, court and number (``neutral_citations``)."""
     for pattern in (STATUTE_RE, LEGAL_REPORTER_RE, STATE_STATUTE_RE):
         match = pattern.search(text or "")
         if match:
             reporter = re.sub(r"[^a-z0-9]", "", match["reporter"].casefold())
             volume = re.sub(r"[^a-z0-9]", "", match["volume"].casefold())
             return f"{volume}|{reporter}|{match['page']}"
-    return ""
+    from core.services.extraction.neutral_citations import authority_key as neutral_key
+    return neutral_key(text)

@@ -12,7 +12,7 @@ from typing import Any
 from core.services.extraction.legal_citation_patterns import LEGAL_REPORTER_RE, STATUTE_RE
 from core.services.extraction.author_year_citations import author_year_mentions
 
-VERSION = "5.2"
+VERSION = "5.3"
 ROLES = ("claim", "evidence", "reasoning", "methodology", "counterclaim", "limitation")
 _WORDS = re.compile(r"[^\W\d_]+", re.U)
 _BOILERPLATE = re.compile(
@@ -48,7 +48,9 @@ _RULES = {
         r"(?-i:found|show\w*|report\w*|state[sd]|observ\w*|reserv\w*|provid\w*|describ\w*|require\w*|explained|recognized|specified)|"
         r"we observed|according to|experiment\w* (?:found|show)|"
         r"achieved|outperformed|measured|replications?|census|"
-        r"table \d+ reports|(?:court|circuit) (?:held|explained|recognized|concluded)|(?:congress|the act|the treaty) (?:enacted|extended|reserved|provided)|(?:record|statute|treaty) (?:states|says|reads))\b", re.I),
+        r"table \d+ reports|(?:court|circuit) (?:held|explained|recognized|concluded)|(?:congress|the act|the treaty) (?:enacted|extended|reserved|provided)|(?:record|statute|treaty) (?:states|says|reads)|"
+        r"there (?:is|are|were) (?:also )?(?:reports?|records?|examples?)|(?:is|are|was|were) not recorded|"
+        r"(?:for (?:example|instance)|to illustrate|as an example),? .{0,100}\b(?:is|are|was|were|has|have|had|appears?|persist\w*|bequeath\w*|show\w*|indicat\w*))\b", re.I),
     "reasoning": re.compile(
         r"\b(?:because|therefore|thus|hence|consequently|as a result|"
         r"it follows|for (?:this|these) reasons?|due to|owing to|"
@@ -61,14 +63,17 @@ _RULES = {
         r"randomly assigned|(?:model|algorithm) (?:was |is )?(?:fine-tuned|trained)|"
         r"(?:transcript|article|sentence)s? (?:was|were) annotated|"
         r"(?:our approach|the (?:algorithm|procedure)) (?:combines|first|involved)|"
-        r"using (?:a |an )?(?:difference-in-differences|stratified|random sampling))\b", re.I),
+        r"using (?:a |an )?(?:difference-in-differences|stratified|random sampling)|"
+        r"(?:I|we) use (?:the (?:word|term|label)|\w+) .{0,80}\b(?:because|to distinguish|to refer to))\b", re.I),
     "counterclaim": re.compile(
         r"\b(?:(?:critics?|opponents?|skeptics?|the dissent|dissenting|others|some scholars|a competing view|proponents of the older theory)"
         r".{0,55}(?:argu\w*|contend\w*|maintain\w*|claim\w*|reject\w*|believ\w*)|"
         r"disagree\w* with|challenge[sd]? (?:the |this |that )?"
         r"(?:claim|argument|view|assumption)|(?:we|the authors|this evidence|these results) "
         r"(?:refut\w+|contradict\w+)|(?:claim|argument|view|hypothesis) "
-        r"(?:is|was) not supported|neither argument is persuasive|contrary to our hypothesis|(?:contrary reading|interpretation|argument) .{0,35}(?:cannot be reconciled|not persuasive)|(?:dissent|opponents?) .{0,30}fails? to recognize)\b", re.I),
+        r"(?:is|was) not supported|neither argument is persuasive|contrary to our hypothesis|(?:contrary reading|interpretation|argument) .{0,35}(?:cannot be reconciled|not persuasive)|(?:dissent|opponents?) .{0,30}fails? to recognize|"
+        r"(?:the )?(?:state|government|petitioner|respondent|defendant|plaintiff|appellant|appellee|party)"
+        r".{0,65}\b(?:argu\w*|contend\w*|assert\w*|claim\w*|maintain\w*))\b", re.I),
     "limitation": re.compile(
         r"\b(?:limitation|limited by|caveat|future work|remains? unclear|"
         r"cannot rule out|(?:sample|record|evaluation|analysis|study|model|results?|"
@@ -76,8 +81,16 @@ _RULES = {
         r"covers? only|does not address|not tested|prevents? us|may differ)|"
         r"(?:sample|evaluation|study|analysis) .{0,30}(?:limited to|covers only)|"
         r"(?:method|model) cannot (?:represent|detect|handle)|"
-        r"reliance on self-reported|these estimates are uncertain)\b", re.I),
+        r"reliance on self-reported|these estimates are uncertain|"
+        r"(?:I|we) (?:made |make )?(?:an? )?assumption\b)\b", re.I),
 }
+_INTERPRETIVE_CLAIM = re.compile(
+    r"\b(?:cannot be (?:squared|reconciled) with|boils? down to|does not (?:mean|signify)|"
+    r"(?:is|are|was|were) (?:not )?(?:residency[- ]based|exceptional|significant)|"
+    r"(?:is|are) not (?:one|among) of (?:them|these)|"
+    r"(?:in other words|nevertheless|overall|taken together),? .{0,140}\b(?:is|are|was|were|shows?|means?|implies?))\b",
+    re.I,
+)
 _QUANTITY = re.compile(
     r"\d+(?:[.,]\d+)*\s*(?:%|percent\b|per cent\b|"
     r"(?:respondents|participants|votes|people|patients|mmHg|million|billion|"
@@ -150,6 +163,8 @@ def role_features(text: str, context: dict | None = None) -> tuple[dict, list[st
     prose = citation_free_text(text)
     scores = {name: min(3, len(pattern.findall(prose))) * 2.0
               for name, pattern in _RULES.items()}
+    if _INTERPRETIVE_CLAIM.search(prose):
+        scores["claim"] += 2.0
     if _AUTHOR_STANCE.search(prose):
         scores["claim"] += 2.0
     structure = (context or {}).get("structure") or {}

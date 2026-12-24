@@ -5,6 +5,9 @@ import fitz
 from core.events.domains.metadata_events import NotesEvent, NotesEventPayload, NotesIntent, NotesPayload
 from core.events.domains.document_events import AnnotationIntent, AnnotationPayload, DocumentEvent, DocumentEventPayload
 from core.events.domains.workspace_events import WorkspaceIntent, WorkspacePayload
+from core.services.notifications import notify
+
+
 class NotesFetchWorker(QThread):
     notes_ready = Signal(list)
     notes_failed = Signal(str)
@@ -77,7 +80,7 @@ class NotesAppService(QObject):
         )
         self.worker.notes_ready.connect(lambda data, worker=self.worker: self._deliver_notes(worker, data))
         self.worker.notes_failed.connect(
-            lambda message: self.bus.status_message_requested.emit(f"Notes failed to load: {message}", 7000)
+            lambda message: notify(f"Notes failed to load: {message}", "error", key="notes_load_failed")
         )
         self.worker.finished.connect(self.worker.deleteLater)
         self.worker.finished.connect(self._fetch_finished)

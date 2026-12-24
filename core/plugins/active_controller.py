@@ -51,6 +51,9 @@ class ActiveController(ABC):
         :param node_data: The entity's current properties dict.
         """
 
+    def set_ui_context(self, app_context: Any) -> None:
+        """Receive the public GUI context once the desktop mounts the controller."""
+
     def get_custom_ui(self, node_data: Dict[str, Any]) -> "Optional[QWidget]":
         """Return a QWidget to embed inside the workspace node, or None.
 

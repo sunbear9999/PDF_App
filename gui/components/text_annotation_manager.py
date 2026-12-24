@@ -22,6 +22,10 @@ class TextAnnotationManager:
         self._viewer = viewer
         self._ctx = app_context
         self.bus = EventBus.get_instance()
+        from gui.components.selection_entity_actions import SelectionEntityActions
+        self.entity_actions = SelectionEntityActions(app_context, viewer, self.selected_text,
+                                                     lambda: getattr(viewer, "current_source_path", "") or "")
+        self.entity_actions.watch_text_browser(viewer.browser)
 
     def is_selecting(self) -> bool:
         cursor = self._viewer.browser.textCursor()
@@ -38,6 +42,7 @@ class TextAnnotationManager:
         highlight_action = menu.addAction("Highlight Selection")
         note_action = menu.addAction("Add Note to Selection")
         search_action = menu.addAction("Find Similar Passages")
+        self.entity_actions.add_to_menu(menu)
         chosen = menu.exec(global_pos)
         if chosen is highlight_action:
             self.create_highlight_from_selection()
@@ -52,8 +57,10 @@ class TextAnnotationManager:
             return
         selection = self._viewer.selected_source()
         if selection:
-            from gui.components.dialogs.reference_note_dialog import open_selection_note
-            open_selection_note(self._ctx, selection, parent=self._viewer)
+            from gui.components.note_popover import PALETTE, open_note_popover
+            browser = self._viewer.browser
+            selection = {"color": PALETTE[0][1], **selection}
+            open_note_popover(self._ctx, browser.viewport(), selection=selection, anchor=browser.cursorRect(cursor))
 
     def trigger_similar_context(self, selected_text: str) -> None:
         """

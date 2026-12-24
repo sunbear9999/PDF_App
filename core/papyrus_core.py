@@ -100,6 +100,10 @@ class PapyrusCore:
     def __init__(self, user_data_dir: str):
         self.user_data_dir = user_data_dir
         self.bus = EventBus.get_instance()
+        # One toast channel for the app and plugins (api.notify routes here).
+        from core.services.notifications import NotificationService, install as install_notifications
+        self.notification_service = NotificationService(self.bus)
+        install_notifications(self.notification_service)
         self.process_registry = ProcessRegistry()
         self.network_access_service = NetworkAccessService(user_data_dir)
         
@@ -537,6 +541,14 @@ class PapyrusCore:
             llm_manager=self.llm_manager,
             model_role_service=self.model_role_service,
         )
+        from core.services.intelligence.entity_index_service import EntityIndexService
+        self.entity_index_service = EntityIndexService(
+            project_manager=self.project_manager, llm_manager=self.llm_manager,
+            model_role_service=self.model_role_service)
+        from core.services.intelligence.research_focus_service import ResearchFocusService
+        self.research_focus_service = ResearchFocusService(self.project_manager)
+        self.entity_index_service.register_item_source(      # concept focuses are matched by meaning
+            "research_focus", self.research_focus_service.concept_items)
         from core.services.intelligence.deterministic_graph_analysis_service import (
             DeterministicGraphAnalysisService,
         )
@@ -619,6 +631,7 @@ class PapyrusCore:
             source_format_registry=self.source_format_registry,
             data_provider_registry=self.data_provider_registry,
             pattern_registry=self.pattern_detector_registry,
+            entity_index_service=self.entity_index_service,
         )
         self.intelligence_stage_registry.bind_producers(self.intelligence_producer_registry)
         self.intelligence_scheduler = IntelligenceScheduler(
@@ -640,6 +653,8 @@ class PapyrusCore:
             nli_relation_scorer=self.nli_relation_scorer,
             memory_manager=self.memory_manager_service,
         )
+        self.entity_index_service.watch(self.intelligence_scheduler, self.bus)
+        self.artifact_service.entity_index = self.entity_index_service      # meaning-based merge suggestions
         self.processing_plan_service = ProcessingPlanService(
             policy_service=self.processing_policy_service,
             stage_registry=self.intelligence_stage_registry,
@@ -658,6 +673,43 @@ class PapyrusCore:
             processing_plan_service=self.processing_plan_service,
             llm_manager=self.llm_manager,
         )
+        from core.services.intelligence.research_focus_boost import ResearchFocusBoost
+        self.research_focus_boost = ResearchFocusBoost(
+            self.project_manager, self.processing_policy_service, self.hybrid_retrieval_service)
+        self.research_focus_boost.install(self.bus)
+        from core.services.scratchpad_service import ScratchpadService
+        self.scratchpad_service = ScratchpadService(self.project_manager, self.bus)
+        from core.services.todo import TodoService
+        self.todo_service = TodoService(self.project_manager, self.bus, scratchpads=self.scratchpad_service)
+        from core.services.todo.template_service import TodoTemplateService, default_folder
+        self.todo_template_service = TodoTemplateService(self.todo_service, default_folder(self.user_data_dir))
+        # "Looks done" detectors (sources found, ranges read, jobs finished) and the "Later (To-do)" notice button.
+        from core.services.todo import housekeeping
+        from core.services.todo.detectors import TodoDetectors
+        self.todo_detectors = TodoDetectors(self.todo_service, self.bus, self.intelligence_scheduler)
+        housekeeping.install(self.notification_service, self.todo_service)
+        from core.registries.known_work_registry import default_registry as known_work_registry
+        from core.services.intelligence.reading_list import ReadingListService
+        self.known_work_registry = known_work_registry()
+        self.reading_list_service = ReadingListService(
+            self.project_manager, self.artifact_service, self.entity_index_service, self.llm_manager,
+            self.research_focus_service, self.known_work_registry)
+        # Any meaning search over unindexed sources raises one "Index now" toast.
+        from core.services.intelligence import index_coverage
+        self.index_coverage_monitor = index_coverage.IndexCoverageMonitor(
+            self.project_manager, self.llm_manager, scheduler=self.intelligence_scheduler,
+            stage_registry=self.intelligence_stage_registry, notifications=self.notification_service)
+        index_coverage.install(self.index_coverage_monitor)
+        from core.services.intelligence.stage_notices import StageFailureNotices
+        self.stage_failure_notices = StageFailureNotices(
+            self.project_manager, self.intelligence_scheduler, self.intelligence_stage_registry,
+            self.notification_service)
+        from core.services.intelligence.user_entity_service import UserEntityService
+        self.user_entity_service = UserEntityService(self.project_manager, self.intelligence_scheduler)
+        # A starred concept becomes a declared Concept entity, so its mentions are found everywhere.
+        self.research_focus_service.user_entities = self.user_entity_service
+        from core.services.intelligence.review_summary import ReviewSummaryService
+        self.review_summary_service = ReviewSummaryService(self.artifact_service)
         # Analysis readiness depends on the fully constructed source-processing facade.
         from core.services.intelligence.analysis_mode_service import AnalysisModeService
         self.analysis_mode_service = AnalysisModeService(
@@ -672,9 +724,6 @@ class PapyrusCore:
 
         self.document_ingestion_service.set_intelligence_scheduler(
             self.intelligence_scheduler
-        )
-        self.index_app_service.set_source_intelligence_service(
-            self.source_intelligence_service
         )
 
         # 4. Workflow Services (ui_router and model_provider injected later by GUI layer)
@@ -757,6 +806,10 @@ class PapyrusCore:
             contributor_registry=self.pack_contributor_registry,
             project_manager=self.project_manager,
         )
+        from core.services.intelligence.research_focus_pack import ResearchFocusPack
+        self.pack_contributor_registry.register(ResearchFocusPack(self.research_focus_service), "papyrus.core")
+        from core.services.todo.template_service import PACK_CATEGORY as TODO_TEMPLATES
+        self.pack_service.register_category_handler(TODO_TEMPLATES, self.todo_template_service.pack_handler())
 
         # Discover and register external plugins
         # Everything that holds memory is visible to (and releasable by) one owner.

@@ -123,6 +123,9 @@ class SourceViewerHost(QWidget):
         self._bg_color_btn.clicked.connect(self._pick_bg_color)
         toolbar_layout.addWidget(self._bg_color_btn)
 
+        toolbar_layout.addSpacing(12)
+        self._toolbar_layout = toolbar_layout   # Data Select joins it once the viewers exist
+
         toolbar_layout.addStretch()
         layout.addLayout(toolbar_layout)
 
@@ -148,6 +151,9 @@ class SourceViewerHost(QWidget):
         # (e.g. chat_streamer.py's getattr(viewer, "annot_manager", None)).
         self.pdf_viewer = self._viewers.get("pdf")
         self.video_player = self._viewers.get("video")
+
+        from gui.components.region_capture_tool import RegionCaptureTool
+        self.region_capture = RegionCaptureTool.install(self, self._toolbar_layout)
 
         self._load_settings()
         self.bus.source_opened.connect(self._on_source_opened)

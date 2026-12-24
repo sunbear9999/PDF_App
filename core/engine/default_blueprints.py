@@ -62,6 +62,7 @@ class DefaultBlueprints:
             required_context=["manifest"],
             allow_manifest_updates=True,
             manifest_update_protocol="structured",
+            output_schema_prompt_key="Manifest Structured JSON Enforcer",
             llm_retry_attempts=1,
             output_schema={
                 "action": "update | no_change",
@@ -226,145 +227,46 @@ class DefaultBlueprints:
             ),
         ]
 
+    # -- Workspace tools (generative; results are reviewed in the workspace before anything changes) --
+    WEAKPOINT_SCHEMA = {"weakpoints": [{"cards": ["n1"], "problem": "single_source",
+                                        "why": "one sentence", "next_step": "one sentence"}]}
+    GROUP_SCHEMA = {"groups": [{"label": "short theme", "cards": ["n1", "n2"], "reason": "one sentence"}]}
+
     @staticmethod
-    def _build_modular_workspace_step(step_id: str, prompt_key: str, permissions: list, output_mode: str = "workspace_update", additional_context: str = "") -> ActionStep:
-        is_create_only = (
-            ("create_nodes" in permissions or "all" in permissions)
-            and not any(p in permissions for p in ("layout", "edit_color", "edit_text", "all"))
-        )
-        node_schema = {"id": "g1" if is_create_only else "n1"}
-        if "layout" in permissions or "all" in permissions:
-            node_schema["x"] = 120
-            node_schema["y"] = 240
-        if "create_nodes" in permissions or "all" in permissions:
-            node_schema["text"] = "New group or concept label"
-            node_schema["color"] = "#hexcolor"
-        if "edit_color" in permissions or "all" in permissions: node_schema["color"] = "#hexcolor"
-        if "edit_text" in permissions or "all" in permissions: node_schema["text"] = "New or updated text"
-            
-        schema = {"nodes": [node_schema]}
-        if "create_edges" in permissions or "all" in permissions:
-            schema["edges"] = [{"source": node_schema["id"], "target": "n1", "label": "relates to"}]
-        if "delete_nodes" in permissions or "all" in permissions: schema["delete_nodes"] = ["n3"]
-
-        schema_str = json.dumps(schema, indent=2)
-        
-        query_text = f"{{prompt:Modular Workspace Query}}\n\n--- REQUIRED SCHEMA ---\n{schema_str}"
-        
-        if additional_context:
-            query_text += f"\n\n--- ARCHITECTURAL PLAN TO EXECUTE ---\n{additional_context}"
-
+    def _workspace_step(step_id, system_key, query_key, output_key, *, schema=None, temperature=0.2,
+                        max_tokens=900):
         return ActionStep(
-            step_id=step_id, step_type="LLM_QUERY", prompt_key=prompt_key,
-            permissions=permissions, output_mode=output_mode,
-            inputs={"query": query_text},
-            llm_options={"json_mode": True},
-            model="{selected_model}", output_key="ai_graph",
-            required_context=["workspace"]
+            step_id=step_id, step_type="LLM_QUERY", system_prompt=f"{{prompt:{system_key}}}",
+            inputs={"query": f"{{prompt:{query_key}}}"}, model_role="main_answer_model",
+            llm_options={"json_mode": schema is not None, "temperature": temperature, "num_predict": max_tokens},
+            output_schema=schema, output_mode="dialog", output_key=output_key,
+            status_text="The local model is reading your cards…",
         )
-
-    @staticmethod
-    def get_workspace_organize_blueprint(pm=None) -> AIActionBlueprint:
-        return AIActionBlueprint(name="Organize Workspace", description="Organize nodes in the workspace", steps=[
-            DefaultBlueprints._build_modular_workspace_step("organize_nodes", "AI Organize Worker", permissions=["layout"])
-        ])
 
     @staticmethod
     def get_workspace_group_blueprint(pm=None) -> AIActionBlueprint:
-        return AIActionBlueprint(name="Group Selected Nodes", description="Create group nodes and connect selected evidence nodes to them", steps=[
-            DefaultBlueprints._build_modular_workspace_step(
-                "group_nodes",
-                "AI Group Worker",
-                permissions=["create_nodes", "create_edges"],
-                additional_context=(
-                    "Create only new group/hub nodes in the nodes array. Reference existing selected nodes only "
-                    "inside edges using their provided ids such as n1, n2. Do not include existing node ids in "
-                    "the nodes array unless you are explicitly changing allowed fields."
-                ),
-            )
-        ])
-
-    @staticmethod
-    def get_workspace_connections_blueprint(pm=None) -> AIActionBlueprint:
-        return AIActionBlueprint(name="Find Workspace Connections", description="Find new relationships between workspace nodes", steps=[
-            DefaultBlueprints._build_modular_workspace_step("find_connections", "AI Connections Worker", permissions=["create_edges"])
+        return AIActionBlueprint(name="Group Selected Nodes", description="Suggest themes that group selected cards", steps=[
+            DefaultBlueprints._workspace_step("suggest_groups", "AI Group Worker", "Workspace Group Query",
+                                              "group_suggestions", schema=DefaultBlueprints.GROUP_SCHEMA)
         ])
 
     @staticmethod
     def get_workspace_outline_blueprint(pm=None) -> AIActionBlueprint:
-        return AIActionBlueprint(name="Generate Workspace Outline", description="Generate an outline from workspace nodes", steps=[
-            ActionStep(
-                step_id="generate_outline",
-                step_type="LLM_QUERY",
-                prompt_key="Master Outline Generator",
-                output_mode="dialog",
-                inputs={"query": "{prompt:Workspace Outline Query}"},
-                llm_options={"json_mode": False, "temperature": 0.3},
-                output_key="outline_text",
-                required_context=["workspace"],
-            )
+        return AIActionBlueprint(name="Generate Workspace Outline", description="Draft an outline from workspace cards", steps=[
+            DefaultBlueprints._workspace_step("generate_outline", "Workspace Outline System", "Workspace Outline Query",
+                                              "outline_text", temperature=0.3, max_tokens=1200)
         ])
 
     @staticmethod
     def get_workspace_weakpoints_blueprint(pm=None) -> AIActionBlueprint:
-        return AIActionBlueprint(name="Identify Workspace Weakpoints", description="Identify weak arguments or missing support", steps=[
-            ActionStep(
-                step_id="identify_weakpoints",
-                step_type="LLM_QUERY",
-                prompt_key="General Assistant",
-                output_mode="dialog",
-                inputs={"query": "{prompt:Workspace Weakpoints Query}"},
-                llm_options={"json_mode": False, "temperature": 0.2},
-                output_key="weakpoints_text",
-                required_context=["workspace"],
-            )
-        ])
-
-    @staticmethod
-    def get_workspace_fill_blueprint(pm=None) -> AIActionBlueprint:
-        return AIActionBlueprint(name="Fill Workspace Graph", description="Suggest and create missing nodes and connections", steps=[
-            DefaultBlueprints._build_modular_workspace_step("fill_graph", "AI Organize Worker", permissions=["all"])
-        ])
-
-    @staticmethod
-    def get_workspace_consolidate_blueprint(pm=None) -> AIActionBlueprint:
-        perms = ["layout", "edit_color", "edit_text", "create_edges", "delete_nodes"]
-        return AIActionBlueprint(name="Consolidate Nodes", description="Restructure the workspace", steps=[
-            ActionStep(
-                step_id="plan_consolidation", step_type="LLM_QUERY", prompt_key="AI Consolidate Worker - Planner", 
-                output_mode="silent",
-                inputs={"query": "{prompt:Consolidate Workspace Plan Query}"},
-                llm_options={"json_mode": False, "temperature": 0.3},
-                output_key="consolidation_plan",
-                required_context=["workspace", "manifest"]
-            ),
-            DefaultBlueprints._build_modular_workspace_step(
-                step_id="execute_consolidation", prompt_key="AI Consolidate Worker - Executor", permissions=perms,
-                additional_context="{consolidation_plan}" 
-            )
+        return AIActionBlueprint(name="Identify Workspace Weakpoints", description="List specific weak spots in an argument", steps=[
+            DefaultBlueprints._workspace_step("identify_weakpoints", "Workspace Weakpoints System",
+                                              "Workspace Weakpoints Query", "weakpoints",
+                                              schema=DefaultBlueprints.WEAKPOINT_SCHEMA, temperature=0.1)
         ])
 
     @staticmethod
     def get_universal_chat_blueprint(pm, model: str = "{selected_model}") -> AIActionBlueprint:
-        targeted_search_blueprint = AIActionBlueprint(
-            name="Adaptive Targeted Search",
-            description="Runs one planned research search.",
-            steps=[ActionStep(
-                step_id="targeted_rag_search",
-                step_type="RAG_SEARCH",
-                inputs={
-                    "queries": ["{item.query}"],
-                    "allowed_docs": "{active_rag_docs}",
-                    "tag_filters": "{active_rag_tags}",
-                    "tag_logic": "{active_rag_tag_logic}",
-                    "n_results": 10,
-                },
-                output_key="targeted_context",
-                ui_format="status",
-                ui_target="chat_dock",
-                status_text="Searching an evidence gap...",
-            )],
-        )
         advanced_steps = [
             ActionStep(
                 step_id="initial_deep_rag",
@@ -421,8 +323,14 @@ class DefaultBlueprints:
             ),
             ActionStep(
                 step_id="run_targeted_research",
-                step_type="FOREACH",
-                inputs={"list": "{research_plan}", "sub_blueprint": targeted_search_blueprint},
+                step_type="RAG_SEARCH",
+                inputs={
+                    "queries": "{research_plan}",
+                    "allowed_docs": "{active_rag_docs}",
+                    "tag_filters": "{active_rag_tags}",
+                    "tag_logic": "{active_rag_tag_logic}",
+                    "n_results": 10,
+                },
                 output_key="targeted_contexts",
                 ui_format="status",
                 ui_target="chat_dock",
@@ -432,16 +340,9 @@ class DefaultBlueprints:
                 step_id="combine_research_context",
                 step_type="PYTHON_SCRIPT",
                 inputs={"script": (
-                    "import json\n"
                     "initial = str(state.get('initial_rag_context', '') or '')\n"
-                    "raw = state.get('targeted_contexts', '[]')\n"
-                    "try:\n"
-                    "    targeted = json.loads(raw) if isinstance(raw, str) else raw\n"
-                    "except Exception:\n"
-                    "    targeted = [raw]\n"
-                    "if not isinstance(targeted, list):\n"
-                    "    targeted = [targeted]\n"
-                    "pieces = [initial] + [str(item) for item in targeted if str(item).strip()]\n"
+                    "targeted = str(state.get('targeted_contexts', '') or '')\n"
+                    "pieces = [initial, targeted]\n"
                     "result = '\\n\\n'.join(piece for piece in pieces if piece.strip())"
                 )},
                 output_key="rag_context",
@@ -495,7 +396,7 @@ class DefaultBlueprints:
                     output_key="final_answer",
                     inline_citations=False,
                     conversation_role="assistant",
-                    show_reasoning=True,
+                    show_reasoning=False,
                     llm_options={"temperature": 0.6, "num_predict": 7000, "num_ctx": 32768},
                 ),
                 *DefaultBlueprints.get_citation_coverage_steps(
@@ -1048,7 +949,7 @@ class DefaultBlueprints:
                 ui_format="live_stream", ui_target="brainstorm_dock", output_key="final_answer",
                 inline_citations=False,
                 conversation_role="assistant",
-                show_reasoning=True,
+                show_reasoning=False,
                 llm_options={"temperature": 0.75, "num_predict": 7000, "num_ctx": 32768},
             )
         )
@@ -1079,18 +980,33 @@ class DefaultBlueprints:
 
     @staticmethod
     def get_search_terms_blueprint(pm, model: str = "{selected_model}") -> AIActionBlueprint:
-        return AIActionBlueprint(name="Generate Search Terms", description="AI generates advanced boolean search queries.", steps=[
-            ActionStep(
-                step_id="generate_queries", step_type="LLM_QUERY",
-                inputs={"query": "{prompt:Search Terms Query}"}, model=model, prompt_key="Search Term Generator",
-                model_role="fast_worker_model",
-                output_schema={
-                    "search_terms": [{"term": "boolean search string", "reason": "Why it helps"}]
-                },
-                ui_format="search_terms", ui_target="search_tab", output_key="search_array",
-                required_context=["manifest"] 
-            )
-        ])
+        return AIActionBlueprint(
+            name="Generate Search Terms",
+            description="AI generates a requested number of boolean academic search queries with angles.",
+            steps=[
+                ActionStep(
+                    step_id="generate_queries",
+                    step_type="LLM_QUERY",
+                    inputs={"query": "{prompt:Search Terms Query}"},
+                    model=model,
+                    prompt_key="Search Term Generator",
+                    model_role="fast_worker_model",
+                    output_schema={
+                        "search_terms": [
+                            {
+                                "term": "boolean search string",
+                                "angle": "Short label, e.g. Main focus or Opposing view",
+                                "reason": "One sentence explaining why this query helps",
+                            }
+                        ]
+                    },
+                    ui_format="search_terms",
+                    ui_target="search_tab",
+                    output_key="search_array",
+                    required_context=["manifest"],
+                )
+            ],
+        )
 
     @staticmethod
     def get_research_agent_planner_blueprint(pm, model: str = "{selected_model}") -> AIActionBlueprint:

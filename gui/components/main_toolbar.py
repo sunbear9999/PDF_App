@@ -65,10 +65,13 @@ class MainToolbar(QToolBar):
         self.addWidget(spacer1)
 
         # 4. Core Spawners
-        self.addWidget(self._make_spawner("➕ Workspace", "workspaces"))
+        self.btn_workspaces = self._make_spawner("➕ Workspace", "workspaces")
+        self.addWidget(self.btn_workspaces)
         self.addWidget(self._make_spawner("▦ Data Dock", "data_dock"))
-        self.addWidget(self._make_spawner("🔬 Research Assistant", "research"))
-        self.addWidget(self._make_spawner("📝 Writing", "essays"))
+        self.btn_research = self._make_spawner("🔬 Research Assistant", "research")
+        self.addWidget(self.btn_research)
+        self.btn_essays = self._make_spawner("📝 Writing", "essays")
+        self.addWidget(self.btn_essays)
         self.addWidget(self._make_spawner("📊 Slideshow Maker", "slides"))
 
         # 5. Dropdown Spawner
@@ -78,6 +81,7 @@ class MainToolbar(QToolBar):
         other_menu.addSeparator()
         other_menu.addAction("📝 Notes List").triggered.connect(lambda c=False: self._spawn_dock("notes"))
         other_menu.addAction("🧠 Intelligence").triggered.connect(lambda c=False: self._spawn_dock("intelligence"))
+        other_menu.addAction("☑ To-do").triggered.connect(lambda c=False: self._spawn_dock("todo"))
         other_menu.addAction("✍️ Scratchpad").triggered.connect(lambda c=False: self._spawn_dock("scratchpads"))
         other_menu.addAction("📖 Dictionary").triggered.connect(lambda c=False: self._spawn_dock("dicts"))
         other_menu.addAction("📚 Citations").triggered.connect(lambda c=False: self._spawn_dock("citations"))
@@ -127,12 +131,25 @@ class MainToolbar(QToolBar):
         # Help Menu
         self.btn_help = QPushButton()
         self._configure_hover_expand(self.btn_help, "?", "Help", expanded_width=90, collapsed_width=44)
-        self.btn_help.setToolTip("Help Center, tutorials, and What's This? mode")
+        self.btn_help.setToolTip("Research Walkthrough, Help Center, tutorials, and What's This? mode")
         _bus = mw.bus
         help_menu = QMenu(self)
+        wt_action = help_menu.addAction(
+            "🧭  Research Walkthrough (Recommended)",
+            lambda: _bus.help_action_requested.emit(HelpIntent.SHOW_WALKTHROUGH, HelpPayload()),
+        )
+        font = wt_action.font()
+        font.setBold(True)
+        wt_action.setFont(font)
+        help_menu.addSeparator()
         help_menu.addAction("📖  Help Center", lambda: _bus.help_action_requested.emit(HelpIntent.SHOW_CENTER, HelpPayload()))
         self._add_artifact_guide(help_menu)
-        help_menu.addAction("🎓  Interactive Tutorials", lambda: _bus.help_action_requested.emit(HelpIntent.SHOW_CENTER, HelpPayload()))
+        help_menu.addAction(
+            "🎓  Interactive Tutorials",
+            lambda: _bus.help_action_requested.emit(
+                HelpIntent.SHOW_CENTER, HelpPayload(data={"tab": "tutorials"})
+            ),
+        )
         help_menu.addSeparator()
         help_menu.addAction("❓  What's This?  (Shift+F1)", lambda: _bus.help_action_requested.emit(HelpIntent.SHOW_WHATS_THIS, HelpPayload()))
         help_menu.addSeparator()
@@ -302,13 +319,16 @@ class MainToolbar(QToolBar):
         layout.addWidget(buttons)
 
         def _save_and_accept():
-            try:
-                for key, value in form.get_values().items():
-                    api.config.set(key, value)
-            except RuntimeError:
-                pass
             if not self._save_plugin_network_setting(dlg, plugin, network_box):
                 return
+            try:
+                api.config.set_many(form.get_values())
+            except (OSError, ValueError, TypeError):
+                api.notify("Plugin settings could not be saved.", "error", key="settings.save_failed")
+                return
+            callback = getattr(plugin, "on_settings_changed", None)
+            if callable(callback):
+                callback()
             dlg.accept()
 
         buttons.accepted.connect(_save_and_accept)

@@ -9,8 +9,9 @@ document chunks live in (`pdf_workspace`), but keyed by each artifact's real
 reinforce the structured / keyword / entity signals for the same segment
 instead of sitting in a disjoint id space.
 
-Block chunks (indexed by LocalLLMManager.index_documents) stay as a coarse
-breadth tier; these fine-grained artifact records add precision.
+Blocks are the coarse breadth tier and sentences etc. add precision. This is
+the only indexing path: ingestion, the Research Assistant and the old
+LocalLLMManager.index_documents chunk indexer no longer embed anything.
 
 Deterministic, batched, status-tracked (`intelligence_artifact_embeddings`).
 No new vector store, no new deps — reuses `llm_manager.get_batch_embeddings`.
@@ -21,15 +22,18 @@ import os
 from typing import Any, Dict, List, Optional
 
 from core.models.intelligence_models import ModelRole
-from core.services.intelligence.embedding_identity import embedding_input_hash, validate_vectors
+from core.registries.embedding_profile_registry import profile_for
+from core.services.intelligence.embedding_identity import embedding_input_hash, embedding_text, validate_vectors
 
 # Canonical breadth and precision tiers. Every vector carries a real artifact
 # id; there is no second undocumented document-chunk indexing path.
 _EMBED_TYPES = (
     "block", "sentence", "transcript_segment", "argument_unit", "summary",
     "table_row",  # data-file rows (CSV/XLSX) are retrievable by meaning too
+    "citation_entry",  # embedded by title, so cited works are found by topic
 )
 _BATCH = 64
+_SNAPSHOT_RESTARTS = 3
 
 
 class ArtifactEmbeddingService:
@@ -46,7 +50,20 @@ class ArtifactEmbeddingService:
         """Stream eligible artifacts in small batches; incomplete updates fail.
 
         ``cancel_check`` is polled between batches so closing the app or
-        cancelling the job stops within one batch instead of after the book."""
+        cancelling the job stops within one batch instead of after the book.
+        Another stage writing to the source mid-pass invalidates the paged read;
+        the pass then restarts (vectors already made are reused by hash) instead
+        of failing with part of the book unindexed."""
+        from core.db.intelligence_artifact_queries import ArtifactSnapshotChanged
+        for attempt in range(_SNAPSHOT_RESTARTS + 1):
+            try:
+                return self._embed_pass(source_id, cancel_check)
+            except ArtifactSnapshotChanged:
+                if attempt == _SNAPSHOT_RESTARTS:
+                    raise
+        return 0
+
+    def _embed_pass(self, source_id: str, cancel_check=None) -> int:
         from itertools import islice
         from core.models.intelligence_models import ArtifactQuery, SourceScope
         lm, db = self.llm_manager, self._db
@@ -58,7 +75,7 @@ class ArtifactEmbeddingService:
         query = ArtifactQuery(source_scope=SourceScope(source_ids=[source_id]),
             artifact_types=list(_EMBED_TYPES), statuses=["complete"],
             review_states=["unreviewed", "verified", "corrected"], current_only=True)
-        iterator = (row for row in db.iter_artifacts(query) if (row.get("exact_text") or "").strip())
+        iterator = (row for row in db.iter_artifacts(query) if embedding_text(row).strip())
         eligible_ids, completed, total = set(), 0, 0
         while batch := list(islice(iterator, _BATCH)):
             if cancel_check and cancel_check():
@@ -94,7 +111,9 @@ class ArtifactEmbeddingService:
 
     def _embed_batch(self, batch, source_id, source, model_name, collection):
         try:
-            vectors = self.llm_manager.get_batch_embeddings([row["exact_text"] for row in batch])
+            profile = profile_for(model_name)
+            texts = [embedding_text(row) for row in batch]
+            vectors = self.llm_manager.get_batch_embeddings([profile.document(text) for text in texts])
         except Exception:
             return 0
         if not vectors or len(vectors) != len(batch):
@@ -102,7 +121,7 @@ class ArtifactEmbeddingService:
         dimension = validate_vectors(vectors, len(batch))
         metadata = [self._vector_metadata(row, source_id, source, model_name, dimension) for row in batch]
         try:
-            collection.upsert(documents=[row["exact_text"] for row in batch], embeddings=vectors,
+            collection.upsert(documents=texts, embeddings=vectors,
                               metadatas=metadata, ids=[row["artifact_id"] for row in batch])
         except Exception as exc:
             raise RuntimeError(

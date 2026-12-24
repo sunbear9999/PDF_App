@@ -19,7 +19,7 @@ from typing import Optional, TYPE_CHECKING
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-    QListWidgetItem, QPushButton, QSplitter, QTextBrowser,
+    QListWidgetItem, QPushButton, QSplitter, QTabWidget, QTextBrowser,
     QVBoxLayout, QWidget, QFrame,
 )
 
@@ -68,17 +68,76 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
         root.setContentsMargins(12, 12, 12, 12)
         root.setSpacing(8)
 
-        # Search bar
+        root.addWidget(self._build_walkthrough_banner())
+
+        self._tabs = QTabWidget(self)
+        self._tabs.addTab(self._build_topics_tab(), "Help Topics")
+        self._tabs.addTab(self._build_tutorials_tab(), "Interactive Tutorials")
+        root.addWidget(self._tabs, stretch=1)
+
+        # Bottom bar
+        bar = QHBoxLayout()
+        bar.addStretch()
+        close_btn = QPushButton("Close")
+        close_btn.setObjectName("HelpCloseBtn")
+        close_btn.clicked.connect(self.accept)
+        bar.addWidget(close_btn)
+        root.addLayout(bar)
+
+    def _build_walkthrough_banner(self) -> QFrame:
+        banner = QFrame(self)
+        banner.setObjectName("HelpWalkthroughBanner")
+        lay = QHBoxLayout(banner)
+        lay.setContentsMargins(12, 10, 12, 10)
+        lay.setSpacing(10)
+
+        text_col = QVBoxLayout()
+        text_col.setSpacing(2)
+        title = QLabel("<b>🧭 Recommended: Guided Research Walkthrough</b>", banner)
+        desc = QLabel(
+            "Step through a real research workflow—from framing a question and checking "
+            "contradictions to drafting with verified page pinpoints.",
+            banner,
+        )
+        desc.setWordWrap(True)
+        text_col.addWidget(title)
+        text_col.addWidget(desc)
+        lay.addLayout(text_col, 1)
+
+        self._walkthrough_btn = QPushButton(self._walkthrough_button_label(), banner)
+        self._walkthrough_btn.setObjectName("HelpWalkthroughBtn")
+        self._walkthrough_btn.clicked.connect(self._on_open_walkthrough)
+        lay.addWidget(self._walkthrough_btn)
+        return banner
+
+    def _walkthrough_button_label(self) -> str:
+        hs = getattr(self._ctx, "help_service", None)
+        spec = getattr(hs, "walkthrough_spec", None)
+        store = getattr(hs, "progress_store", None)
+        if spec is None or store is None:
+            return "Open Walkthrough"
+        state = store.load_walkthrough_state(spec.id)
+        idx = state.get("step_index", 0)
+        if state.get("completed"):
+            return "Review Walkthrough"
+        if idx > 0 or state.get("checked_ids"):
+            return f"Resume (Step {idx + 1} of {len(spec.steps)})"
+        return "Start Walkthrough"
+
+    def _build_topics_tab(self) -> QWidget:
+        page = QWidget(self)
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(6, 8, 6, 6)
+        layout.setSpacing(8)
+
         self._search_bar = QLineEdit()
         self._search_bar.setPlaceholderText("Search help topics…")
         self._search_bar.textChanged.connect(self._on_search_changed)
         self._search_bar.setClearButtonEnabled(True)
-        root.addWidget(self._search_bar)
+        layout.addWidget(self._search_bar)
 
-        # Splitter: left = category / results list | right = topic view
         splitter = QSplitter(Qt.Orientation.Horizontal)
 
-        # Left panel
         left = QWidget()
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(0, 0, 0, 0)
@@ -92,7 +151,6 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
         left_layout.addWidget(self._topic_list, stretch=1)
         splitter.addWidget(left)
 
-        # Right panel
         right = QFrame()
         right.setObjectName("HelpRightPanel")
         right_layout = QVBoxLayout(right)
@@ -114,16 +172,70 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
         splitter.addWidget(right)
 
         splitter.setSizes([220, 700])
-        root.addWidget(splitter, stretch=1)
+        layout.addWidget(splitter, stretch=1)
+        return page
 
-        # Bottom bar
-        bar = QHBoxLayout()
-        bar.addStretch()
-        close_btn = QPushButton("Close")
-        close_btn.setObjectName("HelpCloseBtn")
-        close_btn.clicked.connect(self.accept)
-        bar.addWidget(close_btn)
-        root.addLayout(bar)
+    def _build_tutorials_tab(self) -> QWidget:
+        page = QWidget(self)
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(6, 8, 6, 6)
+        layout.setSpacing(8)
+
+        intro = QLabel(
+            "Short spotlight tutorials for individual features. Pick one to launch interactive hints.",
+            page,
+        )
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+
+        self._tutorials_list = QListWidget(page)
+        self._tutorials_list.setObjectName("HelpTutorialsList")
+        self._tutorials_list.itemDoubleClicked.connect(lambda _item: self._on_launch_selected_tutorial())
+        layout.addWidget(self._tutorials_list, 1)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch()
+        self._launch_tut_btn = QPushButton("▶  Start Selected Tutorial", page)
+        self._launch_tut_btn.setObjectName("HelpTutorialBtn")
+        self._launch_tut_btn.clicked.connect(self._on_launch_selected_tutorial)
+        btn_row.addWidget(self._launch_tut_btn)
+        layout.addLayout(btn_row)
+
+        self._populate_tutorials_list()
+        return page
+
+    def _populate_tutorials_list(self) -> None:
+        self._tutorials_list.clear()
+        hs = getattr(self._ctx, "help_service", None)
+        reg = getattr(hs, "tutorial_registry", None)
+        store = getattr(hs, "progress_store", None)
+        if reg is None:
+            return
+        for tut in reg.all_tutorials():
+            done = store.is_completed(tut.id) if store else False
+            prefix = "✓ " if done else ""
+            item = QListWidgetItem(f"{prefix}{tut.title}  ({tut.estimated_minutes} min — {tut.category})")
+            item.setData(Qt.ItemDataRole.UserRole, tut.id)
+            self._tutorials_list.addItem(item)
+        if self._tutorials_list.count() > 0:
+            self._tutorials_list.setCurrentRow(0)
+
+    def _on_launch_selected_tutorial(self) -> None:
+        item = self._tutorials_list.currentItem()
+        if not item:
+            return
+        tid = item.data(Qt.ItemDataRole.UserRole)
+        if tid:
+            from core.events.domains.help_events import HelpIntent, HelpPayload
+            self._ctx.bus.help_action_requested.emit(
+                HelpIntent.START_TUTORIAL, HelpPayload(tutorial_id=tid)
+            )
+            self.accept()
+
+    def _on_open_walkthrough(self) -> None:
+        from core.events.domains.help_events import HelpIntent, HelpPayload
+        self._ctx.bus.help_action_requested.emit(HelpIntent.SHOW_WALKTHROUGH, HelpPayload())
+        self.accept()
 
     # ------------------------------------------------------------------
     # Data loading
@@ -230,12 +342,18 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
 
     def show_topic(self, topic_id: str) -> None:
         """Jump directly to a topic by ID. Called by HelpGUICoordinator for F1/What's This?."""
+        self._tabs.setCurrentIndex(0)
         reg = self._get_registry()
         if not reg:
             return
         topic = reg.get(topic_id)
         if topic:
             self._display_topic(topic)
+
+    def show_tutorials_tab(self) -> None:
+        """Switch directly to the Interactive Tutorials list tab."""
+        self._populate_tutorials_list()
+        self._tabs.setCurrentIndex(1)
 
     # ------------------------------------------------------------------
     # Theming
@@ -276,4 +394,9 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
             QPushButton#HelpTutorialBtn {{ background-color: {accent}; color: #ffffff;
                                            border: none; font-weight: bold; }}
             QPushButton#HelpTutorialBtn:hover {{ background-color: {self._t("accent_hover")}; }}
+            QFrame#HelpWalkthroughBanner {{ background-color: {bg_panel};
+                                            border: 1px solid {accent}; border-radius: 6px; }}
+            QPushButton#HelpWalkthroughBtn {{ background-color: {accent}; color: #ffffff;
+                                              border: none; font-weight: bold; padding: 7px 14px; }}
+            QPushButton#HelpWalkthroughBtn:hover {{ background-color: {self._t("accent_hover")}; }}
         """)

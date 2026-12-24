@@ -47,6 +47,11 @@ class ExtractionProducer:
         self._artifacts = artifact_service
 
     def identity(self, context: ProducerContext) -> ProducerIdentity:
+        parser_identity = getattr(self._des, "source_parser_identity", None)
+        if self.stage == ProcessingStage.PARSED_BLOCKS.value and callable(parser_identity):
+            identity = parser_identity(context.source)
+            if identity:
+                return deterministic(identity, context.producer_version)
         return deterministic(self.producer_id, context.producer_version)
 
     def run(self, context: ProducerContext) -> ProducerResult:

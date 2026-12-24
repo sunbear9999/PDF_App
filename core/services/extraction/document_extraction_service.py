@@ -49,8 +49,8 @@ _BLOCK_PIPELINE_VERSION = "3.6"   # native contents destinations participate in 
 _EXTRACTOR_VERSIONS = {
     "section_structure": "2.2",       # native contents destinations
     "sentence_segmentation_v3": "3.6",  # + endnotes are prose; 3.6: block line geometry not copied per sentence
-    "citation_extraction": "2.1",     # hanging indents, note → bibliography links; 2.1 raster note markers
-    "entity_extraction": "2.2",       # complete bounded NER coverage, explicit failure
+    "citation_extraction": "2.4",     # reusable marker crops in the raw page coordinate frame
+    "entity_extraction": "2.4",       # paired with canonical refresh on mention moves
     "date_extraction": "1.8",  # 1.8: numeric dates use the document's day/month convention
     "table_extraction": "1.1",
 }
@@ -137,6 +137,9 @@ class DocumentExtractionService:
         if cached is not None:
             snapshot = self._cache.get(doc_id, block_source_snapshot.SNAPSHOT_NAME,
                                       'snapshot', block_source_snapshot.SNAPSHOT_VERSION) or {}
+            if snapshot.get("parser_identity") and not self._cached_parser_current(doc_id, snapshot):
+                self.invalidate(doc_id)
+                return self._parse_and_cache(doc_id)
             producers = snapshot.get('producers') or {}
             return [self._dict_to_block({**b, **snapshot.get('layout', {}).get(b['block_id'], {}), 'provenance': b.get('provenance') or producers.get(b['block_id'])}) for b in cached]
         if self._layout_parser is None and self._parser_registry is None:
@@ -147,6 +150,8 @@ class DocumentExtractionService:
         """Cache-only verified read; never parse or start OCR/model work."""
         rows = self._cache.get_blocks(doc_id, _BLOCK_PIPELINE_VERSION) or []
         snapshot = block_source_snapshot.read(self._cache, doc_id, rows)
+        if snapshot.get("parser_identity") and not self._cached_parser_current(doc_id, snapshot):
+            raise ValueError("The source parser changed. Reprocess the source before selecting text.")
         path, _ = self._resolve_source(doc_id)
         if not path or file_sha256(path) != snapshot['source_hash']:
             raise ValueError('The source changed after extraction. Reprocess it before selecting a passage.')
@@ -382,7 +387,9 @@ class DocumentExtractionService:
     # ------------------------------------------------------------------
 
     def _parse_and_cache(self, doc_id: str) -> List[DocumentBlock]:
-        path, source_type = self._resolve_source(doc_id)
+        source = self._parser_source(doc_id)
+        path, source_type = ((source["path"], source.get("source_type")) if source
+                             else self._resolve_source(doc_id))
         if not path:
             return []
         parser = None
@@ -399,7 +406,8 @@ class DocumentExtractionService:
             return []
         try:
             source_hash = file_sha256(path)
-            blocks = parser(path, doc_id)
+            override = self._source_parser(source)
+            blocks = override[2](path, doc_id, source) if override else parser(path, doc_id)
             sections, blocks = prepare_blocks(
                 blocks, self._normalizer, self._semantic_block_service,
                 self._section_structure_extractor,
@@ -411,7 +419,8 @@ class DocumentExtractionService:
                 doc_id, rows,
                 _BLOCK_PIPELINE_VERSION,
             )
-            block_source_snapshot.store(self._cache, doc_id, rows, source_hash)
+            block_source_snapshot.store(self._cache, doc_id, rows, source_hash,
+                                        self.source_parser_identity(source) if override else "")
             if sections:
                 self._cache.set(
                     doc_id, "section_structure", _EXTRACTOR_VERSIONS["section_structure"], "sections",
@@ -428,6 +437,25 @@ class DocumentExtractionService:
                 ExtractionPayload(doc_id=doc_id, error=str(exc)),
             )
             return []
+
+    def _parser_source(self, doc_id):
+        lookup = getattr(self._pm, "get_source_record", None)
+        source = lookup(doc_id) if lookup else None
+        by_path = getattr(self._pm, "get_source_record_by_path", None)
+        return source or (by_path(doc_id) if by_path else None) or {}
+
+    def _source_parser(self, source):
+        lookup = getattr(self._parser_registry, "source_parser", None)
+        return lookup(source) if lookup else None
+
+    def _cached_parser_current(self, doc_id, snapshot):
+        return snapshot["parser_identity"] == self.source_parser_identity(self._parser_source(doc_id))
+
+    def source_parser_identity(self, source):
+        selected = self._source_parser(source)
+        if selected:
+            return f"{source['metadata']['document_parser']}@{selected[1]}"
+        return ""
 
     def _extract_and_cache_citations(
         self, doc_id: str, blocks: List[DocumentBlock]
@@ -664,7 +692,8 @@ class DocumentExtractionService:
     @staticmethod
     def _dict_to_citation_index(d: Dict[str, Any], doc_id: str) -> CitationIndex:
         from core.models.extraction_models import (
-            BibliographyEntry, CitationIndex as CI, CitationMatch, InTextCitation,
+            BibliographyEntry, CitationIndex as CI, CitationMatch,
+            CitationResolution, InTextCitation,
         )
         try:
             return CI(
@@ -679,6 +708,10 @@ class DocumentExtractionService:
                 ],
                 citation_matches=[
                     CitationMatch(**m) for m in d.get("citation_matches", [])
+                ],
+                citation_resolutions=[
+                    CitationResolution(**row)
+                    for row in d.get("citation_resolutions", [])
                 ],
                 unmatched_bib_entry_ids=d.get("unmatched_bib_entry_ids", []),
                 unmatched_in_text_ids=d.get("unmatched_in_text_ids", []),

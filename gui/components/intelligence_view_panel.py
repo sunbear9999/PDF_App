@@ -51,8 +51,11 @@ class IntelligenceViewPanel(QWidget):
             iconize(action, PANEL_ICONS.get(label, ""), label, PANEL_TIPS.get(method, label))
             action.setToolTip(action.toolTip() or PANEL_TIPS.get(method, label))
         if view_id in {"entities", "artifacts"}:
-            for key,label in (("merge","Merge selected…"),("never_merge","Keep separate…"),("subgroup","Group under…"),("split","Split mentions…")):
+            for key,label in (("merge","Merge selected…"),("never_merge","Keep separate…"),("subgroup","Group under…"),("split","Split mentions…"),
+                              ("research_focus","★ Research focus"),("aliases","✎ Aliases…"),("todo","☐ To-do")):
                 self._action(actions,label,"intelligence.entity_"+key,getattr(self,"entity_"+key))
+            from gui.components.todo_add import register_selection_provider
+            register_selection_provider(self, lambda c=weakref.ref(controller): c() and c()._entity_todo_selection())
         self._action(actions, "Expand inspector…", "intelligence.expand_inspector", self.expand_inspector)
         if view_id in {"entities", "citations"}:
             self._action(actions, "Browse all occurrences…", "intelligence.browse_occurrences", self.browse_occurrences)
@@ -76,6 +79,7 @@ class IntelligenceViewPanel(QWidget):
         self.splitter = QSplitter(Qt.Orientation.Vertical, self)
         self.splitter.setChildrenCollapsible(False)
         self.tree = self._artifact_tree(view_id, self.splitter)
+        self._attach_send(view_id, controller, actions)
         if view_id == 'timeline':
             self._timeline_tree()
         self.inspector = ArtifactInspector(self.splitter, app_context=self.ctx)
@@ -249,6 +253,38 @@ class IntelligenceViewPanel(QWidget):
         tree.currentItemChanged.connect(lambda item, previous: self._call("_show_raw", item, previous))
         return tree
 
+    def _attach_send(self, view_id, controller, toolbar):
+        """Right-click → Send to Workspace, plus toolbar buttons (Entities, Claims, Explore, Graph)."""
+        from gui.components.send_to_workspace import SEND_VIEWS, attach_to_tree
+        if view_id not in SEND_VIEWS:
+            return
+        reference = weakref.ref(controller)
+
+        def rows():
+            owner = reference()
+            return owner._selected_rows(view_id) if owner is not None and hasattr(owner, "_selected_rows") else []
+
+        def status(text):
+            owner = reference()
+            label = getattr(owner, "nav_status", None) if owner is not None else None
+            if label is not None:
+                label.setText(text)
+        self.workspace_sender = attach_to_tree(self.ctx, self.tree, rows, status)
+        self._action(toolbar, "➜ Send to Workspace", "intelligence.send_to_workspace", self.send_to_workspace)
+        self._action(toolbar, "➜ With evidence", "intelligence.send_with_evidence", self.send_with_evidence)
+        if view_id == "entities":
+            self._action(toolbar, "Choose for workspace…", "intelligence.pick_for_workspace", self.pick_for_workspace)
+
+    def send_to_workspace(self):
+        self.workspace_sender.send()
+
+    def send_with_evidence(self):
+        self.workspace_sender.send(with_evidence=True)
+
+    def pick_for_workspace(self):
+        from gui.components.dialogs.workspace_entity_picker import open_entity_picker
+        open_entity_picker(self.ctx, self.window())
+
     def _call(self, name, *arguments):
         controller = self._controller()
         if controller is not None:
@@ -282,3 +318,12 @@ class IntelligenceViewPanel(QWidget):
 
     def entity_split(self):
         self._call("_split_entity_mentions")
+
+    def entity_research_focus(self):
+        self._call("_toggle_research_focus")
+
+    def entity_aliases(self):
+        self._call("_edit_entity_aliases")
+
+    def entity_todo(self):
+        self._call("_add_entities_to_todo")

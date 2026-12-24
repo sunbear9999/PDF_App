@@ -77,6 +77,7 @@ def _discover_plugins(plugins_dir: str) -> Dict[str, PapyrusPlugin]:
 
         except Exception as exc:
             print(f"[PluginLoader] Failed to load plugin '{entry}': {exc}")
+            _notify_failure(entry, exc)
 
     return discovered
 
@@ -184,6 +185,13 @@ def scan_plugin_dirs() -> List[Dict]:
     return results
 
 
+def _notify_failure(name: str, exc: Exception) -> None:
+    """Toast (held until the window opens) so a broken plugin is not silently missing."""
+    from core.services.notifications import notify
+    notify(f"Plugin “{name}” failed to load: {exc}", "error", key=f"plugin_failed.{name}",
+           can_silence=True, title="Plugin problem")
+
+
 def load_plugins(core: "PapyrusCore") -> List[PapyrusPlugin]:
     """
     Discover, sort by dependency, and register all plugins.
@@ -220,6 +228,7 @@ def load_plugins(core: "PapyrusCore") -> List[PapyrusPlugin]:
         ordered = _topological_sort(discovered)
     except PluginLoadError as exc:
         print(f"[PluginLoader] {exc}")
+        _notify_failure("Plugins", exc)
         return []
 
     loaded: List[PapyrusPlugin] = []
@@ -257,6 +266,7 @@ def load_plugins(core: "PapyrusCore") -> List[PapyrusPlugin]:
         except Exception as exc:
             print(f"[PluginLoader] Failed to register plugin '{instance.plugin_id}': {exc}")
             api._cleanup()
+            _notify_failure(getattr(instance, "name", "") or instance.plugin_id, exc)
 
     return loaded
 

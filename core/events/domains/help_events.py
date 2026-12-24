@@ -7,6 +7,7 @@ from .base import BasePayload
 class HelpIntent(Enum):
     SHOW_CENTER = auto()      # Open the searchable Help Center
     SHOW_TOPIC = auto()       # Open Help Center scrolled to a specific topic
+    SHOW_WALKTHROUGH = auto() # Open the non-modal Guided Research Walkthrough dock
     START_TUTORIAL = auto()   # Begin an interactive tutorial by ID
     STOP_TUTORIAL = auto()    # Cancel the running tutorial
     SHOW_WHATS_THIS = auto()  # Toggle What's This? cursor mode
@@ -22,6 +23,7 @@ class HelpPayload(BasePayload):
     tutorial_id: str = ""
     dock_id: str = ""
     tab_index: int = 0
+    view_id: str = ""
     data: Dict[str, Any] = field(default_factory=dict)
 
 

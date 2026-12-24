@@ -1,4 +1,6 @@
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QFormLayout, QLineEdit, QCheckBox, QComboBox, QSpinBox, QDoubleSpinBox, QTextEdit
+from html import escape
+from urllib.parse import urlsplit
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QFormLayout, QLineEdit, QCheckBox, QComboBox, QSpinBox, QDoubleSpinBox, QTextEdit, QLabel
 from gui.base.core import ThemedMixin
 
 class SchemaFormBuilder(QWidget, ThemedMixin):
@@ -33,7 +35,7 @@ class SchemaFormBuilder(QWidget, ThemedMixin):
             elif f_type == "boolean":
                 widget = QCheckBox()
                 widget.setChecked(bool(default))
-            elif f_type in ("number", "integer", "float"):
+            elif f_type in ("number", "integer", "int", "float"):
                 widget = QDoubleSpinBox() if (f_type == "float" or isinstance(default, float)) else QSpinBox()
                 widget.setRange(field.get("min", -999999), field.get("max", 999999))
                 widget.setValue(default if default else 0)
@@ -44,12 +46,29 @@ class SchemaFormBuilder(QWidget, ThemedMixin):
             else:
                 widget = QLineEdit()
                 widget.setText(str(default))
+                widget.setPlaceholderText(str(field.get("placeholder", "")))
+                if f_type == "password":
+                    widget.setEchoMode(QLineEdit.EchoMode.Password)
 
             self.field_widgets[key] = widget
 
             # Subtly style the labels
             self.form_layout.addRow(f"<span style='font-size:13px; font-weight:600;'>{label}:</span>", widget)
             self._style_widget(widget)
+            self._add_field_help(field)
+
+    def _add_field_help(self, field):
+        description = str(field.get("description") or "")
+        links = [f'<a href="{escape(url, quote=True)}">{escape(title)}</a>'
+                 for title, url in field.get("links", ())
+                 if urlsplit(url).scheme == "https" and urlsplit(url).netloc]
+        if description or links:
+            parts = [escape(description)] if description else []
+            parts.extend(links)
+            label = QLabel("<br>".join(parts), self)
+            label.setWordWrap(True)
+            label.setOpenExternalLinks(True)
+            self.form_layout.addRow("", label)
 
     def _style_widget(self, widget):
         if isinstance(widget, QCheckBox):

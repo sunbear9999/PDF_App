@@ -5,6 +5,7 @@ explicitly marked; their vector IDs are never advertised as canonical artifact I
 """
 from core.models.intelligence_models import RetrievalPlan, RetrievalResult, SourceScope
 from core.services.intelligence.vector_filters import metadata_matches, vector_where
+from core.services.intelligence.vector_similarity import query_embedding
 
 
 class LegacyRetrievalAdapter:
@@ -23,7 +24,7 @@ class LegacyRetrievalAdapter:
         if not manager or not getattr(manager, "ai_enabled", False):
             return []
         try:
-            embedding = manager.get_embedding(plan.query)
+            embedding = query_embedding(manager, plan.query)
             if hasattr(manager, "query_by_raw_embedding"):
                 raw = manager.query_by_raw_embedding(embedding, n_results=plan.max_results,
                     allowed_docs=[*plan.source_scope.source_paths, *plan.source_scope.display_names],

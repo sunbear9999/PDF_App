@@ -9,14 +9,16 @@ from __future__ import annotations
 import logging
 from collections import Counter
 from dataclasses import dataclass, field
+from itertools import islice
 from typing import Any, Callable, Dict, List
 
 from core.models.intelligence_models import ArtifactRecord, EntityMention, ProcessingStage
 from core.models.producer_models import ProducerIdentity, deterministic
 from core.services.intelligence.entities.retirement import retain_failed_group
 
-RESOLUTION_IDENTITY = deterministic("entity_resolution", "3.2")
+RESOLUTION_IDENTITY = deterministic("entity_resolution", "3.3")
 EDGE_VERSION = "2.0"
+PUBLICATION_BATCH = 128
 
 
 @dataclass
@@ -25,6 +27,7 @@ class PublishResult:
     canonical_ids: Dict[tuple, str] = field(default_factory=dict)
     rebuild: Dict[str, tuple] = field(default_factory=dict)
     cancelled: bool = False
+    displaced: set[str] = field(default_factory=set)
 
 
 def canonical_entity_id(entity_type: str, normalized_key: str) -> str:
@@ -44,9 +47,11 @@ def group_mentions(mentions: List[EntityMention]) -> Dict[tuple, List[EntityMent
 
 
 class MentionPublisher:
-    def __init__(self, artifact_service: Any, identities: Dict[str, ProducerIdentity], source: Dict[str, Any]) -> None:
+    def __init__(self, artifact_service: Any, identities: Dict[str, ProducerIdentity],
+                 source: Dict[str, Any], *, connection=None) -> None:
         self.service = artifact_service
         self.db = artifact_service.db
+        self.connection = connection if connection is not None else self.db.manager._conn
         self.identities = identities
         self.source_id = source.get("id") or source.get("source_id") or ""
         self.path = source.get("path") or self.source_id
@@ -58,41 +63,70 @@ class MentionPublisher:
         """``stage`` owns the mentions: each stage retires only its own."""
         self.stage = stage
         result = PublishResult()
-        for (entity_type, key), group in group_mentions(mentions).items():
+        groups = group_mentions(mentions)
+        stream = ((key, mention, i == len(group) - 1)
+                  for key, group in groups.items() for i, mention in enumerate(group))
+        touched, invalid = set(), set()
+        while batch := list(islice(stream, PUBLICATION_BATCH)):
             if cancel_check():
                 result.cancelled = True
                 return result
-            try:
-                group_id = self.db.resolve_entity_alias(entity_type, key) or canonical_entity_id(entity_type, key)
-            except ValueError:
-                logging.getLogger(__name__).exception("Invalid entity alias for %s", key)
-                result.written.extend(retain_failed_group(previous, entity_type, key))
-                continue
-            result.canonical_ids[(entity_type, key)] = group_id
-            touched = {self._publish_mention(mention, group_id, result.written) for mention in group}
-            for canonical_id in sorted(touched or {group_id}):
-                result.rebuild[canonical_id] = (entity_type, key)
-                result.written.append(canonical_id)
+            with self.db.entity_publication_batch(self.connection):
+                self._publish_batch(batch, previous, result, touched, invalid)
         return result
 
-    def _publish_mention(self, mention: EntityMention, group_id: str, written: List[str]) -> str:
+    def _publish_batch(self, batch, previous, result, touched, invalid):
+        evidence = self.db.existing_artifact_ids({
+            key for _, mention, _ in batch if (key := mention.metadata.get("evidence_artifact_id"))
+        })
+        for group_key, mention, last in batch:
+            if group_key in invalid:
+                continue
+            if group_key not in result.canonical_ids:
+                try:
+                    result.canonical_ids[group_key] = (
+                        self.db.resolve_entity_alias(*group_key) or canonical_entity_id(*group_key)
+                    )
+                except ValueError:
+                    logging.getLogger(__name__).exception("Invalid entity alias for %s", group_key)
+                    result.written.extend(retain_failed_group(previous, *group_key))
+                    invalid.add(group_key)
+                    continue
+            canonical = self._publish_mention(mention, result.canonical_ids[group_key], previous,
+                                              result, evidence)
+            touched.add(canonical)
+            if last:
+                for identity in sorted(touched):
+                    result.rebuild[identity] = group_key
+                    result.written.append(identity)
+                touched.clear()
+
+    def _publish_mention(self, mention, group_id, previous, result, evidence) -> str:
         prospective = ArtifactRecord.stable_id(self.source_id, "entity_mention", "entity_mentions", mention_ref(mention))
         # A user split is mention-specific; its destination must not leak to the group.
         canonical_id = self.db.resolve_entity_mention_parent(prospective) or group_id
         mention.metadata["canonical_artifact_id"] = canonical_id
         mention_id = self.write_mention(mention, canonical_id)
         if mention_id:
-            written.append(mention_id)
-            self._link(mention, mention_id, canonical_id)
+            result.written.append(mention_id)
+            old_parent = (previous.get(mention_id) or {}).get("parent_artifact_id")
+            if old_parent and old_parent != canonical_id:
+                # The guarded upsert may have retained a reviewed destination.
+                saved = self.db.get_artifact(mention_id) or {}
+                canonical_id = saved.get("parent_artifact_id") or canonical_id
+                mention.metadata["canonical_artifact_id"] = canonical_id
+                if old_parent != canonical_id:
+                    result.displaced.add(old_parent)
+            self._link(mention, mention_id, canonical_id, evidence)
         return canonical_id
 
-    def _link(self, mention: EntityMention, mention_id: str, canonical_id: str) -> None:
+    def _link(self, mention, mention_id, canonical_id, existing_evidence) -> None:
         evidence_id = mention.metadata.get("evidence_artifact_id")
         evidence = [evidence_id] if evidence_id else []
         self.service.link_artifacts(mention_id, canonical_id, "mention_of", confidence=mention.confidence,
                                     created_by=mention.extractor_id, evidence_artifact_ids=evidence,
                                     producer_version=EDGE_VERSION)
-        if evidence_id and self.db.get_artifact(evidence_id):
+        if evidence_id in existing_evidence:
             self.service.link_artifacts(canonical_id, evidence_id, "mentioned_in", confidence=mention.confidence,
                                         created_by=mention.extractor_id, evidence_artifact_ids=[evidence_id],
                                         producer_version=EDGE_VERSION)
@@ -153,3 +187,12 @@ def rebuild_canonical(db: Any, canonical_id: str, entity_type: str, key: str) ->
         confidence=max((float(row.get("confidence") or 0.0) for row in rows), default=0.7),
         extractor_name="entity_pipeline", extractor_version="2.0",
     )))
+
+
+def rebuild_published(db, rebuild, connection, refresh=rebuild_canonical):
+    """Finish counts for published moves even if the producer is now cancelled."""
+    pending = iter(rebuild.items())
+    while batch := list(islice(pending, PUBLICATION_BATCH)):
+        with db.entity_publication_batch(connection):
+            for identity, (kind, key) in batch:
+                refresh(db, identity, kind, key)

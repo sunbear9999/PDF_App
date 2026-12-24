@@ -109,10 +109,9 @@ class DocumentIngestionTask(QRunnable):
     @Slot()
     def run(self):
         try:
-            self._status(f"Indexing '{self.doc_name}'...", 4000)
-            if self.llm_manager and getattr(self.llm_manager, "ai_enabled", False):
-                self.llm_manager.index_documents([self.path])
-
+            # Vectors come from the Intelligence "Embeddings" stage the scheduler queues for
+            # this source; ingestion itself never embeds.
+            self._status(f"Reading '{self.doc_name}'...", 4000)
             pages = self._load_pages()
             full_text = "\f".join(page.text for page in pages)
             self._page_offsets = self._compute_page_offsets(pages)
@@ -135,7 +134,8 @@ class DocumentIngestionTask(QRunnable):
             self._status(f"Finished processing '{self.doc_name}'.", 4000)
         except Exception as e:
             print(f"[Ingestion Service] Failed to process {self.path}: {e}")
-            self._status(f"Failed to process '{self.doc_name}'.", 5000)
+            from core.services.notifications import notify
+            notify(f"Failed to process “{self.doc_name}”: {e}", "error", key=f"ingestion_failed.{self.path}")
 
     def _load_pages(self) -> List[PageText]:
         # Phase 1 adapter: use shared blocks when DocumentExtractionService is available

@@ -98,6 +98,18 @@ class ProcessRegistry(QObject):
             
         return job
 
+    def promote_pending(self, job_id, priority):
+        """Raise the priority of an existing queued job on the registry's Qt thread."""
+        for job in self.pending_queue:
+            if job.id == job_id and priority < job.priority:
+                job.priority = priority
+                self.pending_queue.sort(key=lambda item: item.priority)
+                self.job_updated.emit(job)
+                self.queue_updated.emit()
+                self._process_next()
+                return True
+        return False
+
     def update_job_progress(self, job_id, current=None, total=None, message=None):
         job = self._find_job(job_id)
         if not job:

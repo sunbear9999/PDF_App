@@ -67,6 +67,9 @@ def compile_filters(query, families, alias="a"):
     if query.source_tags:
         clauses.append(f"{alias}.source_id IN ({SOURCE_TAG_SQL})")
         params.append(json.dumps(list(query.source_tags)))
+    if query.research_focus:
+        clauses.append(f"({_focus_sql(alias)}) IN ({','.join('?' for _ in query.research_focus)})")
+        params.extend(query.research_focus)
     if query.exclude_artifact_ids:
         clauses.append(f"{alias}.artifact_id NOT IN (SELECT value FROM json_each(?))")
         params.append(json.dumps(query.exclude_artifact_ids))
@@ -81,6 +84,12 @@ def compile_filters(query, families, alias="a"):
     if query.current_only:
         clauses.extend(_eligibility_clauses(alias))
     return clauses, params
+
+
+def _focus_sql(alias="a"):
+    """'focus' for an entity the user marked as a research focus, else 'other'."""
+    from core.db.research_focus_queries import FOCUS_IDS_SQL
+    return f"CASE WHEN {alias}.artifact_id IN ({FOCUS_IDS_SQL}) THEN 'focus' ELSE 'other' END"
 
 
 def _eligibility_clauses(alias):
@@ -214,6 +223,7 @@ def page(db, query, columns, families, mode="artifacts", extra_filters=None):
                 item["metadata"] = {**item["metadata"], "cited_entry": cited[item["artifact_id"]]}
         from core.services.intelligence.entity_hierarchy import hydrate
         hydrate(db, items, columns)
+    _mark_focuses(db, items)
     if revision != revision_token(db):
         return {"items": [], "next_cursor": "", "invalidated": True, "reason": "Artifacts changed during the read; refresh."}
     cursor = ""
@@ -244,6 +254,12 @@ def _alpha_key(row):
 _DATE_SQL = "COALESCE(NULLIF(json_extract(a.metadata_json, '$.normalized_date'),''), NULLIF(a.normalized_text,''), '9999')"
 _MENTIONS_SQL = "CAST(COALESCE(json_extract(a.metadata_json, '$.mention_count'),0) AS INTEGER)"
 _ALPHA_SQL = "LOWER(COALESCE(a.exact_text,''))"
+FOCUS_BONUS = 1_000_000_000          # focuses first, then by mentions, as one sortable number
+_FOCUS_FIRST_SQL = f"((CASE WHEN ({_focus_sql()})='focus' THEN {FOCUS_BONUS} ELSE 0 END) + {_MENTIONS_SQL})"
+
+
+def _focus_first_key(row):
+    return (FOCUS_BONUS if (row.get("metadata") or {}).get("research_focus") else 0) + _mentions_key(row)
 # order_by -> (sort expression, descending, the row's sort value for the cursor).
 # Mention sorts use the project-wide count stored on the canonical entity, so the
 # order is stable; the count shown next to each row is the one for the chosen scope.
@@ -255,6 +271,7 @@ ORDERINGS = {
     "alpha": (_ALPHA_SQL, False, _alpha_key),
     "alpha_desc": (_ALPHA_SQL, True, _alpha_key),
     "confidence_desc": ("COALESCE(a.confidence,0)", True, lambda row: float(row.get("confidence") or 0)),
+    "focus_first": (_FOCUS_FIRST_SQL, True, _focus_first_key),
 }
 
 
@@ -310,6 +327,7 @@ FACET_FIELDS = {
     "review_state": ("a.review_state", ("review_states",)),
     "argument_role": ("COALESCE(json_extract(a.metadata_json, '$.argument_role'), "
                       "json_extract(a.metadata_json, '$.class_label'), '')", ("argument_roles",)),
+    "research_focus": (_focus_sql(), ("research_focus",)),
 }
 MAX_FACETS = 200
 # Sources carrying any of the given document tags (doc_tags is keyed by the source's path).
@@ -401,9 +419,10 @@ def entity_contexts(db, entity_ids, query, columns, families, limit):
         return []
     clauses, params = compile_filters(query, families)
     mentions, mention_params = compile_filters(_mention_query(query, entity_ids), families, "m")
-    clauses.append("EXISTS (SELECT 1 FROM intelligence_artifacts m WHERE "
-                   "json_extract(m.metadata_json, '$.evidence_artifact_id')=a.artifact_id AND "
-                   + " AND ".join(mentions) + ")")
+    # Uncorrelated IN: the entity's mentions are read once. A correlated EXISTS made SQLite
+    # rescan every mention for each candidate sentence (minutes on a 40k-artifact project).
+    clauses.append("a.artifact_id IN (SELECT json_extract(m.metadata_json, '$.evidence_artifact_id') "
+                   "FROM intelligence_artifacts m WHERE " + " AND ".join(mentions) + ")")
     qualified = ", ".join(f"a.{name.strip()}" for name in columns.split(","))
     rows = db._conn.execute(
         f"SELECT {qualified} FROM intelligence_artifacts a WHERE {' AND '.join(clauses)} "
@@ -411,3 +430,16 @@ def entity_contexts(db, entity_ids, query, columns, families, limit):
         (*params, *mention_params, max(1, int(limit))),
     ).fetchall()
     return [db._artifact_row_to_dict(row) for row in rows]
+
+
+def _mark_focuses(db, items):
+    """``metadata.research_focus`` on entities the user starred (read at page time, never stored)."""
+    ids = [item["artifact_id"] for item in items]
+    if not ids:
+        return
+    from core.db.research_focus_queries import FOCUS_IDS_SQL
+    rows = db._conn.execute(f"SELECT value FROM json_each(?) WHERE value IN ({FOCUS_IDS_SQL})", (json.dumps(ids),)).fetchall()
+    focused = {row[0] for row in rows}
+    for item in items:
+        if item["artifact_id"] in focused:
+            item["metadata"] = {**item["metadata"], "research_focus": True}

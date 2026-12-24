@@ -5,6 +5,7 @@ from PySide6.QtWidgets import QGraphicsPixmapItem
 from collections import OrderedDict
 from core.events.domains.intelligence_events import IntelligenceEvent
 from gui.components.artifact_tasks import ArtifactTaskRunner
+from core.services.notifications import notify
 
 MAX_CACHED_PAGES = 12
 MAX_REQUEST_PAGES = 8
@@ -15,6 +16,7 @@ class ProjectHighlightLayer(QObject):
         super().__init__(viewer)
         self.viewer, self.ctx = viewer, app_context
         self.rows, self.items, self.pending = OrderedDict(), {}, set()
+        self.hits = {}  # page -> [{highlight_id, rects (PDF points), color, preview}] for click and hover
         self.path, self.request_path, self.request_pages = "", "", []
         self.runner = ArtifactTaskRunner(app_context, self, service_name="reference_note_service")
         self.runner.completed.connect(self._completed)
@@ -36,6 +38,7 @@ class ProjectHighlightLayer(QObject):
         for page in list(self.items):
             self._remove(page)
         self.rows.clear()
+        self.hits.clear()
         self.pending.clear()
         self.path = ""
 
@@ -58,11 +61,23 @@ class ProjectHighlightLayer(QObject):
             item.setScale(row['width'] * self.viewer.base_zoom / pixmap.width())
             item.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
             item.setZValue(20)
-            item.setToolTip('Linked notes saved in this project; inspect individual notes in Notes')
             self.items[page].append(item)
         while len(self.rows) > MAX_CACHED_PAGES:
             oldest, _ = self.rows.popitem(last=False)
+            self.hits.pop(oldest, None)
             self._remove(oldest)
+
+    def hits_at(self, page, x, y, slack=1.0):
+        """Notes under a PDF point on ``page``, smallest highlight first; cost is the rects on that page."""
+        found = {}
+        for hit in self.hits.get(page, ()):
+            rects = hit.get("rects") or []
+            if any(r[0] - slack <= x <= r[2] + slack and r[1] - slack <= y <= r[3] + slack for r in rects if len(r) >= 4):
+                area = sum(abs((r[2] - r[0]) * (r[3] - r[1])) for r in rects if len(r) >= 4)
+                key = hit.get("highlight_id")
+                if key and (key not in found or area < found[key][0]):
+                    found[key] = (area, hit)
+        return [hit for _, hit in sorted(found.values(), key=lambda pair: pair[0])]
 
     def _remove(self, page):
         for item in self.items.pop(page, []):
@@ -84,8 +99,10 @@ class ProjectHighlightLayer(QObject):
             return
         for page in self.request_pages:
             self.rows[page] = []
+            self.hits[page] = []
         for row in self.runner.result or []:
             self.rows.setdefault(row["page"], []).append(row)
+            self.hits.setdefault(row["page"], []).extend(row.get("hits") or [])
         for page in self.request_pages:
             pixmaps = getattr(self.viewer, "page_pixmaps", [])
             if page < len(pixmaps) and pixmaps[page] is not None:
@@ -100,6 +117,7 @@ class ProjectHighlightLayer(QObject):
             pages = set(self.rows) | set(self.request_pages) | self.pending
             self.runner.cancel()
             self.rows.clear()
+            self.hits.clear()
             for page in pages:
                 self._remove(page)
                 self.pending.add(page)
@@ -108,4 +126,4 @@ class ProjectHighlightLayer(QObject):
     def _failed(self, error):
         bus = getattr(self.ctx, "bus", None)
         if bus is not None:
-            bus.status_message_requested.emit(f"Project highlights could not load: {error}", 6000)
+            notify(f"Project highlights could not load: {error}", "warning", key="project_highlights_failed")
