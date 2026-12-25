@@ -1,5 +1,6 @@
 # gui/components/search_bar_widget.py
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QComboBox, QCheckBox, QSizePolicy
+from gui.icons import with_icon
 
 class SearchBarWidget(QFrame):
     def __init__(self, parent=None):
@@ -16,14 +17,14 @@ class SearchBarWidget(QFrame):
         
         self.hit_label = QLabel("0 / 0")
         
-        self.btn_prev = QPushButton("▲")
-        self.btn_next = QPushButton("▼")
+        self.btn_prev = with_icon(QPushButton(""), "up")
+        self.btn_next = with_icon(QPushButton(""), "move_down")
         
         self.scope_combo = QComboBox()
         self.scope_combo.addItems(["Current PDF", "Entire Project"])
         self.scope_combo.setMinimumWidth(105)
         
-        self.btn_close = QPushButton("✖")
+        self.btn_close = with_icon(QPushButton(""), "close")
         
         layout.addWidget(self.search_input, 1)
         layout.addWidget(self.chk_match_case)

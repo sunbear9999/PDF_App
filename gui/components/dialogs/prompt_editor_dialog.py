@@ -1,3 +1,4 @@
+from gui.theme.fonts import mono_css
 from PySide6.QtWidgets import (
     QDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton,
     QTextEdit, QVBoxLayout, QTreeWidget, QTreeWidgetItem, QSplitter,
@@ -5,6 +6,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QTimer
 from core.events.domains.metadata_events import PromptIntent, PromptPayload
+from gui.icons import add_item, with_icon
 class PromptEditorDialog(QDialog):
     def __init__(self, prompt_manager, parent=None, app_context=None, trace_id=None, trace_record=None):
         super().__init__(parent)
@@ -44,10 +46,10 @@ class PromptEditorDialog(QDialog):
         main_layout.setContentsMargins(16, 16, 16, 16)
 
         # --- WARNING BANNER ---
-        self.warning_label = QLabel(
-            "<b>⚠️ WARNING:</b> Changing system prompts may alter AI output formatting. "
+        self.warning_label = with_icon(QLabel(
+            "<b>WARNING:</b> Changing system prompts may alter AI output formatting. "
             "If modifying a tool's prompt, ensure any JSON output instructions remain intact."
-        )
+        ), "warning")
         self.warning_label.setWordWrap(True)
         self.warning_label.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         self.warning_label.setStyleSheet(f"""
@@ -69,12 +71,9 @@ class PromptEditorDialog(QDialog):
 
         # View Mode Switcher
         self.view_mode_combo = QComboBox()
-        self.view_mode_combo.addItems([
-            "📂 View by Category",
-            "🗺️ View by Blueprint Pipeline",
-            "📊 View by Analysis Mode",
-            "🧩 View by Widget",
-        ])
+        for name, label in (("folder_open", "View by Category"), ("mapping", "View by Blueprint Pipeline"),
+                            ("chart", "View by Analysis Mode"), ("puzzle", "View by Widget")):
+            add_item(self.view_mode_combo, name, label)
         self.view_mode_combo.currentIndexChanged.connect(self._on_view_mode_changed)
         left_layout.addWidget(self.view_mode_combo)
 
@@ -91,9 +90,9 @@ class PromptEditorDialog(QDialog):
 
         # Controls for Custom Prompts
         self.tree_btn_layout = QHBoxLayout()
-        self.btn_new = QPushButton("➕ New Prompt")
+        self.btn_new = with_icon(QPushButton("New Prompt"), "add")
         self.btn_new.clicked.connect(self._on_new_prompt)
-        self.btn_delete = QPushButton("🗑️ Delete")
+        self.btn_delete = with_icon(QPushButton("Delete"), "delete")
         self.btn_delete.clicked.connect(self._on_delete_prompt)
 
         self.tree_btn_layout.addWidget(self.btn_new)
@@ -119,10 +118,10 @@ class PromptEditorDialog(QDialog):
         button_layout = QHBoxLayout()
         button_layout.addStretch()
 
-        self.restore_button = QPushButton("🔄 Restore Default")
+        self.restore_button = with_icon(QPushButton("Restore Default"), "refresh")
         self.restore_button.clicked.connect(self._on_restore_default)
 
-        self.save_button = QPushButton("💾 Save Selection")
+        self.save_button = with_icon(QPushButton("Save Selection"), "save")
         self.save_button.clicked.connect(self._on_save)
 
         button_layout.addWidget(self.restore_button)
@@ -168,7 +167,7 @@ class PromptEditorDialog(QDialog):
             QTextEdit {{
                 background-color: {self.theme.get('bg_input')}; color: {self.theme.get('text_main')};
                 border: 1px solid {self.theme.get('border')}; border-radius: 6px;
-                font-family: monospace; font-size: 13px; padding: 12px; line-height: 1.4;
+                font-family: {mono_css()}; font-size: 13px; padding: 12px; line-height: 1.4;
             }}
             QPushButton {{
                 background-color: {self.theme.get('bg_panel')}; color: {self.theme.get('text_main')};
@@ -253,7 +252,7 @@ class PromptEditorDialog(QDialog):
         prompts_dict = self._get_prompts_dict()
         custom_keys = [k for k in prompts_dict.keys() if k not in tracked_keys]
         if custom_keys:
-            cat_item = QTreeWidgetItem(self.tree, ["🛠️ Custom Prompts"])
+            cat_item = with_icon(QTreeWidgetItem(self.tree, ["Custom Prompts"]), "tools")
             cat_item.setFlags(cat_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
             cat_item.setExpanded(True)
             for key in custom_keys:
@@ -276,14 +275,14 @@ class PromptEditorDialog(QDialog):
 
         prompt_usage = self.prompt_service.get_blueprint_prompt_usage(blueprint)
 
-        global_node = QTreeWidgetItem(self.tree, ["🌐 Master Runner (Global Context Injections)"])
+        global_node = with_icon(QTreeWidgetItem(self.tree, ["Master Runner (Global Context Injections)"]), "globe")
         global_node.setFlags(global_node.flags() & ~Qt.ItemFlag.ItemIsSelectable)
         global_node.setExpanded(True)
 
         used_global_prompts = prompt_usage["global_prompts"]
         if used_global_prompts:
             for p_key in used_global_prompts:
-                p_item = QTreeWidgetItem(global_node, [f"⚡ {p_key}"])
+                p_item = with_icon(QTreeWidgetItem(global_node, [f"{p_key}"]), "lightning")
                 p_item.setData(0, Qt.ItemDataRole.UserRole, p_key)
                 p_item.setForeground(0, Qt.GlobalColor.cyan)
         else:
@@ -291,18 +290,18 @@ class PromptEditorDialog(QDialog):
             empty_item.setFlags(empty_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
 
         for step_data in prompt_usage["steps"]:
-            step_title = f"⚙️ Step: {step_data['step_id']} ({step_data['step_type']})"
-            step_node = QTreeWidgetItem(self.tree, [step_title])
+            step_title = f"Step: {step_data['step_id']} ({step_data['step_type']})"
+            step_node = with_icon(QTreeWidgetItem(self.tree, [step_title]), "settings")
             step_node.setFlags(step_node.flags() & ~Qt.ItemFlag.ItemIsSelectable)
             step_node.setForeground(0, Qt.GlobalColor.lightGray)
             step_node.setExpanded(True)
 
             for p_key in step_data["explicit"]:
-                prompt_node = QTreeWidgetItem(step_node, [f"📝 {p_key}"])
+                prompt_node = with_icon(QTreeWidgetItem(step_node, [f"{p_key}"]), "note")
                 prompt_node.setData(0, Qt.ItemDataRole.UserRole, p_key)
 
             for p_key in step_data["implicit"]:
-                prompt_node = QTreeWidgetItem(step_node, [f"⚡ {p_key} (Auto-Injected)"])
+                prompt_node = with_icon(QTreeWidgetItem(step_node, [f"{p_key} (Auto-Injected)"]), "lightning")
                 prompt_node.setData(0, Qt.ItemDataRole.UserRole, p_key)
                 prompt_node.setForeground(0, Qt.GlobalColor.yellow)
 
@@ -371,7 +370,7 @@ class PromptEditorDialog(QDialog):
             return
 
         for row in usage_rows:
-            mode_node = QTreeWidgetItem(self.tree, [f"📊 {row['title']} via {row.get('blueprint', 'Document Analysis blueprint')}"])
+            mode_node = with_icon(QTreeWidgetItem(self.tree, [f"{row['title']} via {row.get('blueprint', 'Document Analysis blueprint')}"]), "chart")
             mode_node.setFlags(mode_node.flags() & ~Qt.ItemFlag.ItemIsSelectable)
             mode_node.setExpanded(True)
 
@@ -423,22 +422,22 @@ class PromptEditorDialog(QDialog):
             cat_item.setExpanded(True)
 
             for defn in defns:
-                widget_item = QTreeWidgetItem(cat_item, [f"{defn.icon}  {defn.label}"])
+                widget_item = with_icon(QTreeWidgetItem(cat_item, [""]), defn.icon, defn.label)
                 widget_item.setFlags(widget_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
                 widget_item.setExpanded(True)
 
                 if defn.description:
-                    desc_item = QTreeWidgetItem(widget_item, [f"ℹ️  {defn.description}"])
+                    desc_item = with_icon(QTreeWidgetItem(widget_item, [f"{defn.description}"]), "info")
                     desc_item.setFlags(desc_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
                     desc_item.setForeground(0, Qt.GlobalColor.gray)
 
                 if defn.prompt_key:
-                    prompt_item = QTreeWidgetItem(widget_item, [f"📝  {defn.prompt_key}"])
+                    prompt_item = with_icon(QTreeWidgetItem(widget_item, [f"{defn.prompt_key}"]), "note")
                     prompt_item.setData(0, Qt.ItemDataRole.UserRole, defn.prompt_key)
                     _added_keys.add(defn.prompt_key)
 
                     if defn.auto_citations:
-                        cite_item = QTreeWidgetItem(widget_item, ["⚡  Inline Citation Directive (auto-injected when RAG present)"])
+                        cite_item = with_icon(QTreeWidgetItem(widget_item, ["Inline Citation Directive (auto-injected when RAG present)"]), "lightning")
                         cite_item.setData(0, Qt.ItemDataRole.UserRole, "Inline Citation Directive")
                         cite_item.setForeground(0, Qt.GlobalColor.yellow)
 

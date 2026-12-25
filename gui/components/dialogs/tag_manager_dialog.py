@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
 from core.events.event_bus import EventBus
 from core.events.domains.metadata_events import TagEvent, TagEventPayload, TagIntent, TagPayload
 from gui.managers.dialog_manager import exec_as_modal, get_for_widget
+from gui.icons import with_icon
 
 class MassAssignDialog(QDialog):
     def __init__(self, tag_id, tag_name, all_pdfs, assigned_docs, parent=None):
@@ -101,10 +102,10 @@ class TagManagerDialog(QDialog):
         parent_row.addWidget(self.parent_combo, 1)
         parent_row.addWidget(self.btn_set_parent)
         assign_layout = QHBoxLayout()
-        self.btn_mass_assign = QPushButton("🏷️ Mass Assign / Remove Docs...")
+        self.btn_mass_assign = with_icon(QPushButton("Mass Assign / Remove Docs..."), "tag")
         self.btn_mass_assign.clicked.connect(self.open_mass_assign_dialog)
         self.btn_mass_assign.setEnabled(False)
-        self.btn_auto_tag = QPushButton("⚙️ Auto-tag Sources…")
+        self.btn_auto_tag = with_icon(QPushButton("Auto-tag Sources…"), "settings")
         self.btn_auto_tag.clicked.connect(self.open_auto_tag_dialog)
         self.btn_auto_tag.setEnabled(False)
         assign_layout.addWidget(self.btn_mass_assign)

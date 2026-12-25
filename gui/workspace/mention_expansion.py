@@ -19,6 +19,7 @@ from PySide6.QtCore import QObject, QPointF
 
 from core.models.ontology_model import EntityType as E
 from core.services.knowledge.workspace_send import MENTION_PAGE, PREVIEW_PREFIX, mention_relation, quote_for_mention
+from gui.icons import with_icon
 
 PAGE = MENTION_PAGE
 COLUMN_GAP = 80
@@ -50,13 +51,13 @@ def card_actions(node):
     if is_preview(node):
         kind = preview_kind(node)
         if kind == KIND_QUOTE:
-            return [("✓ Keep", ACTION_KEEP, "badge_for"), ("✕ Dismiss", ACTION_DISMISS, "badge_against")]
+            return [("Keep", ACTION_KEEP, "badge_for"), ("Dismiss", ACTION_DISMISS, "badge_against")]
         if kind == KIND_MORE:
             return [("Show 10 more", ACTION_MORE, "badge_neutral")]
         return []
     expansion = (getattr(node, "entity_state", {}) or {}).get("mention_expansion") or {}
     if expansion.get("shown"):
-        return [("✓ Keep all", ACTION_KEEP_ALL, "badge_for"), ("✕ Dismiss remaining", ACTION_DISMISS_ALL, "badge_against")]
+        return [("Keep all", ACTION_KEEP_ALL, "badge_for"), ("Dismiss remaining", ACTION_DISMISS_ALL, "badge_against")]
     return []
 
 
@@ -365,11 +366,11 @@ def add_menu_items(menu, view, node):
     """Node right-click entries."""
     if can_expand(node):
         expansion = MentionExpansion.for_view(view)
-        menu.addAction("🔍 Expand Mentions (10 at a time)").triggered.connect(lambda: expansion.expand(node))
+        with_icon(menu.addAction("Expand Mentions (10 at a time)"), "search").triggered.connect(lambda: expansion.expand(node))
         if previews_of(view, node.node_id):
-            menu.addAction("✓ Keep All Previews").triggered.connect(lambda: expansion.keep_all(node))
-            menu.addAction("✕ Dismiss Remaining Previews").triggered.connect(lambda: expansion.dismiss_all(node))
+            with_icon(menu.addAction("Keep All Previews"), "check").triggered.connect(lambda: expansion.keep_all(node))
+            with_icon(menu.addAction("Dismiss Remaining Previews"), "close").triggered.connect(lambda: expansion.dismiss_all(node))
     elif is_preview(node) and preview_kind(node) == KIND_QUOTE:
         expansion = MentionExpansion.for_view(view)
-        menu.addAction("✓ Keep Preview").triggered.connect(lambda: expansion.keep(node))
-        menu.addAction("✕ Dismiss Preview").triggered.connect(lambda: expansion.dismiss(node))
+        with_icon(menu.addAction("Keep Preview"), "check").triggered.connect(lambda: expansion.keep(node))
+        with_icon(menu.addAction("Dismiss Preview"), "close").triggered.connect(lambda: expansion.dismiss(node))

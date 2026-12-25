@@ -11,6 +11,7 @@ from typing import Any
 from core.events.domains.document_events import DocumentEvent, DocumentEventPayload, DocumentIntent, DocumentPayload, SourceEvent
 from core.events.domains.project_events import ProjectIntent, ProjectPayload
 from core.events.domains.workflow_events import WorkflowIntent, WorkflowPayload
+from core.utils import app_paths
 from core.models.workspace_models import EdgeModel, NodeModel, WorkspaceModel
 
 from .serialization import json_safe
@@ -530,7 +531,7 @@ class WebCommands:
 
     def cmd_tools__resolve_audio(self, payload):
         filename = Path(str(payload.get("filename") or "")).name
-        audio_dir = os.path.realpath(os.path.join(os.getcwd(), "audio"))
+        audio_dir = os.path.realpath(app_paths.audio_dir())
         path = os.path.realpath(os.path.join(audio_dir, filename))
         if not filename or os.path.commonpath([path, audio_dir]) != audio_dir or not os.path.isfile(path):
             raise FileNotFoundError("Generated audio was not found")

@@ -23,6 +23,8 @@ from PySide6.QtWidgets import (
 )
 
 from gui.components.artifact_tasks import ArtifactTaskRunner
+from gui.icons import with_icon
+from gui.utils.window_fit import fit_to_screen
 
 SERVICE = "todo_template_service"
 ORIGIN_BADGE = {"builtin": "Built-in", "user": "Yours"}
@@ -33,11 +35,11 @@ def _fill_tree(tree: QTreeWidget, nodes: List[Dict[str, Any]], root: str = "") -
     tree.clear()
     parent = tree.invisibleRootItem()
     if root:
-        parent = QTreeWidgetItem(tree, [f"☐ {root}"])
+        parent = with_icon(QTreeWidgetItem(tree, [f"{root}"]), "todo")
     def add(container, items):
         for node in items:
-            entry = QTreeWidgetItem(container, [f"☐ {node['title']}" + ("  ▶" if node.get("command") else "")
-                                                + ("  👁" if node.get("guide") else "")])
+            extras = [word for key, word in (("command", "opens the tool"), ("guide", "Show me")) if node.get(key)]
+            entry = with_icon(QTreeWidgetItem(container, [node["title"] + (f"  ({', '.join(extras)})" if extras else "")]), "todo")
             add(entry, node.get("children") or [])
     add(parent, nodes)
     tree.expandToDepth(1)
@@ -68,7 +70,7 @@ class StartPlanDialog(QDialog):
     def _build(self) -> None:
         layout = QVBoxLayout(self)
         intro = QLabel("Choose a plan, answer its blanks, and it is added to your To-do list as steps with "
-                       "sub-steps. ▶ buttons open the right tool; 👁 Show me highlights where to work.", self)
+                       "sub-steps. Buttons open the right tool; Show me highlights where to work.", self)
         intro.setWordWrap(True)
         layout.addWidget(intro)
         splitter = QSplitter(Qt.Orientation.Horizontal, self)
@@ -97,7 +99,7 @@ class StartPlanDialog(QDialog):
         self.delete_button.clicked.connect(self._delete)
         row.addWidget(self.delete_button)
         row.addStretch(1)
-        self.add_button = QPushButton("☐ Add to my To-do list", self)
+        self.add_button = with_icon(QPushButton("Add to my To-do list", self), "todo")
         self.add_button.setDefault(True)
         self.add_button.clicked.connect(self.apply)
         cancel = QPushButton("Cancel", self)
@@ -243,7 +245,7 @@ class SaveTemplateDialog(QDialog):
                 self.name.setText((result.get("items") or [{}])[0].get("title", "")[:80])
         elif operation == "save_template":
             _notify(self.ctx, f"Saved the template “{result.get('name', '')}”. Use it from Start a research plan; "
-                              "export it with Settings ▸ Import/Export.", "success", key="todo.template_saved")
+                              "export it with Settings → Import/Export.", "success", key="todo.template_saved")
             self.accept()
 
     def save(self) -> None:
@@ -268,7 +270,7 @@ def open_start_plan(app_context, parent: Optional[QWidget] = None, template_id: 
     factory = lambda: StartPlanDialog(app_context, parent, template_id)  # noqa: E731
     if manager is None:
         dialog = factory()
-        dialog.show()
+        fit_to_screen(dialog).show()
         return dialog
     return manager.show(StartPlanDialog, key="todo.start_plan", singleton=True, factory=factory)
 
@@ -281,7 +283,7 @@ def open_save_template(app_context, item_ids: List[str], list_id: str = "", pare
     factory = lambda: SaveTemplateDialog(app_context, item_ids, list_id, parent)  # noqa: E731
     if manager is None:
         dialog = factory()
-        dialog.show()
+        fit_to_screen(dialog).show()
         return dialog
     return manager.show(SaveTemplateDialog, key="todo.save_template", singleton=True, factory=factory)
 

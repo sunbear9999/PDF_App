@@ -1,9 +1,10 @@
 """Settings → Notifications: recent notices (in case a toast was missed) and hidden kinds."""
 from __future__ import annotations
 
-from PySide6.QtWidgets import QLabel, QListWidget, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
+from gui.icons import with_icon
 
-LEVEL_MARKS = {"info": "ℹ", "success": "✓", "warning": "⚠", "error": "✕"}
+LEVEL_MARKS = {"info": "info", "success": "check", "warning": "warning", "error": "close"}
 
 
 class NotificationsSettingsTab(QWidget):
@@ -37,7 +38,7 @@ class NotificationsSettingsTab(QWidget):
             return
         for item in reversed(self.service.history()):
             origin = "" if item.source in ("app", "legacy") else f" [{item.source}]"
-            self.recent.addItem(f"{LEVEL_MARKS.get(item.level, 'ℹ')} {item.message}{origin}")
+            self.recent.addItem(with_icon(QListWidgetItem(f"{item.message}{origin}"), LEVEL_MARKS.get(item.level, "info")))
         if not self.recent.count():
             self.recent.addItem("No notices yet this session.")
         keys = self.service.silenced_keys()

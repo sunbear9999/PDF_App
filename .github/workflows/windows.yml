@@ -1,0 +1,98 @@
+name: Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "0"            # like a user's computer: files opened without an encoding must still work
+  PAPYRUS_PRELOAD_AI: "0"
+  HF_HUB_DISABLE_TELEMETRY: "1"
+
+jobs:
+  tests:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt pytest httpx
+      - name: Tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONPATH: .
+        run: pytest -q --maxfail=60
+
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Check the open data files
+        run: python release/build_data.py --check
+
+      - name: Build the program
+        run: pyinstaller --clean --noconfirm main.spec
+
+      - name: Check the program before packing it
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\Papyrus\Papyrus.exe -ArgumentList '--self-check','selfcheck-build.json' -Wait -PassThru
+          if (Test-Path selfcheck-build.json) { Get-Content selfcheck-build.json }
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $version = python -c "from core.version import __version__; print(__version__)"
+          "VERSION=$version" >> $env:GITHUB_ENV
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=$version" release\windows\papyrus.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # An older version of the same program, to test an upgrade.
+          & $iscc "/DAppVersion=0.0.1" release\windows\papyrus.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Install, start, upgrade, uninstall
+        shell: pwsh
+        run: release\windows\test_installer.ps1 -Version $env:VERSION
+
+      - name: Checksum
+        shell: pwsh
+        run: |
+          Remove-Item dist\installer\PapyrusSetup-0.0.1.exe
+          Get-ChildItem dist\installer\*.exe | ForEach-Object {
+            "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Tee-Object dist\installer\SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PapyrusSetup
+          path: dist/installer/*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: checks
+          path: selfcheck-*.json
+          if-no-files-found: ignore

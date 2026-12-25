@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QLineEdit, QGroupBox, QPushButton, QDialogButtonBox, 
     QScrollArea, QWidget, QCheckBox, QMessageBox, QTabWidget, QSpinBox
 )
+from gui.icons import with_icon
 
 class LocalLawsSettingsDialog(QDialog):
     def __init__(self, api, law_manager, parent=None):
@@ -139,8 +140,8 @@ class LocalLawsSettingsDialog(QDialog):
             row_layout = QHBoxLayout(row)
             row_layout.setContentsMargins(0, 0, 0, 0)
             
-            icon = "🏛️" if db['type'] == "caselaw" else "📄"
-            chk = QCheckBox(f"{icon} {db['label']} ({db['size_mb']} MB)")
+            chk = with_icon(QCheckBox(f"{db['label']} ({db['size_mb']} MB)"),
+                            "court" if db["type"] == "caselaw" else "document")
             chk.setChecked(db['file_id'] in self.active_dbs)
             self.checkbox_map[chk] = db['file_id']
             
@@ -169,8 +170,8 @@ class LocalLawsSettingsDialog(QDialog):
         accent = theme.get("accent", "#1a73e8")
 
         # Dynamically inject the theme's accent color into the HTML payload
-        self._api_link_label.setText(f'<a href="https://www.courtlistener.com/profile/api/" style="color: {accent}; text-decoration: none; font-weight: bold;">🔑 Get an API Token</a>')
-        self._docs_link_label.setText(f'<a href="https://www.courtlistener.com/help/api/rest/v4/case-law/" style="color: {accent}; text-decoration: none; font-weight: bold;">📚 View Court IDs & Search Guide</a>')
+        self._api_link_label.setText(f'<a href="https://www.courtlistener.com/profile/api/" style="color: {accent}; text-decoration: none; font-weight: bold;">Get an API Token</a>')
+        self._docs_link_label.setText(f'<a href="https://www.courtlistener.com/help/api/rest/v4/case-law/" style="color: {accent}; text-decoration: none; font-weight: bold;">View Court IDs & Search Guide</a>')
 
         self.setStyleSheet(f"""
             QDialog, QScrollArea, QWidget, QTabWidget::pane {{ background-color: {bg}; color: {text}; border: none; }}

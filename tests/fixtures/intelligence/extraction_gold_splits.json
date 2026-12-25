@@ -1,0 +1,33 @@
+{
+ "description": "Document-level splits for the extraction gold corpus, fixed 2026-10-16 before any held-out output was inspected. dev: tuning and error analysis allowed. validation: threshold/calibration selection only. heldout: scored once at Phase 4 sign-off; do not open its extraction output or examples before then. Hunter was used for error analysis in the second Phase 4 checkpoint, so it is dev, not held out. PDFs live in the repository root or ~/Desktop/tribal soveirngty (PAPYRUS_EVAL_PDF_ROOT). The four non-legal PDFs (journal article, MLA essay, CME article, JSTOR policy brief; in ~/Downloads) were added 2026-10-17 as dev: their output was inspected while fixing normalization and citation matching, so none of them can be held out. Added 2026-10-18 as dev (output inspected while adding notes-bibliography linking, hanging-indent segmentation, OCR-layer handling and EPUB markup normalization): a Chicago notes-bibliography student paper, an 1887 newspaper scan with an OCR layer, and a Project Gutenberg EPUB. Added 2026-11-02 as dev: owner-adjudicated argument units (data centers carbon1, imported from an annotation sheet).",
+ "dev": [
+  "CaseLaw_Jessica_Tavares_v_Gene_Whitehouse_2017-03-14.pdf",
+  "CaseLaw_Chicken_Ranch_Rancheria_v_State_of_California_2022-07-28.pdf",
+  "CaseLaw_Hunter_v_United_States_Revisions_61926_2026-06-18.pdf",
+  "CaseLaw_Herrera_v__Wyoming__2019-05-20_.pdf",
+  "CaseLaw_Window_Rock_Unified_School_District_v__Reeves__2017-06-28_.pdf",
+  "CaseLaw_Table_Bluff_Reservation_v__Philip_Morris__Inc___2001-07-16_.pdf",
+  "A.pdf",
+  "AI_and_biases.pdf",
+  "Cross-Racial Solidarity Among Plantation Workers in Hawai’i.pdf",
+  "zanetti-et-al-2026-neuroinflammation-and-suicide-are-the-gut-brain-axis-and-unhealthy-lifestyle-the-key.pdf",
+  "Harris-GenerativeAIDemocracy-2025.pdf",
+  "History Does Not Repeat Itself But It Often Rhymes.pdf",
+  "service-ndnp-cohi-batch_cohi_baldwin_ver01-data-sn86063194-00414214344-1887061101-0126.pdf",
+  "pg66547-images-3.epub",
+  "data centers carbon1.pdf"
+ ],
+ "validation": [
+  "CaseLaw_United_States_v_James_Many_White_Horses_2020-07-06.pdf",
+  "CaseLaw_City_of_Sherrill_v__Oneida_Indian_Nation_of_NY__2005-03-29_.pdf",
+  "CaseLaw_Pauma_Band_of_Luiseno_Mission_Indians_of_the_Pauma___Yuima_R.pdf",
+  "CaseLaw_Lexington_Insurance_Company_v__Cindy_Smith__2024-02-29_.pdf"
+ ],
+ "heldout": [
+  "CaseLaw_United_States_v__Johnny_Smith__2019-05-28_.pdf",
+  "CaseLaw_Rincon_Band_of_Luiseno_Mission_Indians_of_the_Rincon_Reserva.pdf",
+  "CaseLaw_Yellen_v__Confederated_Tribes_of_Chehalis_Reservation__2021-.pdf",
+  "CaseLaw_Arizona_v__Navajo_Nation__2023-06-22_.pdf"
+ ],
+ "audit_only": "All other local PDFs (including the one-page captures and LLM_Log.pdf) are used only by the gold-free auditor."
+}

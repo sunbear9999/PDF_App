@@ -55,7 +55,6 @@ pyzotero==1.13.1
 # --- Build tools ---
 pyinstaller==6.20.0
 pyinstaller-hooks-contrib==2026.5
-pyarmor==9.2.5
 
 # --- Optional, not installed by default ---
 # spacy==3.8.14          # optional language features; the app runs without it

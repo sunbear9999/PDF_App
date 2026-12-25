@@ -33,7 +33,7 @@ class EntityMentionList(QWidget):
         self.toggle.toggled.connect(self._toggled)
         row.addWidget(self.toggle)
         self.go = QToolButton(self)
-        iconize(self.go, "↗", "Go to the selected mention", "Open the source at the selected mention (or double-click it).")
+        iconize(self.go, "external", "Go to the selected mention", "Open the source at the selected mention (or double-click it).")
         self.go.clicked.connect(self.jump)
         row.addWidget(self.go)
         self.status = QLabel("", self)

@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 
+from core.services.methodology.citations import without_markers
 from core.utils.json_utils import strip_tagged_block
 
 if TYPE_CHECKING:
@@ -118,6 +119,8 @@ class ChatHistoryContextWidget(QWidget, TabContextContributor):
         for msg in eligible_messages[-depth:]:
             role = "User" if msg["role"] == "user" else "AI"
             content = strip_tagged_block(msg.get("content") or "", "UPDATE_MANIFEST").strip()
+            if role == "AI":
+                content = without_markers(content)      # [M1] of an earlier answer means nothing in this one
             if content:
                 lines.append(f"{role}: {content}")
 

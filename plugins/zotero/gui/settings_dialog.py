@@ -24,6 +24,7 @@ from ..zotero_sync_adapter import (
     PyZoteroClient,
     default_zotero_settings,
 )
+from gui.icons import with_icon
 
 
 class ZoteroSettingsDialog(QDialog):
@@ -100,7 +101,7 @@ class ZoteroSettingsDialog(QDialog):
         sync_layout = QVBoxLayout(sync_box)
         sync_layout.setContentsMargins(10, 8, 10, 8)
         sync_layout.setSpacing(4)
-        sync_title = QLabel("⚠️  Desktop Sync Required for New Items")
+        sync_title = with_icon(QLabel("Desktop Sync Required for New Items"), "warning")
         sync_title.setStyleSheet("font-weight: bold;")
         sync_layout.addWidget(sync_title)
         sync_note = QLabel(
@@ -112,7 +113,7 @@ class ZoteroSettingsDialog(QDialog):
             "  2. Sign in to your Zotero account\n"
             "  3. Check 'Sync automatically'\n"
             "  4. Optionally check 'Sync full-text content'\n\n"
-            "After syncing, press 🔄 in the Research tab or Sync Zotero to see new items."
+            "After syncing, press Refresh in the Research tab or Sync Zotero to see new items."
         )
         sync_note.setWordWrap(True)
         sync_note.setObjectName("zoteroMuted")

@@ -25,10 +25,10 @@ class OutlineDialog(QDialog):
         
         btn_layout = QHBoxLayout()
         
-        self.btn_save_txt = QPushButton("💾 Save as .txt")
+        self.btn_save_txt = with_icon(QPushButton("Save as .txt"), "save")
         self.btn_save_txt.clicked.connect(self.save_as_txt)
         
-        self.btn_save_node = QPushButton("📌 Save as Workspace Node")
+        self.btn_save_node = with_icon(QPushButton("Save as Workspace Node"), "pin")
         self.btn_save_node.clicked.connect(self.save_as_node)
         
         self.btn_close = QPushButton("Close")
@@ -154,10 +154,10 @@ class WeakpointsDialog(QDialog):
         
         btn_layout = QHBoxLayout()
         
-        self.btn_save_txt = QPushButton("💾 Save as .txt")
+        self.btn_save_txt = with_icon(QPushButton("Save as .txt"), "save")
         self.btn_save_txt.clicked.connect(self.save_as_txt)
         
-        self.btn_save_node = QPushButton("📌 Save as Workspace Node")
+        self.btn_save_node = with_icon(QPushButton("Save as Workspace Node"), "pin")
         self.btn_save_node.clicked.connect(self.save_as_node)
         
         self.btn_close = QPushButton("Close")
@@ -301,11 +301,11 @@ class ContextFilterDialog(QDialog):
         
         layout = QVBoxLayout(self)
         
-        warning_lbl = QLabel(
-            "<b>⚠️ Project Size Threshold Reached</b><br>"
+        warning_lbl = with_icon(QLabel(
+            "<b>Project Size Threshold Reached</b><br>"
             "To prevent AI context bloat and hallucinations across many documents, you must link your nodes to specific tags. "
             "The AI will only search documents that share the same tags as the node it is analyzing."
-        )
+        ), "warning")
         warning_lbl.setWordWrap(True)
         warning_lbl.setStyleSheet("color: #e67e22; font-size: 13px; margin-bottom: 10px;")
         layout.addWidget(warning_lbl)
@@ -330,7 +330,7 @@ class ContextFilterDialog(QDialog):
         # Right Panel: Tag Assignment & Document Manager
         right_layout = QVBoxLayout()
         
-        self.btn_manage_tags = QPushButton("🏷️ Open Global Tag Manager")
+        self.btn_manage_tags = with_icon(QPushButton("Open Global Tag Manager"), "tag")
         self.btn_manage_tags.setToolTip("Create tags and assign them to your PDFs here.")
         self.btn_manage_tags.clicked.connect(self._open_tag_manager)
         self.btn_manage_tags.setStyleSheet("padding: 8px; font-weight: bold;")
@@ -414,6 +414,7 @@ class ContextFilterDialog(QDialog):
             else:
                 self.project_manager.remove_tag_from_node(node_id, tag_id)
 from PySide6.QtWidgets import QGraphicsDropShadowEffect
+from gui.icons import with_icon
 
 class WorkspaceProcessOverlay(QFrame):
     """A floating, semi-transparent bubble that tracks AI tasks in the workspace."""
@@ -441,14 +442,14 @@ class WorkspaceProcessOverlay(QFrame):
         self.layout.setContentsMargins(16, 10, 16, 10)
         self.layout.setSpacing(10)
         
-        self.lbl_icon = QLabel("✨")
+        self.lbl_icon = with_icon(QLabel(""), "sparkles")
         self.layout.addWidget(self.lbl_icon)
         
         self.lbl_status = QLabel("AI is analyzing...")
         self.lbl_status.setStyleSheet("color: white; font-weight: bold; font-size: 13px;")
         self.layout.addWidget(self.lbl_status)
         
-        self.btn_stop = QPushButton("🛑 Stop")
+        self.btn_stop = with_icon(QPushButton("Stop"), "stop")
         self.btn_stop.setFixedSize(65, 26)
         self.btn_stop.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_stop.setStyleSheet("""
@@ -484,9 +485,9 @@ class WorkspaceProcessOverlay(QFrame):
             
             # FIX: Check if it actually failed
             if "Error" in job.status:
-                self.lbl_status.setText(f"<b>{job.name.replace('Workspace: ', '')}</b><br><span style='color:#ff5555; font-size: 11px;'>❌ Failed (See status bar)</span>")
+                self.lbl_status.setText(f"<b>{job.name.replace('Workspace: ', '')}</b><br><span style='color:#ff5555; font-size: 11px;'>Failed (See status bar)</span>")
             else:
-                self.lbl_status.setText(f"<b>{job.name.replace('Workspace: ', '')}</b><br><span style='color:#a8ff9d; font-size: 11px;'>✅ Complete</span>")
+                self.lbl_status.setText(f"<b>{job.name.replace('Workspace: ', '')}</b><br><span style='color:#a8ff9d; font-size: 11px;'>Complete</span>")
                 
             self.btn_stop.hide()
             self.adjustSize()
@@ -513,7 +514,7 @@ class WorkspaceProcessOverlay(QFrame):
     def _stop_current_job(self):
         if self.active_jobs:
             latest_job = list(self.active_jobs.values())[-1]
-            self.btn_stop.setText("Stopping...")
+            with_icon(self.btn_stop, "", "Stopping...")
             self.btn_stop.setEnabled(False)
             self.registry.kill_job(latest_job.id)
             
@@ -521,7 +522,7 @@ class WorkspaceProcessOverlay(QFrame):
             QTimer.singleShot(1500, self._reset_btn)
 
     def _reset_btn(self):
-        self.btn_stop.setText("🛑 Stop")
+        with_icon(self.btn_stop, "stop", "Stop")
         self.btn_stop.setEnabled(True)
         
     def _reposition(self):

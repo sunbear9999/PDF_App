@@ -7,6 +7,7 @@ smoke test that matches how Papyrus will call it (``spec.validator``):
   classifiers), plus the label map the consumer needs;
 * ``encoder``: one batch, a ``[batch, tokens, dim]`` hidden state;
 * ``gliner``: one labelled span prediction through the numpy decoder;
+* ``whisper``: one second of silence is transcribed without an error;
 * ``glotlid``: hashed features for one sentence give a probability per label.
 """
 from __future__ import annotations
@@ -102,8 +103,17 @@ def _glotlid(spec: ModelDependencySpec) -> Result:
     return True, ""
 
 
+def _whisper(spec: ModelDependencySpec) -> Result:
+    import numpy as np
+    from faster_whisper import WhisperModel
+    model = WhisperModel(spec.dest_dir, device="cpu", compute_type="int8", local_files_only=True)
+    list(model.transcribe(np.zeros(16000, dtype=np.float32), language="en", beam_size=1)[0])   # one silent second
+    return True, ""
+
+
 VALIDATORS: Dict[str, Callable[[ModelDependencySpec], Result]] = {
     "text_pair": _text_pair, "encoder": _encoder, "gliner": _gliner, "glotlid": _glotlid,
+    "whisper": _whisper,
 }
 
 

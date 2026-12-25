@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from gui.components.flow_layout import FlowLayout
 
 
 class ReadingModeWidget(QWidget):
@@ -65,7 +66,7 @@ class ReadingModeWidget(QWidget):
         self.current_word.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.current_word.setObjectName("ReadingCurrentWord")
         self.current_word.setParent(self.stage)
-        self.current_word.setMinimumSize(220, 96)
+        self.current_word.setMinimumSize(160, 96)
         self.current_word.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.right_context = QLabel("")
         self.right_context.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
@@ -95,7 +96,7 @@ class ReadingModeWidget(QWidget):
         self.progress.valueChanged.connect(self._preview_scrub)
         controls_layout.addWidget(self.progress)
 
-        buttons = QHBoxLayout()
+        buttons = FlowLayout()
         buttons.setSpacing(8)
         self.prev_sentence_btn = QPushButton("<<")
         self.prev_word_btn = QPushButton("<")

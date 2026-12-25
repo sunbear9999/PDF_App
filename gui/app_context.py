@@ -163,7 +163,10 @@ class AppContext:
     reading_list_service: Optional[Any] = field(default=None)
     notification_service: Optional[Any] = field(default=None)
     scratchpad_service: Optional[Any] = field(default=None)
+    methodology_service: Optional[Any] = field(default=None)
     todo_service: Optional[Any] = field(default=None)
+    # Finds documents again after a project or its files were moved.
+    source_relink_service: Optional[Any] = field(default=None)
     todo_template_service: Optional[Any] = field(default=None)
     processing_plan_service: Optional[Any] = field(default=None)
     model_readiness_service: Optional[Any] = field(default=None)
@@ -319,7 +322,9 @@ class AppContext:
             reading_list_service=getattr(core, "reading_list_service", None),
             notification_service=getattr(core, "notification_service", None),
             scratchpad_service=getattr(core, "scratchpad_service", None),
+            methodology_service=getattr(core, "methodology_service", None),
             todo_service=getattr(core, "todo_service", None),
+            source_relink_service=getattr(core, "source_relink_service", None),
             todo_template_service=getattr(core, "todo_template_service", None),
             processing_plan_service=getattr(core, "processing_plan_service", None),
             model_readiness_service=getattr(core, 'model_readiness_service', None),

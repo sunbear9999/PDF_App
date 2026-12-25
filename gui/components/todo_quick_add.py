@@ -16,8 +16,12 @@ from PySide6.QtWidgets import (
 from core.models import todo_models as m
 from core.registries.todo_registry import get_todo_registry
 from gui.components.todo_commands import TodoCommands, shared_commands
+from gui.icons import add_item
+from gui.utils.window_fit import fit_to_screen
 
-STATUS_LABELS = {"todo": "☐ To do", "ongoing": "▶ Ongoing", "waiting": "⏸ Waiting", "done": "✓ Done"}
+# status -> (icon, label), used by every to-do view
+STATUS_LABELS = {"todo": ("todo", "To do"), "ongoing": ("play", "Ongoing"), "waiting": ("pause", "Waiting"),
+                 "done": ("todo_done", "Done"), "dropped": ("dropped", "Dropped")}
 PRIORITY_LABELS = ("No priority", "! Important", "!! Urgent")
 DEFAULT_GROUP, TOP_OF_LIST = "__default__", ""
 STEPS_HINT = "Sub-steps, one per line (optional)"
@@ -48,8 +52,9 @@ class TodoQuickAddDialog(QDialog):
         self.steps.setPlaceholderText(STEPS_HINT)
         self.steps.setFixedHeight(64)
         self.status = QComboBox()
-        for key, label in STATUS_LABELS.items():
-            self.status.addItem(label, key)
+        for key, (name, label) in STATUS_LABELS.items():
+            if key != "dropped":
+                add_item(self.status, name, label, key)
         self.priority = QComboBox()
         self.priority.addItems(list(PRIORITY_LABELS))
         due_row = QHBoxLayout()
@@ -108,11 +113,11 @@ class TodoQuickAddDialog(QDialog):
         seen = set()
         for group in groups:
             seen.add(group.get("group_key"))
-            self.group_combo.addItem(f"{group.get('icon') or ''} {group['title']}".strip(),
-                                     group.get("group_key") or f"id:{group['group_id']}")
+            add_item(self.group_combo, group.get("icon") or "", group["title"],
+                     group.get("group_key") or f"id:{group['group_id']}")
         for spec in get_todo_registry().groups():
             if spec.key not in seen:
-                self.group_combo.addItem(f"{spec.icon} {spec.label}".strip(), spec.key)
+                add_item(self.group_combo, spec.icon, spec.label, spec.key)
         self._group_ids = {g.get("group_key") or f"id:{g['group_id']}": g["group_id"] for g in groups}
         self.group_combo.blockSignals(False)
         self._fill_parents()
@@ -164,6 +169,6 @@ def open_quick_add(app_context, request: Dict[str, Any], parent: Optional[QWidge
     factory = lambda: TodoQuickAddDialog(app_context, request, parent)   # noqa: E731
     if manager is None:
         dialog = factory()
-        dialog.show()
+        fit_to_screen(dialog).show()
         return dialog
     return manager.show(TodoQuickAddDialog, key="todo.quick_add", singleton=False, factory=factory)

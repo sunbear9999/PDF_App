@@ -12,6 +12,8 @@ import platform
 import shutil
 from typing import Dict, List, Optional
 
+from core.utils.program_download import find_program
+
 _WINDOWS_PATHS = (
     r"C:\Program Files\Tesseract-OCR\tesseract.exe",
     r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
@@ -30,7 +32,8 @@ def tesseract_path() -> str:
     if found:
         return found
     if platform.system() == "Windows":
-        return next((path for path in _WINDOWS_PATHS if os.path.exists(path)), "")
+        return next((path for path in _WINDOWS_PATHS if os.path.exists(path)), "") \
+            or find_program("tesseract", ("Tesseract-OCR",))
     if platform.system() == "Darwin":
         return next((path for path in ("/opt/homebrew/bin/tesseract", "/usr/local/bin/tesseract")
                      if os.path.exists(path)), "")

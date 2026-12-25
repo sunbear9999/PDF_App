@@ -116,7 +116,7 @@ class IntelligenceDockWidget(IntelligenceDockCommands, QWidget):
         status_row = QHBoxLayout()
         status_row.addWidget(self.nav_status, 1)
         self.undo_merge_button = QPushButton("Undo merge", self)
-        iconize(self.undo_merge_button, "↶", "Undo merge", "Reverse the entity merge you just made.")
+        iconize(self.undo_merge_button, "undo", "Undo merge", "Reverse the entity merge you just made.")
         self.undo_merge_button.setToolTip("Reverse the entity merge you just made, newest step first.")
         self.undo_merge_button.clicked.connect(self._undo_merge)
         self.undo_merge_button.hide()

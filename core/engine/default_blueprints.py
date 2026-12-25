@@ -46,43 +46,25 @@ class DefaultBlueprints:
         )
 
     @staticmethod
-    def get_manifest_update_step(user_key="user_query", answer_key="final_answer", ui_target="chat_dock") -> ActionStep:
-        return ActionStep(
-            step_id="update_project_manifest",
-            step_type="LLM_QUERY",
-            inputs={
-                "query": (
-                    "{prompt:Manifest Structured Update Query}\n\n"
-                    f"USER REQUEST:\n{{{user_key}}}\n\nCOMPLETED ANSWER:\n{{{answer_key}}}"
-                )
-            },
-            prompt_key="General Assistant",
-            model="{fast_worker_model}",
-            model_role="fast_worker_model",
-            required_context=["manifest"],
-            allow_manifest_updates=True,
-            manifest_update_protocol="structured",
-            output_schema_prompt_key="Manifest Structured JSON Enforcer",
-            llm_retry_attempts=1,
-            output_schema={
-                "action": "update | no_change",
-                "changes": {
-                    "Core Thesis": "<the project's actual thesis in one specific sentence, grounded in the completed answer; omit this key entirely if the answer adds none>",
-                    "Major Topics": {"<a real topic name from the answer>": ["<a real subtopic from the answer>"]},
-                    "Open Questions": ["<a specific open question the answer actually raises>"],
-                },
-                "reason": "<one concrete sentence naming what durable content changed>",
-            },
-            llm_options={
-                "temperature": 0.1,
-                "json_mode": True,
-                "num_predict": 1600,
-                "num_ctx": 32768,
-            },
-            output_key="manifest_update_result",
-            ui_format="silent",
-            ui_target=ui_target,
-        )
+    def get_manifest_update_steps(user_key="user_query", answer_key="final_answer", ui_target="chat_dock") -> list[ActionStep]:
+        """A short request with the project's own notes and sources, then one small model call."""
+        from core.engine.steps.board_proposal_steps import ANSWER_CONTEXT, MANIFEST_TOKENS
+        return [
+            ActionStep(
+                step_id="prepare_manifest_update", step_type="MANIFEST_REQUEST",
+                inputs={"question": f"{{{user_key}}}", "answer": f"{{{answer_key}}}"},
+                output_key="manifest_request", ui_format="silent", ui_target=ui_target,
+            ),
+            ActionStep(
+                step_id="update_project_manifest", step_type="LLM_QUERY",
+                inputs={"query_state_key": "manifest_request", "prose_budget": True},
+                prompt_key="Manifest Changes System", required_prompt_keys=["Manifest Changes Query"],
+                # The answer model, at the answer's context size: already loaded, and able to follow the task.
+                model_role="main_answer_model", allow_manifest_updates=True, manifest_update_protocol="lines",
+                llm_retry_attempts=1, output_key="manifest_update_result", ui_format="silent", ui_target=ui_target,
+                llm_options={"temperature": 0.1, "num_predict": MANIFEST_TOKENS, "num_ctx": ANSWER_CONTEXT, "think": False},
+            ),
+        ]
 
     @staticmethod
     def get_project_manifest_update_blueprint(
@@ -96,11 +78,11 @@ class DefaultBlueprints:
         return AIActionBlueprint(
             name="Project Manifest Update",
             description="Review a completed answer for durable project changes.",
-            steps=[DefaultBlueprints.get_manifest_update_step(
+            steps=DefaultBlueprints.get_manifest_update_steps(
                 user_key="manifest_user_query",
                 answer_key="manifest_answer",
                 ui_target=ui_target,
-            )],
+            ),
         )
 
     @staticmethod
@@ -167,63 +149,30 @@ class DefaultBlueprints:
         )
 
     @staticmethod
-    def get_auto_build_graph_steps(source_key="final_answer") -> list[ActionStep]:
-        """Build, validate, and import an ontology-typed workspace graph."""
-        graph_schema = {
-            "entities": [{
-                "id": "n1",
-                "type": "exact entity type from ONTOLOGY CATALOG",
-                "text": "concise node content",
-            }],
-            "relations": [{
-                "id": "r1",
-                "type": "exact relation type from ONTOLOGY CATALOG",
-                "source": "n1",
-                "target": "n2",
-                "label": "readable relationship label",
-            }],
-        }
+    def get_board_change_steps(source_key="final_answer", question_key="user_query", ui_target="chat_dock") -> list[ActionStep]:
+        """Suggest planned cards, quotes, edits and links from an answer. The user reviews them before import."""
+        from core.engine.steps.board_proposal_steps import ANSWER_CONTEXT, BOARD_TOKENS
         return [
             ActionStep(
-                step_id="load_ontology_catalog",
-                step_type="ONTOLOGY_CATALOG",
-                inputs={"include_descriptions": True},
-                output_key="ontology_catalog",
-                ui_format="silent",
-                ui_target="floating",
+                step_id="prepare_board_changes", step_type="BOARD_CHANGES_REQUEST",
+                inputs={"question": f"{{{question_key}}}", "answer_state_key": source_key},
+                output_key="board_changes_request", ui_format="progress", ui_target=ui_target,
+                status_text="Preparing suggestions for your board",
             ),
             ActionStep(
-                step_id="build_typed_workspace_graph",
-                step_type="LLM_QUERY",
-                inputs={"query": (
-                    "{prompt:Build Typed Workspace Graph Query}\n\n"
-                    "ONTOLOGY CATALOG:\n{ontology_catalog}\n\n"
-                    f"COMPLETED RESPONSE:\n{{{source_key}}}\n\n"
-                    "CURRENT WORKSPACE:\n{workspace_data}"
-                )},
-                prompt_key="General Assistant",
-                output_schema=graph_schema,
-                llm_options={"temperature": 0.15, "json_mode": True, "num_predict": 6500, "num_ctx": 32768},
-                output_key="typed_workspace_graph",
-                ui_format="silent",
-                ui_target="floating",
-                required_context=["workspace"],
+                step_id="write_board_changes", step_type="LLM_QUERY",
+                inputs={"query_state_key": "board_changes_request", "prose_budget": True},
+                prompt_key="Board Changes System", system_prompt="{board_changes_rule}",
+                required_prompt_keys=["Board Changes Edit Rule", "Board Changes Query"],
+                model_role="main_answer_model", output_key="board_changes_written", ui_format="progress",
+                ui_target=ui_target, status_text="Planning cards and links for your board",
+                llm_options={"temperature": 0.2, "num_predict": BOARD_TOKENS, "num_ctx": ANSWER_CONTEXT, "think": False},
             ),
             ActionStep(
-                step_id="validate_typed_workspace_graph",
-                step_type="GRAPH_VALIDATOR",
-                inputs={"tuple_data": "{typed_workspace_graph}"},
-                output_key="validated_workspace_graph",
-                ui_format="silent",
-                ui_target="floating",
-            ),
-            ActionStep(
-                step_id="import_typed_workspace_graph",
-                step_type="WORKSPACE_WRITE",
-                inputs={"data": "{validated_workspace_graph}"},
-                output_key="workspace_import_result",
-                ui_format="silent",
-                ui_target="floating",
+                step_id="check_board_changes", step_type="BOARD_CHANGES_CHECK",
+                inputs={"written_state_key": "board_changes_written"}, output_key="board_changes_summary",
+                ui_format="progress", ui_target=ui_target, conversation_role="assistant",
+                status_text="Checking the suggested cards and quotes",
             ),
         ]
 
@@ -390,7 +339,7 @@ class DefaultBlueprints:
                     model=model,
                     model_role="main_answer_model",
                     prompt_key="{chat_persona}",
-                    required_context=["manifest"],
+                    required_context=["manifest", "selected_nodes"],
                     ui_format="live_stream",
                     ui_target="chat_dock",
                     output_key="final_answer",
@@ -415,7 +364,7 @@ class DefaultBlueprints:
                     step_id="graph_router",
                     step_type="BRANCH",
                     inputs={"logic": "state.get('output_workspace', False) == True"},
-                    if_true=DefaultBlueprints.get_auto_build_graph_steps("final_answer"),
+                    if_true=DefaultBlueprints.get_board_change_steps("final_answer"),
                     if_false=[]
                 )
             ]
@@ -932,9 +881,9 @@ class DefaultBlueprints:
         if "RAG" in prompt_key:
             query_text += "\n\nDOCUMENT CONTEXT:\n{context}"
 
-        required_context = ["manifest"]
+        required_context = ["manifest", "selected_nodes"]
         if "Workspace" in prompt_key:
-            required_context.extend(["workspace", "selected_nodes"])
+            required_context.append("workspace")
         if "Analysis" in prompt_key:
             required_context.append("analyses")
 
@@ -972,7 +921,7 @@ class DefaultBlueprints:
             step_id="graph_router",
             step_type="BRANCH",
             inputs={"logic": "state.get('output_workspace', False) == True"},
-            if_true=DefaultBlueprints.get_auto_build_graph_steps("final_answer"),
+            if_true=DefaultBlueprints.get_board_change_steps("final_answer", "query", "brainstorm_dock"),
             if_false=[],
         ))
             
@@ -1578,7 +1527,7 @@ result = enhanced
                 system_prompt="{prompt:Reword Text System}",
                 ui_format="nested_outline", 
                 ui_target="floating",
-                ui_title="📝 Reworded Text"
+                ui_title="Reworded Text"
             )
         ])
 
@@ -1589,7 +1538,7 @@ result = enhanced
                 step_id="search", step_type="RAG_SEARCH",
                 inputs={"queries": [text], "allowed_docs": allowed_docs, "n_results": 10}, # <--- ADDED N_RESULTS
                 ui_format="results_dialog",
-                ui_title="🔗 Similar Context Found",
+                ui_title="Similar Context Found",
                 ui_target="floating"
             )
         ])
@@ -1613,7 +1562,7 @@ result = enhanced
                 }],
                 llm_options={"json_mode": True, "temperature": 0.3},
                 ui_format="results_dialog",
-                ui_title="⚖️ Opposing Views Found",
+                ui_title="Opposing Views Found",
                 ui_target="floating"
             )
         ])

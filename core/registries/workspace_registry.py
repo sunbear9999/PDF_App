@@ -18,6 +18,7 @@ class WorkspaceActionDefinition:
     contexts: List[str] = field(default_factory=list)
     shortcut: Optional[str] = None
     enabled_predicate: Optional[Callable] = None
+    icon: str = ""                       # icon name (gui/icons) or an emoji
 
     def execute(self, *args, **kwargs):
         bus = EventBus.get_instance()
@@ -220,6 +221,7 @@ class WorkspaceAIToolDefinition:
     # How the GUI shows the result: "text" (read and copy), "issues" (rows with Focus),
     # "groups" (suggestions the user approves before anything is added).
     result_kind: str = "text"
+    icon: str = ""                       # icon name (gui/icons) or an emoji
 
     def resolve_filters(self, blueprint: AIActionBlueprint) -> List[str]:
         if self.workspace_filters is not None:
@@ -256,7 +258,8 @@ def build_default_workspace_ai_tool_registry() -> WorkspaceAIToolRegistry:
     defaults = [
         WorkspaceAIToolDefinition(
             id="workspace.ai.outline",
-            label="📝 Draft Outline (generative AI)",
+            label="Draft Outline (generative AI)",
+            icon="note",
             description="A local language model drafts a paper outline from the selected cards (or the whole "
                         "board), citing the cards each point comes from. A draft to edit, not a finished plan.",
             blueprint_key="Generate Workspace Outline",
@@ -267,7 +270,8 @@ def build_default_workspace_ai_tool_registry() -> WorkspaceAIToolRegistry:
         ),
         WorkspaceAIToolDefinition(
             id="workspace.ai.weakpoints",
-            label="🔍 Find Weakpoints (generative AI)",
+            label="Find Weakpoints (generative AI)",
+            icon="search",
             description="A local language model reviews the selected cards (or the whole board) and lists up to six "
                         "specific weak spots, each with the cards involved and one next step. Check each one yourself.",
             blueprint_key="Identify Workspace Weakpoints",
@@ -278,7 +282,8 @@ def build_default_workspace_ai_tool_registry() -> WorkspaceAIToolRegistry:
         ),
         WorkspaceAIToolDefinition(
             id="workspace.ai.group",
-            label="🗂️ Suggest Groups (generative AI)",
+            label="Suggest Groups (generative AI)",
+            icon="folder_open",
             description="A local language model suggests themes that group the selected cards. Nothing changes until "
                         "you approve a suggestion; approved groups get a label card linked with Part Of.",
             blueprint_key="Group Selected Nodes",
@@ -297,34 +302,34 @@ def build_default_workspace_action_registry() -> WorkspaceActionRegistry:
     registry = WorkspaceActionRegistry()
 
     actions_setup = [
-        ("workspace.add_board", "➕ Board", WorkspaceIntent.BOARD_ADD, lambda: WorkspacePayload(), ["toolbar"], None),
-        ("workspace.export", "📸 Export", WorkspaceIntent.WORKSPACE_EXPORT, lambda: WorkspacePayload(), ["toolbar", "canvas"], None),
-        ("workspace.reset_filters", "⚠️ Clear", WorkspaceIntent.FILTERS_RESET, lambda: WorkspacePayload(), ["toolbar"], "Ctrl+W"),
-        ("workspace.recenter", "🎯 Center", WorkspaceIntent.VIEW_RECENTER, lambda: WorkspacePayload(), ["toolbar"], None),
-        ("workspace.undo", "↩️", WorkspaceIntent.UNDO_TRIGGERED, lambda: WorkspacePayload(), ["toolbar"], "Ctrl+Z"),
-        ("workspace.redo", "↪️", WorkspaceIntent.REDO_TRIGGERED, lambda: WorkspacePayload(), ["toolbar"], "Ctrl+Y"),
-        ("workspace.declutter", "🧹 Declutter", WorkspaceIntent.DECLUTTER_TRIGGERED, lambda node=None: WorkspacePayload(target=node.node_id if node else None), ["toolbar", "canvas", "selection", "node"], "Ctrl+D"),
+        ("workspace.add_board", "add", "Board", WorkspaceIntent.BOARD_ADD, lambda: WorkspacePayload(), ["toolbar"], None),
+        ("workspace.export", "camera", "Export", WorkspaceIntent.WORKSPACE_EXPORT, lambda: WorkspacePayload(), ["toolbar", "canvas"], None),
+        ("workspace.reset_filters", "warning", "Clear", WorkspaceIntent.FILTERS_RESET, lambda: WorkspacePayload(), ["toolbar"], "Ctrl+W"),
+        ("workspace.recenter", "select_target", "Center", WorkspaceIntent.VIEW_RECENTER, lambda: WorkspacePayload(), ["toolbar"], None),
+        ("workspace.undo", "undo", "Undo", WorkspaceIntent.UNDO_TRIGGERED, lambda: WorkspacePayload(), ["toolbar"], "Ctrl+Z"),
+        ("workspace.redo", "redo", "Redo", WorkspaceIntent.REDO_TRIGGERED, lambda: WorkspacePayload(), ["toolbar"], "Ctrl+Y"),
+        ("workspace.declutter", "clean", "Declutter", WorkspaceIntent.DECLUTTER_TRIGGERED, lambda node=None: WorkspacePayload(target=node.node_id if node else None), ["toolbar", "canvas", "selection", "node"], "Ctrl+D"),
 
-        ("node.edit", "✏️ Edit Note Text", WorkspaceIntent.NODE_EDIT_START, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
-        ("node.color", "🎨 Change Color", WorkspaceIntent.NODE_COLOR_REQUEST, lambda node: WorkspacePayload(node_ids=[node.node_id]), ["node"], None),
-        ("node.font_size", "📏 Change Font Size", WorkspaceIntent.NODE_FONT_REQUEST, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
-        ("node.verify", "⚠️ Verify AI", WorkspaceIntent.NODE_VERIFY_TOGGLE, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
-        ("node.jump", "📍 Jump to Source", WorkspaceIntent.NODE_JUMP_REQUEST, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
-        ("node.connect", "🔗 Connect", WorkspaceIntent.NODE_CONNECT_START, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
-        ("node.manage_tags", "🏷️ Manage Tags", WorkspaceIntent.NODE_TAGS_MANAGE, lambda node: WorkspacePayload(node_ids=[node.node_id]), ["node"], None),
-        ("node.copy_citation", "📋 Copy In-Text Citation", WorkspaceIntent.NODE_CITATION_COPY, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
+        ("node.edit", "edit", "Edit Note Text", WorkspaceIntent.NODE_EDIT_START, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
+        ("node.color", "palette", "Change Color", WorkspaceIntent.NODE_COLOR_REQUEST, lambda node: WorkspacePayload(node_ids=[node.node_id]), ["node"], None),
+        ("node.font_size", "measure", "Change Font Size", WorkspaceIntent.NODE_FONT_REQUEST, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
+        ("node.verify", "warning", "Verify AI", WorkspaceIntent.NODE_VERIFY_TOGGLE, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
+        ("node.jump", "location", "Jump to Source", WorkspaceIntent.NODE_JUMP_REQUEST, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
+        ("node.connect", "link", "Connect", WorkspaceIntent.NODE_CONNECT_START, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
+        ("node.manage_tags", "tag", "Manage Tags", WorkspaceIntent.NODE_TAGS_MANAGE, lambda node: WorkspacePayload(node_ids=[node.node_id]), ["node"], None),
+        ("node.copy_citation", "clipboard", "Copy In-Text Citation", WorkspaceIntent.NODE_CITATION_COPY, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
 
-        ("edge.edit", "✏️ Edit Connection Text", WorkspaceIntent.EDGE_EDIT_START, lambda edge: WorkspacePayload(edge_id=edge.edge_id), ["edge"], None),
-        ("edge.color", "🎨 Change Line Color", WorkspaceIntent.EDGE_COLOR_REQUEST, lambda edge: WorkspacePayload(edge_id=edge.edge_id), ["edge"], None),
-        ("edge.weight", "📏 Change Line Weight", WorkspaceIntent.EDGE_WEIGHT_REQUEST, lambda edge: WorkspacePayload(edge_id=edge.edge_id), ["edge"], None),
-        ("edge.delete", "🗑️ Delete Connection", WorkspaceIntent.EDGE_DELETE_REQUEST, lambda edge: WorkspacePayload(edge_id=edge.edge_id), ["edge"], None),
+        ("edge.edit", "edit", "Edit Connection Text", WorkspaceIntent.EDGE_EDIT_START, lambda edge: WorkspacePayload(edge_id=edge.edge_id), ["edge"], None),
+        ("edge.color", "palette", "Change Line Color", WorkspaceIntent.EDGE_COLOR_REQUEST, lambda edge: WorkspacePayload(edge_id=edge.edge_id), ["edge"], None),
+        ("edge.weight", "measure", "Change Line Weight", WorkspaceIntent.EDGE_WEIGHT_REQUEST, lambda edge: WorkspacePayload(edge_id=edge.edge_id), ["edge"], None),
+        ("edge.delete", "delete", "Delete Connection", WorkspaceIntent.EDGE_DELETE_REQUEST, lambda edge: WorkspacePayload(edge_id=edge.edge_id), ["edge"], None),
 
-        ("selection.delete", "🗑️ Remove Selected", WorkspaceIntent.SELECTION_DELETE, lambda: WorkspacePayload(), ["selection"], None),
-        ("selection.color", "🎨 Change Selected Color", WorkspaceIntent.SELECTION_COLOR_REQUEST, lambda: WorkspacePayload(), ["selection"], None),
-        ("selection.manage_tags", "🏷️ Manage Selected Tags", WorkspaceIntent.SELECTION_TAGS_MANAGE, lambda: WorkspacePayload(), ["selection"], None),
+        ("selection.delete", "delete", "Remove Selected", WorkspaceIntent.SELECTION_DELETE, lambda: WorkspacePayload(), ["selection"], None),
+        ("selection.color", "palette", "Change Selected Color", WorkspaceIntent.SELECTION_COLOR_REQUEST, lambda: WorkspacePayload(), ["selection"], None),
+        ("selection.manage_tags", "tag", "Manage Selected Tags", WorkspaceIntent.SELECTION_TAGS_MANAGE, lambda: WorkspacePayload(), ["selection"], None),
     ]
 
-    for action_id, label, intent, p_factory, contexts, shortcut in actions_setup:
-        registry.register(WorkspaceActionDefinition(action_id, label, intent, p_factory, contexts, shortcut))
+    for action_id, icon, label, intent, p_factory, contexts, shortcut in actions_setup:
+        registry.register(WorkspaceActionDefinition(action_id, label, intent, p_factory, contexts, shortcut, icon=icon))
 
     return registry

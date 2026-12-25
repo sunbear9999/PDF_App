@@ -1,111 +1,102 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Papyrus build spec.
-#   Plain build:       pyinstaller --clean main.spec
-#   Obfuscated build:  pyarmor gen --pack main.spec -r main.py core gui web
+# Papyrus build:   pyinstaller --clean --noconfirm main.spec      -> dist/Papyrus/
 #
-# Data paths below must match where the frozen code looks under sys._MEIPASS:
-#   core/project_manager.py   -> analysis_templates.json at the bundle ROOT
-#   core/engine/bias_evaluator.py -> bias_datasets/ at the bundle ROOT
-#   core/help/content_loader.py   -> core/help/content/
-#   core/help/walkthrough_loader.py -> core/help/content/research_walkthrough.yaml
-#   core/plugins/plugin_loader.py -> plugins/<name>/plugin.py (loaded from disk)
-#   core/papyrus_core.py      -> assets/metrics.db, assets/default_english.json
-#   web/server/app.py         -> web/frontend/dist/
-#   main.py (--run-pdf-worker) -> core/pdf_worker.py as plain source
+# One folder, not one file: it starts faster, antivirus programs suspect it less, and the LGPL
+# libraries stay replaceable. No UPX (it damages Qt files) and no obfuscation (AGPL).
+#
+# Bundled files keep their place in the repository, because core/utils/app_paths.resource() looks
+# there. `Papyrus --self-check` in the finished build reports anything that is missing.
 
 import os
-from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules
+import sys
+
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
+
+sys.path.insert(0, os.path.join(SPECPATH, 'release'))
+import make_notices
+import make_windows_files
+
+WINDOWS = sys.platform == 'win32'
+NOTICES = os.path.join(workpath, 'THIRD_PARTY_NOTICES.txt')
+make_notices.write(NOTICES)
+ICON, VERSION_DETAILS = make_windows_files.make(workpath)
 
 
-def _plugin_datas():
-    """Ship the plugins folder as files: the loader imports plugin.py by path."""
-    out = []
-    for root, dirs, files in os.walk('plugins'):
-        dirs[:] = [d for d in dirs if d not in ('__pycache__', 'dbs')]
+def plugin_files():
+    """The plugin loader reads plugins from disk by path, so they are shipped as files."""
+    for folder, folders, files in os.walk('plugins'):
+        folders[:] = [name for name in folders if name not in ('__pycache__', 'dbs', 'tests')]
         for name in files:
-            if name.endswith('.py'):
-                out.append((os.path.join(root, name), root))
-    return out
+            if not name.endswith(('.pyc', '.db', '.sqlite3')):
+                yield os.path.join(folder, name), folder
+
+
+def plugin_imports():
+    """Standard-library and package modules that only plugins use: the build cannot see those imports."""
+    import ast
+    found = set()
+    for path, _folder in plugin_files():
+        if path.endswith('.py'):
+            with open(path, encoding='utf-8') as handle:
+                for node in ast.walk(ast.parse(handle.read())):
+                    if isinstance(node, ast.Import):
+                        found.update(alias.name for alias in node.names)
+                    elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                        found.add(node.module)
+    return sorted(name for name in found if name.split('.')[0] not in ('plugins', '__future__'))
 
 
 datas = [
     ('icon.png', '.'),
+    ('LICENSE', '.'),
+    (NOTICES, '.'),
     ('core/pdf_worker.py', 'core'),
-    ('core/analysis_templates.json', '.'),
-    ('core/bias_datasets/*.json', 'bias_datasets'),
+    ('core/analysis_templates.json', 'core'),
+    ('core/bias_datasets/*.json', 'core/bias_datasets'),
     ('core/help/content/*.json', 'core/help/content'),
     ('core/help/content/*.yaml', 'core/help/content'),
-    ('assets/default_english.json', 'assets'),
-    ('assets/metrics.db', 'assets'),
-    ('assets/quill', 'assets/quill'),
-    ('assets/opendeck', 'assets/opendeck'),
+    ('assets', 'assets'),
     ('qtwebengine_dictionaries', 'qtwebengine_dictionaries'),
     ('gui/components/examples/*.gif', 'gui/components/examples'),
     ('web/frontend/dist', 'web/frontend/dist'),
-] + _plugin_datas()
+] + list(plugin_files()) + collect_data_files('faster_whisper') + collect_data_files('chromadb')
 
 hiddenimports = [
-    # Vector store
-    'chromadb.telemetry.product.posthog',
-    'chromadb.api.rust',
-    # Media / speech
-    'PySide6.QtMultimedia',
-    'PySide6.QtMultimediaWidgets',
-    'faster_whisper',
-    'ctranslate2',
-    # Web companion
-    'fastapi',
-    'multipart',
-    'python_multipart',
-    'qrcode',
-    'PIL',
-    'PIL.Image',
-    # Models
-    'huggingface_hub',
-    # Used only by plugins (plugins are loaded from disk, so analysis cannot see them)
-    'duckdb',
-    'pyarrow',
-    'pandas',
-    'pyzotero',
-    'pyzotero.zotero',
-] + collect_submodules('onnxruntime') \
-  + collect_submodules('tokenizers') \
-  + collect_submodules('uvicorn')
+    'chromadb.telemetry.product.posthog', 'chromadb.api.rust',
+    'PySide6.QtMultimedia', 'PySide6.QtMultimediaWidgets', 'PySide6.QtSvg',
+    'faster_whisper', 'ctranslate2',
+    'fastapi', 'multipart', 'python_multipart', 'qrcode', 'PIL', 'PIL.Image',
+    'huggingface_hub', 'duckdb', 'pyarrow', 'pandas', 'pyzotero', 'pyzotero.zotero',
+] + plugin_imports() \
+  + [name for package in ('core', 'gui', 'web') for name in collect_submodules(package)] \
+  + collect_submodules('tokenizers') + collect_submodules('uvicorn')
+
+# Never shipped: development tools, and packages the app only uses when a developer installed them.
+excludes = ['tests', 'tools', 'release', 'pytest', '_pytest', 'tkinter', 'PyInstaller', 'pyarmor',
+            'pymupdf.layout', 'pymupdf_layout', 'spacy', 'torch', 'IPython', 'matplotlib', 'py',
+            'sympy', 'mpmath', 'jinja2', 'markupsafe', 'pydot', 'simplejson', 'uvloop', 'httptools',
+            'watchfiles', 'itsdangerous', 'tzlocal']
 
 a = Analysis(
     ['main.py'],
-    pathex=[],
+    pathex=[SPECPATH],
     binaries=collect_dynamic_libs('onnxruntime') + collect_dynamic_libs('tokenizers'),
     datas=datas,
     hiddenimports=hiddenimports,
-    hookspath=[],
-    hooksconfig={},
-    runtime_hooks=[],
-    # Dev-only packages that must never end up in the app
-    excludes=['tests', 'tools', 'pytest', 'tkinter'],
+    excludes=excludes,
     noarchive=False,
-    optimize=0,
 )
+make_notices.check_bundle([entry[0] for entry in a.pure]
+                          + [entry[0].replace('\\', '/').replace('/', '.') for entry in a.binaries])
+make_notices.check_files([entry[1] for entry in a.datas])
 pyz = PYZ(a.pure)
 
 exe = EXE(
-    pyz,
-    a.scripts,
-    a.binaries,
-    a.datas,
-    [],
-    icon='icon.png',
-    name='main',  # installer.py expects dist/main (main.exe on Windows)
-    debug=False,
-    bootloader_ignore_signals=False,
-    strip=False,
-    upx=True,
-    upx_exclude=[],
-    runtime_tmpdir=None,
-    console=False,
-    disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
+    pyz, a.scripts, [],
+    exclude_binaries=True,
+    name='Papyrus',
+    icon=ICON if WINDOWS else None,
+    version=VERSION_DETAILS if WINDOWS else None,
+    debug=False, strip=False, upx=False, console=False,
 )
+coll = COLLECT(exe, a.binaries, a.datas, name='Papyrus', strip=False, upx=False)

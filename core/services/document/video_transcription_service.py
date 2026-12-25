@@ -18,7 +18,9 @@ from core.events.domains.document_events import (
 from core.events.event_bus import EventBus
 from core.models.memory_models import ConsumerKind, MemoryConsumer
 from core.services.document.transcript_export import export_transcript
-from core.services.notifications import notify
+from core.services.intelligence.model_dependency_catalog import WHISPER_FOLDER
+from core.services.notifications import OPEN_AI_SETUP, NotificationAction, notify
+from core.utils import app_paths
 
 # Resident memory of a loaded faster-whisper model (int8/float16 on CPU).
 WHISPER_MODEL_BYTES = {
@@ -40,19 +42,18 @@ class _VideoTranscriptionSignals(QObject):
 
 
 class _VideoTranscriptionTask(QRunnable):
-    def __init__(self, source_id: str, path: str, model_name: str = "small", memory_manager=None):
+    def __init__(self, source_id: str, path: str, model_name: str = "small", memory_manager=None, model_dir=""):
         super().__init__()
         self.source_id = source_id
         self.path = path
         self.model_name = model_name
+        self.model_dir = model_dir
         self.memory_manager = memory_manager
         self.signals = _VideoTranscriptionSignals()
 
     @Slot()
     def run(self):
         try:
-            os.environ.setdefault("HF_HUB_OFFLINE", "1")
-            os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
             from faster_whisper import WhisperModel
 
             if self.memory_manager is not None:
@@ -60,7 +61,7 @@ class _VideoTranscriptionTask(QRunnable):
                 self.memory_manager.reserve(whisper_model_bytes(self.model_name), "speech-to-text")
             try:
                 model = WhisperModel(
-                    self.model_name,
+                    self.model_dir or self.model_name,       # else a copy this computer already has
                     device="auto",
                     compute_type="auto",
                     local_files_only=True,
@@ -144,6 +145,7 @@ class VideoTranscriptionService(QObject):
             ))
         self.model_name = os.environ.get("PAPYRUS_WHISPER_MODEL", "small")
         self.processing_policy_service = None
+        self.models_root = os.path.join(app_paths.user_data_dir(), "models")
         self.bus = EventBus.get_instance()
         self._signals = []
         self.bus.source_added.connect(self._on_source_added)
@@ -216,13 +218,19 @@ class VideoTranscriptionService(QObject):
             VideoEvent.TRANSCRIPTION_STARTED,
             VideoEventPayload(path=path, source_id=source_id, status="running", model=self.model_name),
         )
-        task = _VideoTranscriptionTask(source_id, path, self.model_name, self.memory_manager)
+        task = _VideoTranscriptionTask(source_id, path, self.model_name, self.memory_manager,
+                                       model_dir=self._installed_model_dir())
         self._signals.append(task.signals)
         task.signals.progress.connect(self._on_progress)
         task.signals.completed.connect(self._on_completed)
         task.signals.failed.connect(self._on_failed)
         self._running += 1
         self._pool.start(task)
+
+    def _installed_model_dir(self) -> str:
+        """The model installed by AI Setup, when it is the one in use."""
+        folder = os.path.join(self.models_root, WHISPER_FOLDER)
+        return folder if self.model_name == "small" and os.path.isfile(os.path.join(folder, "model.bin")) else ""
 
     def _task_done(self, signals) -> None:
         self._running = max(0, self._running - 1)
@@ -285,13 +293,14 @@ class VideoTranscriptionService(QObject):
             or "model.bin" in lower_error
         ):
             error = (
-                "Whisper model is not available locally. Papyrus will not download it automatically; "
-                "install/cache the faster-whisper 'small' model locally or configure a local model path."
+                "The speech-to-text model is not installed. Install “Speech-to-text (Whisper small)” in "
+                "Settings → AI Setup, then transcribe again."
             )
         self.pm.save_video_transcript_status(source_id, path, "failed", model=result.get("model", "small"), error_text=error)
         self.bus.video_status_updated.emit(
             VideoEvent.TRANSCRIPTION_FAILED,
             VideoEventPayload(path=path, source_id=source_id, status="failed", model=result.get("model", "small"), error=error),
         )
-        notify(f"Transcription failed for “{os.path.basename(path or '')}”: {error}", "error",
+        action = NotificationAction("Open AI Setup", OPEN_AI_SETUP) if "AI Setup" in error else None
+        notify(f"Transcription failed for “{os.path.basename(path or '')}”: {error}", "error", action=action,
                key=f"transcription_failed.{source_id}")

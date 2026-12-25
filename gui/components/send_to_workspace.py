@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QMenu
 from core.events.domains.workspace_events import WorkspaceIntent, WorkspacePayload
 from core.services.knowledge.workspace_send import WorkspaceSendService
 from gui.components.artifact_tasks import ArtifactTaskRunner
+from gui.icons import with_icon
 
 SEND_VIEWS = {"entities", "claims", "artifacts", "graph"}
 SENDABLE_TYPES = {"entity", "entity_mention", "argument_unit", "claim", "sentence"}
@@ -76,13 +77,13 @@ class SendToWorkspace(QObject):
 
     def add_to_menu(self, menu: QMenu):
         enabled = bool(self.sendable())
-        send = menu.addAction("➜ Send to Workspace", lambda: self.send())
-        evidence = menu.addAction("➜ Send with Evidence", lambda: self.send(with_evidence=True))
+        send = with_icon(menu.addAction("Send to Workspace", lambda: self.send()), "send")
+        evidence = with_icon(menu.addAction("Send with Evidence", lambda: self.send(with_evidence=True)), "send")
         for action in (send, evidence):
             action.setEnabled(enabled)
         choices = boards(self.ctx)
         if len(choices) > 1:
-            sub = menu.addMenu("➜ Send to Board…")
+            sub = with_icon(menu.addMenu("Send to Board…"), "send")
             sub.setEnabled(enabled)
             for workspace_id, name in choices:
                 sub.addAction(name, lambda w=workspace_id: self.send(workspace_id=w))

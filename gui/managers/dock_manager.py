@@ -8,6 +8,8 @@ from PySide6.QtCore import Qt, QTimer
 import shiboken6
 
 from gui.managers.dock_placement import DockPlacement
+from gui.icons import with_spec
+from gui.utils.window_fit import SMALLEST_DOCK, fit_dock
 
 @dataclass
 class DockDefinition:
@@ -40,7 +42,7 @@ class DockManager:
             features |= QDockWidget.DockWidgetFeature.DockWidgetClosable
         dock.setAllowedAreas(Qt.DockWidgetArea.AllDockWidgetAreas)
         dock.setFeatures(features)
-        dock.setMinimumSize(280, 250)
+        dock.setMinimumSize(SMALLEST_DOCK)
 
     def get_instances(self, dock_id: str) -> List[QDockWidget]:
         """Safely returns alive docks, automatically stripping out deleted C++ objects."""
@@ -67,6 +69,8 @@ class DockManager:
             dock.raise_()               # already placed by the user: bring it forward, never move it
             if not docked:
                 QTimer.singleShot(0, lambda d=dock, df=defn: self._arrange_right_side(d, df))
+            elif dock.width() <= SMALLEST_DOCK.width():
+                self.placement.widen_later(dock)      # squeezed to nothing, not sized by the user
             return dock
 
         # 2. Instantiate via Factory
@@ -87,6 +91,10 @@ class DockManager:
             mark_plugin_widget(dock.widget(), defn.plugin_id)
         self._inject_plugin_toolbar(dock, dock_id)
         self.configure_dock(dock, closable=True)
+        fit_dock(dock, dock_id)
+        title = dock.windowTitle()
+        if "&" in title and "&&" not in title:
+            dock.setWindowTitle(title.replace("&", "&&"))      # Qt hides a single "&" in dock titles and tabs
 
         # 3. Object Naming for Layout Serialization
         if defn.is_singleton:
@@ -156,7 +164,7 @@ class DockManager:
 
         specs = sorted(specs, key=lambda s: s.position)
 
-        # Preferred: dock exposes _plugin_toolbar_layout (a QHBoxLayout)
+        # Preferred: dock exposes _plugin_toolbar_layout (a row layout)
         toolbar_layout = getattr(inner, "_plugin_toolbar_layout", None)
         if toolbar_layout is not None:
             for spec in specs:
@@ -168,10 +176,12 @@ class DockManager:
         main_layout = inner.layout()
         if main_layout is None:
             return
-        from PySide6.QtWidgets import QHBoxLayout, QFrame
+        from PySide6.QtWidgets import QFrame
+        from gui.components.flow_layout import FlowLayout, flow_policy
         strip = QFrame()
         strip.setObjectName("PluginToolbarStrip")
-        strip_layout = QHBoxLayout(strip)
+        strip_layout = FlowLayout(strip)          # wraps when the dock is narrow
+        flow_policy(strip)
         strip_layout.setContentsMargins(6, 3, 6, 3)
         strip_layout.setSpacing(4)
         for spec in specs:
@@ -182,8 +192,7 @@ class DockManager:
     @staticmethod
     def _make_plugin_btn(spec) -> "QPushButton":
         from PySide6.QtWidgets import QPushButton
-        label = f"{spec.icon} {spec.label}".strip() if getattr(spec, "icon", "") else spec.label
-        btn = QPushButton(label)
+        btn = with_spec(QPushButton(), spec)
         btn.setToolTip(getattr(spec, "tooltip", "") or "")
         plugin_id = getattr(spec, "plugin_id", "")
         if plugin_id:

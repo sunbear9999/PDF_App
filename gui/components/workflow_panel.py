@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from gui.icons import with_icon
 
 if TYPE_CHECKING:
     from gui.app_context import AppContext
@@ -99,7 +100,7 @@ class WorkflowPanel(QWidget):
         self._run_btn.clicked.connect(self._on_run)
         toolbar_layout.addWidget(self._run_btn)
 
-        self._toggle_btn = QPushButton("▸")
+        self._toggle_btn = with_icon(QPushButton(""), "collapsed")
         self._toggle_btn.setFixedWidth(24)
         self._toggle_btn.setToolTip("Show / hide output")
         self._toggle_btn.clicked.connect(self._toggle_output)
@@ -173,11 +174,11 @@ class WorkflowPanel(QWidget):
     def _toggle_output(self) -> None:
         visible = self._output_frame.isVisible()
         self._output_frame.setVisible(not visible)
-        self._toggle_btn.setText("▾" if not visible else "▸")
+        with_icon(self._toggle_btn, "expanded" if not visible else "collapsed", "")
 
     def _show_output(self) -> None:
         self._output_frame.setVisible(True)
-        self._toggle_btn.setText("▾")
+        with_icon(self._toggle_btn, "expanded", "")
 
     # ------------------------------------------------------------------
     # UIRouter contract — called by UIRouter when output arrives

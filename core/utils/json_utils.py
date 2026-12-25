@@ -89,7 +89,7 @@ def extract_and_heal_json(raw_text: str) -> tuple[bool, dict | list | str]:
         pass
 
     # 3. Stack-Based Auto-Repair (Imported from text_utils)
-    print("⚠️ [JSON Utils] Syntax error or cutoff detected! Engaging Stack-Based Auto-Repair...")
+    print("[JSON Utils] Syntax error or cutoff detected! Engaging Stack-Based Auto-Repair...")
     clean_str = clean_str.rstrip(', \n')
     
     # Close unclosed string values

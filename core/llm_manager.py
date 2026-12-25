@@ -26,9 +26,9 @@ import math
 import os
 import re
 import shutil
-import subprocess
+from core.utils import subprocess_utils as subprocess
+from core.utils.local_services import ollama_base_url
 import time
-import platform
 import base64
 from dataclasses import dataclass, field
 from typing import Callable, List, Optional, Protocol, runtime_checkable
@@ -437,8 +437,8 @@ class OllamaProvider:
     # kept as a named default rather than inline literals (rules.md 2.13/16.3).
     FALLBACK_MODEL_SUGGESTIONS = ["qwen2.5:7b", "llama3", "mistral"]
 
-    def __init__(self, api_base: str = "http://localhost:11434/api"):
-        self.api_base = api_base
+    def __init__(self, api_base: str = ""):
+        self.api_base = api_base or f"{ollama_base_url()}/api"
         self._ollama_proc: Optional[subprocess.Popen] = None
         self._ai_enabled = False
         self._capability_cache: dict[tuple[str, str], bool] = {}
@@ -501,6 +501,8 @@ class OllamaProvider:
             payload["images"] = [item["data"] for item in images]
         if json_mode:
             payload["format"] = "json"
+        if kwargs.get("think") is not None and self._can_think(model):
+            payload["think"] = bool(kwargs["think"])
 
         full_response = ""
         try:
@@ -549,8 +551,12 @@ class OllamaProvider:
 
         return full_response
 
+    def _can_think(self, model: str) -> bool:
+        """Only models that report it get the ``think`` switch; older servers reject it for others."""
+        return self.supports_model_capability(model, "thinking")
+
     def supports_model_capability(self, model: str, capability: str) -> bool:
-        if capability != "vision":
+        if capability not in {"vision", "thinking"}:
             return True
         cache_key = (model, capability)
         if cache_key in self._capability_cache:
@@ -561,7 +567,7 @@ class OllamaProvider:
             )
             if response.status_code == 200:
                 capabilities = response.json().get("capabilities") or []
-                supported = "vision" in {str(item).lower() for item in capabilities}
+                supported = capability in {str(item).lower() for item in capabilities}
                 self._capability_cache[cache_key] = supported
                 return supported
         except Exception:
@@ -1059,15 +1065,14 @@ class OllamaProvider:
                 return
 
         try:
-            requests.get("http://localhost:11434/", timeout=2)
+            requests.get(self.api_base.rsplit("/api", 1)[0] + "/", timeout=2)
             self._ai_enabled = True
         except requests.exceptions.ConnectionError:
-            flags = {"creationflags": subprocess.CREATE_NO_WINDOW} if platform.system() == "Windows" else {}
-            self._ollama_proc = subprocess.Popen(
+            self._ollama_proc = subprocess.popen(
                 [ollama_cmd, "serve"],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                **flags,
+                ends_with_app=True,
             )
             time.sleep(3)
             self._ai_enabled = True
@@ -1317,6 +1322,7 @@ class LocalLLMManager:
             num_ctx=num_ctx,
             stop=stop,
             images=normalized_images,
+            **({"think": kwargs["think"]} if kwargs.get("think") is not None else {}),
         )
 
         if self.audit_logger and result and "[System Error" not in result:
@@ -1384,7 +1390,8 @@ class LocalLLMManager:
 
     # -- ChromaDB management -------------------------------------------------
 
-    def set_project_database(self, project_filepath: str) -> None:
+    def set_project_database(self, project_filepath: str) -> bool:
+        """Open the project's vector index. True when it was unreadable and an empty one replaced it."""
         import gc
         if self.chroma_client is not None:
             try:
@@ -1400,9 +1407,12 @@ class LocalLLMManager:
         if not project_filepath:
             self.collection = None
             self.entity_collection = None
-            return
+            return False
 
-        db_path = project_filepath + "_chroma_db"
+        from core.services.intelligence.vector_store_recovery import open_or_replace
+        return open_or_replace(project_filepath + "_chroma_db", self._open_collections)
+
+    def _open_collections(self, db_path: str) -> None:
         os.makedirs(db_path, exist_ok=True)
         self.chroma_client = chromadb.PersistentClient(
             path=db_path, settings=Settings(anonymized_telemetry=False)
@@ -1411,6 +1421,7 @@ class LocalLLMManager:
         # Entity names live apart from passages, in cosine space (EntityIndexService).
         self.entity_collection = self.chroma_client.get_or_create_collection(
             name="papyrus_entities", metadata={"hnsw:space": "cosine"})
+        self.collection.count()             # reads the files: an index made by another build can fail here
 
     def query_by_raw_embedding(
         self,

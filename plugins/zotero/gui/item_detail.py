@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from gui.icons import with_icon
 
 if TYPE_CHECKING:
     from ..zotero_db import ZoteroDB
@@ -78,7 +79,7 @@ class ItemDetailPanel(QWidget):
         btn_bar = QHBoxLayout()
         btn_bar.setContentsMargins(8, 4, 8, 8)
 
-        self.btn_import = QPushButton("⬇ Import to Project")
+        self.btn_import = with_icon(QPushButton("Import to Project"), "download")
         self.btn_import.setEnabled(False)
         self.btn_import.clicked.connect(self._on_import)
 
@@ -217,7 +218,7 @@ class ItemDetailPanel(QWidget):
         for att in attachments:
             row = QHBoxLayout()
             name = att.get("title") or att.get("path") or "attachment"
-            lbl = QLabel(f"📄 {name}")
+            lbl = with_icon(QLabel(f"{name}"), "document")
             lbl.setWordWrap(True)
             row.addWidget(lbl, 1)
             if att.get("local_path"):

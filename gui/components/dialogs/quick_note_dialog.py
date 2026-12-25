@@ -3,10 +3,12 @@ from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QTextEdit, QPus
 from PySide6.QtCore import Qt
 from core.events.event_bus import EventBus
 from core.events.domains.document_events import DocumentIntent, DocumentPayload
+from gui.icons import with_icon
+from gui.utils.window_fit import secondary_window_flags
 
 class QuickNoteDialog(QDialog):
     def __init__(self, target_annot, annot_id, page_num, pdf_path, theme=None, parent=None):
-        super().__init__(parent, Qt.WindowType.Tool)
+        super().__init__(parent, secondary_window_flags())
         self.annot_id = annot_id
         self.page_num = page_num
         self.pdf_path = pdf_path
@@ -18,7 +20,7 @@ class QuickNoteDialog(QDialog):
         self.initial_quote = target_annot.info.get("subject", "No quote extracted")
         self.initial_note = target_annot.info.get("content", "")
         
-        self.setWindowTitle("📝 Edit Highlight")
+        self.setWindowTitle("Edit Highlight")
         self.setMinimumSize(280, 200) 
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
 
@@ -70,7 +72,7 @@ class QuickNoteDialog(QDialog):
         toolbar.addLayout(color_layout)
         toolbar.addStretch()
         
-        btn_delete = QPushButton("🗑️ Delete")
+        btn_delete = with_icon(QPushButton("Delete"), "delete")
         btn_delete.setStyleSheet("background-color: transparent; border: none; color: #ff4444; font-weight: bold;")
         btn_delete.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_delete.clicked.connect(self.delete_highlight)

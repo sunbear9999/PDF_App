@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QMenu, 
 from gui.components.artifact_actions import bind_artifact_action
 from gui.components.todo_add import add_to_todo
 from gui.components.todo_requests import cited_work_request, chat_claim_request, note_request, writing_request
+from gui.icons import with_icon
 
 MAX_CITED = 300
 
@@ -100,7 +101,7 @@ def add_note_action(menu: QMenu, app_context, bubble) -> None:
     request = note_request(getattr(bubble, "annot_id", ""), subject, getattr(bubble, "_legacy_body", "") or "",
                            getattr(bubble, "pdf_path", "") or "", page if isinstance(page, int) else None,
                            os.path.basename(getattr(bubble, "pdf_path", "") or ""))
-    action = menu.addAction("☐ Develop this note later (To-do)")
+    action = with_icon(menu.addAction("Develop this note later (To-do)"), "todo")
     action.setToolTip(_tip(app_context, "notes.note_todo", "Add this note to the To-do list under Notes to develop."))
     action.triggered.connect(lambda: add_to_todo(app_context, request, interactive=_shift(), parent=bubble))
 
@@ -110,7 +111,7 @@ def add_chat_claim_action(menu: QMenu, app_context, text: str, parent=None) -> N
     """Selected text in a Research Assistant answer → Claims to verify."""
     if not _available(app_context) or not str(text or "").strip():
         return
-    action = menu.addAction("☐ Verify this later (To-do)")
+    action = with_icon(menu.addAction("Verify this later (To-do)"), "todo")
     action.setToolTip(_tip(app_context, "research.claim_todo", "Add this sentence to the To-do list under Claims to verify."))
     action.triggered.connect(lambda: add_to_todo(app_context, chat_claim_request(text), interactive=_shift(), parent=parent))
 
@@ -121,7 +122,7 @@ def attach_essay_todo(tab, app_context) -> None:
     layout = getattr(tab, "top_layout", None)
     if layout is None or not _available(app_context):
         return
-    button = QPushButton("☐ To-do", tab)
+    button = with_icon(QPushButton("To-do", tab), "todo")
     button.setToolTip(_tip(app_context, "essay.todo", "Add the selected passage (or this essay) to the To-do list."))
 
     def add() -> None:
@@ -137,17 +138,17 @@ def attach_essay_todo(tab, app_context) -> None:
 
 
 # --------------------------------------------------------------- start a plan
-def plan_button(app_context, parent, text: str = "🗺 Plan", template_id: str = "", identity: str = "",
-                mount: str = "toolbar:workspace") -> QPushButton:
+def plan_button(app_context, parent, text: str = "Plan", template_id: str = "", identity: str = "",
+                mount: str = "toolbar:workspace", icon: str = "mapping") -> QPushButton:
     """A "Start a research plan" button; with ``identity`` it is also a bound, re-keyable action."""
     from gui.components.todo_plan_dialog import open_start_plan
-    button = QPushButton(text, parent)
+    button = with_icon(QPushButton(text, parent), icon)
     button.setToolTip(_tip(app_context, identity or "todo.start_plan",
-                           "Start a research plan in the To-do list: steps with sub-steps, ▶ buttons and Show me."))
+                           "Start a research plan in the To-do list: steps with sub-steps, buttons that run them and Show me."))
     start = lambda: open_start_plan(app_context, parent, template_id)  # noqa: E731
     button.clicked.connect(lambda _=False: start())
     if identity:
-        _bind(app_context, parent, identity, text.lstrip("🗺☐ ").rstrip("…"), start, mount, button)
+        _bind(app_context, parent, identity, text.rstrip("…"), start, mount, button)
     return button
 
 
@@ -163,8 +164,8 @@ def attach_walkthrough_plan(panel, app_context) -> None:
     label = QLabel("Want the steps as a checklist? Every step and its sub-steps go to your To-do list, "
                    "with the same Show me guides.", bar)
     label.setWordWrap(True)
-    button = plan_button(app_context, bar, "☐ Make this my To-do plan…", WALKTHROUGH_ID, "walkthrough.make_plan",
-                         "toolbar:walkthrough")
+    button = plan_button(app_context, bar, "Make this my To-do plan…", WALKTHROUGH_ID, "walkthrough.make_plan",
+                         "toolbar:walkthrough", icon="todo")
     row.addWidget(label, 1)
     row.addWidget(button)
     layout.insertWidget(0, bar)

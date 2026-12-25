@@ -80,6 +80,10 @@ class ShortcutManager:
             kr.bind("app.tag_manager",    w._open_tag_manager,    w)
             kr.bind("app.prompt_editor",  w._open_prompt_editor,  w)
             kr.bind("app.settings",       w._open_settings,       w)
+            from gui.components.dialogs.about_dialog import (
+                ABOUT_ACTION, DIAGNOSTICS_ACTION, open_about, open_diagnostics)
+            kr.bind(ABOUT_ACTION, lambda: open_about(w.app_context, w), w)
+            kr.bind(DIAGNOSTICS_ACTION, lambda: open_diagnostics(w.app_context, w), w)
             kr.bind("app.help",           w.show_help_window,     w)
             kr.bind("app.help_f1",        self._help_f1_cb(),     w)
             kr.bind("app.whats_this",     self._whats_this_cb(),  w)

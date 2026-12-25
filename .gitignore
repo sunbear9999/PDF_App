@@ -1,6 +1,6 @@
 # Papyrus .gitignore — WHITELIST: only what the app needs to run and to build.
 # Everything is ignored first, then the needed paths are allowed back in.
-# Tests, eval tools, notes, sample PDFs, projects, models and build output stay local.
+# Notes, sample PDFs, projects, models, benchmark results and build output stay local.
 
 # 1. Ignore everything
 *
@@ -10,14 +10,16 @@
 
 # 3. Root files needed to run and build
 !.gitignore
+!.gitattributes
 !main.py
 !main.spec
 !requirements.txt
 !icon.png
 !installer.py
-!installer.spec
-!installer_win.py
-!installer_win.spec
+!LICENSE
+!THIRD_PARTY_NOTICES.txt
+!release/**
+!.github/workflows/*.yml
 
 # 4. Application code and the data files it reads at runtime
 !core/**/*.py
@@ -42,6 +44,15 @@
 !assets/**
 !qtwebengine_dictionaries/**
 
+# Tests and the small fixtures they read. Not the gold labels or benchmark results: those quote
+# copyrighted books and articles.
+!tests/**/*.py
+!tests/fixtures/projects/*.sql
+!tests/fixtures/stock_filings/*
+!tests/fixtures/intelligence/*.json
+!tests/historical_archives/fixtures/*.json
+/tests/benchmarks/
+
 # 5. Re-ignore anything inside the allowed folders that is not needed
 __pycache__/
 *.pyc
@@ -50,8 +61,6 @@ __pycache__/
 node_modules/
 *.test.ts
 *.test.tsx
-test_*.py
-conftest.py
 # Local Laws plugin downloads and indexes are per-user data, created at runtime
 plugins/locallaws/dbs/
 
@@ -64,8 +73,6 @@ build/
 dist/
 !web/frontend/dist/
 .pyarmor/
-/tests/
-/tests/benchmarks/rust_extraction/
 /tools/
 /docs/
 /models/

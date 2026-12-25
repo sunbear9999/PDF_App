@@ -15,10 +15,11 @@ from __future__ import annotations
 import os
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QPainter, QPen, QPixmap
+from PySide6.QtGui import QBrush, QColor, QFontMetrics, QPainter, QPen, QPixmap
 
 from core.ontology import rollup_contract as C
 from core.ontology.core_entities_v2 import benchmark_headline, benchmark_is_better
+from gui.theme.fonts import bold_font, ui_font
 
 COMPACT_ZOOM = 0.6
 MINIMAL_ZOOM = 0.35
@@ -71,7 +72,7 @@ def _chip_text(node, block):
             return "", ""
         violated, unverified = metrics.get(C.METRIC_VIOLATED) or 0, metrics.get(C.METRIC_UNVERIFIED) or 0
         if violated:
-            return f"⚠ Assumes {value} · {violated} violated", "badge_against"
+            return f"Assumes {value} · {violated} violated", "badge_against"
         return (f"Assumes {value} · {unverified} unverified" if unverified else f"Assumes {value}"), "badge_neutral"
     if source.endswith(C.METRIC_SUGGESTED_STATUS):
         current = str(props.get("epistemic_status") or "")
@@ -83,7 +84,7 @@ def _chip_text(node, block):
     if key == "role":
         return ("", "") if value in (None, "", "claim") else (_humanize(value), "badge_neutral")
     if key == "resolved":
-        return ("Resolved ✓", "badge_for") if value else ("Open", "badge_gap")
+        return ("Resolved", "badge_for") if value else ("Open", "badge_gap")
     if source.endswith(C.METRIC_ASSUMPTION_STATUS):
         role = {"violated": "badge_against", "supported": "badge_for"}.get(str(value), "badge_neutral")
         return (_humanize(value), role) if value else ("", "")
@@ -177,7 +178,7 @@ def layout(rows, width, margin, y_offset):
     """Place rows; returns (placed rows with rects, total height)."""
     if not rows:
         return [], 0
-    font = QFontMetrics(QFont("Arial", 7, QFont.Weight.Bold))
+    font = QFontMetrics(bold_font(7))
     usable = max(20, width - margin * 2)
     y, x, placed, chip_line = y_offset + 2, margin, [], False
     for row in rows:
@@ -239,18 +240,18 @@ def paint(painter, placed, text_color):
             painter.setBrush(QBrush(QColor(0, 0, 0, 70)))
             painter.drawRoundedRect(rect, 7, 7)
             painter.setPen(QPen(text_color))
-            painter.setFont(QFont("Arial", 7, QFont.Weight.Bold))
+            painter.setFont(bold_font(7))
             painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, row["text"])
         elif kind == "headline":
             painter.setPen(QPen(_color(row.get("role") or "badge_neutral") if row.get("role") != "badge_neutral" else text_color))
-            painter.setFont(QFont("Arial", 10, QFont.Weight.Bold))
+            painter.setFont(bold_font(10))
             painter.drawText(rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, row["text"])
         elif kind == "image":
             pixmap = row["pixmap"]
             painter.drawPixmap(int(rect.left()), int(rect.top() + 2), pixmap)
         elif kind == "outline":
             painter.setPen(QPen(text_color))
-            painter.setFont(QFont("Arial", 8))
+            painter.setFont(ui_font(8))
             for i, line in enumerate(row["lines"]):
                 painter.drawText(QRectF(rect.left(), rect.top() + i * LINE_H, rect.width(), LINE_H),
                                  Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, line)

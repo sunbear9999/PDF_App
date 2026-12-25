@@ -24,6 +24,7 @@ from gui.components.base import ItemCardList, DetailPane
 from core.events.event_bus import EventBus
 from core.events.domains.document_events import DocumentIntent, DocumentPayload
 from gui.managers.dialog_manager import exec_as_modal, get_for_widget
+from gui.icons import with_icon
 
 if TYPE_CHECKING:
     from gui.app_context import AppContext
@@ -162,9 +163,9 @@ def _render_item(item: dict) -> dict:
 
     # In-project indicator takes priority over "has PDF"
     if item.get("_in_project"):
-        status_badge = "✓ In Project"
+        status_badge = "In project"
     elif item.get("_has_pdf"):
-        status_badge = "📎 PDF"
+        status_badge = "PDF"
     else:
         status_badge = ""
 
@@ -291,7 +292,7 @@ class ZoteroResearchTab(QWidget):
         self._status_lbl.setObjectName("zoteroStatus")
         toolbar.addWidget(self._status_lbl, 1)
 
-        self._refresh_btn = QPushButton("🔄")
+        self._refresh_btn = with_icon(QPushButton(""), "refresh")
         self._refresh_btn.setToolTip("Reload library")
         self._refresh_btn.setFixedWidth(30)
         self._refresh_btn.clicked.connect(self._load_library)
@@ -357,7 +358,7 @@ class ZoteroResearchTab(QWidget):
 
     def _load_library(self):
         self._refresh_btn.setEnabled(False)
-        self._status_lbl.setText("Loading…")
+        with_icon(self._status_lbl, "", "Loading…")
         self._stop_loader()
 
         cache_items = self._library_cache.items() if self._library_cache else []
@@ -425,12 +426,12 @@ class ZoteroResearchTab(QWidget):
         n = len(items)
         if n:
             src_label = "local API" if source == "local_api" else "desktop library"
-            self._status_lbl.setText(f"📚 {n} item{'s' if n != 1 else ''} ({src_label})")
+            with_icon(self._status_lbl, "books", f"{n} item{'s' if n != 1 else ''} ({src_label})")
         else:
             msg = "No Zotero items found."
             if error:
                 msg += f" {error}"
-            self._status_lbl.setText(msg)
+            with_icon(self._status_lbl, "", msg)
 
         if self._theme:
             self._card_list.apply_theme(self._theme)
@@ -487,17 +488,17 @@ class ZoteroResearchTab(QWidget):
         item = self._selected
         if not item:
             self._add_btn.setEnabled(False)
-            self._add_btn.setText("+ Add PDF to Project")
+            with_icon(self._add_btn, "", "+ Add PDF to Project")
             return
         if item.get("_in_project"):
             self._add_btn.setEnabled(False)
-            self._add_btn.setText("✓ PDF Already in Project")
+            with_icon(self._add_btn, "check", "PDF Already in Project")
         elif item.get("_has_pdf"):
             self._add_btn.setEnabled(True)
-            self._add_btn.setText("+ Add PDF to Project")
+            with_icon(self._add_btn, "", "+ Add PDF to Project")
         else:
             self._add_btn.setEnabled(False)
-            self._add_btn.setText("No Local PDF Available")
+            with_icon(self._add_btn, "", "No Local PDF Available")
 
     def _show_detail(self, item: Dict):
         # Use pre-fetched attachments; fall back to DB query only if missing
@@ -544,18 +545,18 @@ class ZoteroResearchTab(QWidget):
                 name = att.get("title") or os.path.basename(att.get("path") or "attachment")
                 if path:
                     if path in self._project_pdfs:
-                        att_fields.append(("PDF", f"✓ In Project — {name[:45]}"))
+                        att_fields.append(("PDF", f"In project — {name[:45]}"))
                     else:
                         att_buttons.append((
                             f"+ Add to Project: {name[:38]}",
                             lambda checked=False, p=path: self._add_pdf_to_project(p),
                         ))
                     att_buttons.append((
-                        f"📄 Open: {name[:42]}",
+                        f"Open: {name[:42]}",
                         lambda checked=False, p=path: self._open_pdf(p),
                     ))
                 else:
-                    att_fields.append(("PDF", f"⚠ No local file — {name[:40]}"))
+                    att_fields.append(("PDF", f"No local file — {name[:40]}"))
             sections.append({
                 "heading": "Attachments",
                 "fields": att_fields,
@@ -601,9 +602,9 @@ class ZoteroResearchTab(QWidget):
                 DocumentIntent.ADD_FILES,
                 DocumentPayload(paths=[path]),
             )
-            self._status_lbl.setText(f"✓ Added: {os.path.basename(path)}")
+            with_icon(self._status_lbl, "check", f"Added: {os.path.basename(path)}")
         except Exception as exc:
-            self._status_lbl.setText(f"Error adding PDF: {exc}")
+            with_icon(self._status_lbl, "", f"Error adding PDF: {exc}")
             print(f"[ZoteroTab] Add to project error: {exc}")
 
     def _on_import(self):
@@ -625,7 +626,7 @@ class ZoteroResearchTab(QWidget):
                 exec_as_modal(dialog)
         except Exception as exc:
             print(f"[ZoteroTab] Could not open sync dialog: {exc}")
-        self._status_lbl.setText("Use sync to match Zotero metadata to project PDFs")
+        with_icon(self._status_lbl, "", "Use sync to match Zotero metadata to project PDFs")
 
     def _on_copy_bibtex(self):
         item = self._selected
@@ -633,7 +634,7 @@ class ZoteroResearchTab(QWidget):
             return
         bib = self._formatter.to_bibtex(item)
         QApplication.clipboard().setText(bib)
-        self._status_lbl.setText("✓ BibTeX copied")
+        with_icon(self._status_lbl, "check", "BibTeX copied")
 
     def _on_copy_citation(self):
         item = self._selected
@@ -647,7 +648,7 @@ class ZoteroResearchTab(QWidget):
             cit = self._formatter.to_citation_dict(item)
             text = f"{cit.get('authors', '')} ({cit.get('year', '')}). {cit.get('title', '')}."
         QApplication.clipboard().setText(text)
-        self._status_lbl.setText("✓ Citation copied")
+        with_icon(self._status_lbl, "check", "Citation copied")
 
     def _open_pdf(self, path: str):
         try:

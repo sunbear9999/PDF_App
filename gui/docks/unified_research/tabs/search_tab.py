@@ -15,6 +15,7 @@ from gui.docks.unified_research.components.universal_search_components import (
 )
 from gui.docks.unified_research.tabs.base_tab import BaseTab
 from gui.utils.document_helpers import active_pdf_paths
+from gui.icons import with_icon
 
 MIN_QUERY_COUNT = 1
 MAX_QUERY_COUNT = 12
@@ -44,7 +45,7 @@ class SearchTab(BaseTab):
         self._build_ui()
         self.citation_runner = ArtifactTaskRunner(app_context, self, service_name="hybrid_retrieval_service")
         self.citation_runner.completed.connect(self._citations_ready)
-        self.citation_runner.failed.connect(lambda error: self.status_lbl.setText(f"Citation search: {error}"))
+        self.citation_runner.failed.connect(lambda error: with_icon(self.status_lbl, "", f"Citation search: {error}"))
         self.destroyed.connect(self._on_destroyed)
         bus = getattr(app_context, "bus", None)
         self._ai_sig = getattr(bus, "ai_availability_changed", None)
@@ -58,9 +59,9 @@ class SearchTab(BaseTab):
         layout.setSpacing(8)
 
         # 1. Manual search (always works — no AI required)
-        manual_buttons = [*EXTERNAL_SEARCH_BUTTONS, ("📄 RAG Search", "rag")]
+        manual_buttons = [*EXTERNAL_SEARCH_BUTTONS, ("RAG Search", "rag")]
         self.manual_search = UniversalSearchBar(
-            title="🔍 Write Your Own Search Terms (Works Without AI):",
+            title="Write Your Own Search Terms (Works Without AI):",
             placeholder='e.g. ("public libraries" OR "reading rooms") AND immigration',
             buttons=manual_buttons,
             theme=self.theme,
@@ -95,9 +96,9 @@ class SearchTab(BaseTab):
 
     def _build_ai_block(self, layout: QVBoxLayout) -> None:
         header_layout = QHBoxLayout()
-        header_layout.addWidget(QLabel("<b>🤖 Optional AI Query Generator:</b>"))
+        header_layout.addWidget(with_icon(QLabel("<b>Optional AI Query Generator:</b>"), "ai"))
         header_layout.addStretch()
-        self.btn_settings = QPushButton("⚙️ Custom Link")
+        self.btn_settings = with_icon(QPushButton("Custom Link"), "settings")
         self.btn_settings.clicked.connect(self._edit_custom_url)
         header_layout.addWidget(self.btn_settings)
         layout.addLayout(header_layout)
@@ -220,10 +221,9 @@ class SearchTab(BaseTab):
 
         req = self._last_requested_count
         if rendered == req:
-            self.status_lbl.setText(f"✅ Generated {rendered} search card{'s' if rendered != 1 else ''}")
+            with_icon(self.status_lbl, "success", f"Generated {rendered} search card{'s' if rendered != 1 else ''}")
         else:
-            self.status_lbl.setText(
-                f"✅ Generated {rendered} of {req} requested search cards (scroll to inspect all)"
+            with_icon(self.status_lbl, "success", f"Generated {rendered} of {req} requested search cards (scroll to inspect all)"
             )
         self.btn_generate.setEnabled(self._is_ai_enabled())
         self.scroll_area.verticalScrollBar().setValue(0)
@@ -241,7 +241,7 @@ class SearchTab(BaseTab):
     def receive_ai_payload(self, payload: dict):
         if payload.get("type") == "search_terms":
             if not payload.get("success", True):
-                self.status_lbl.setText("❌ Could not parse generated search terms.")
+                with_icon(self.status_lbl, "error", "Could not parse generated search terms.")
                 self.btn_generate.setEnabled(self._is_ai_enabled())
                 return
             self.render_search_terms(payload.get("items", []))
@@ -260,8 +260,7 @@ class SearchTab(BaseTab):
 
     def _citations_ready(self, operation):
         if not self.citation_runner.result:
-            self.status_lbl.setText(
-                "No indexed citation passages matched. Check Citations in Intelligence → Processing."
+            with_icon(self.status_lbl, "", "No indexed citation passages matched. Check Citations in Intelligence → Processing."
             )
         for item in self.citation_runner.result or []:
             self._add_citation_card(
@@ -276,7 +275,7 @@ class SearchTab(BaseTab):
         self._last_requested_count = count
         self._clear_results()
         self.btn_generate.setEnabled(False)
-        self.status_lbl.setText(f"⏳ Generating {count} search queries…")
+        with_icon(self.status_lbl, "hourglass", f"Generating {count} search queries…")
 
         if self.chk_advanced.isChecked():
             allowed_docs = active_pdf_paths(self.project_manager)

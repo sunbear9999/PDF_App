@@ -3,6 +3,7 @@
 from collections import defaultdict
 
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QTableView, QVBoxLayout, QWidget
+from gui.components.flow_layout import FlowLayout
 
 from ..models import ZERO, percentage
 from .card import ChartDialog, amount, freshness, percent
@@ -25,7 +26,7 @@ class PortfolioDock(QWidget):
 
     def _build(self):
         layout = QVBoxLayout(self)
-        top = QHBoxLayout()
+        top = FlowLayout()                 # both rows wrap when the dock is narrow
         self.filter = QComboBox(self)
         self.filter.addItems(["All positions", "Holdings", "Watchlist"])
         self.filter.currentIndexChanged.connect(self._update)
@@ -50,7 +51,7 @@ class PortfolioDock(QWidget):
         self.table.selectionModel().selectionChanged.connect(self._update_controls)
         layout.addWidget(self.table)
 
-        bar = QHBoxLayout()
+        bar = FlowLayout()
         self.filings_button = button("Filings", "Browse, open and backfill SEC filings.", self.filings, self)
         self.todo_button = button("Earnings Triage", "Send unread filings and a research checklist to To-do.",
                                   self.todo, self)

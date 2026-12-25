@@ -21,6 +21,8 @@ from core.events.event_bus import EventBus
 from gui.components.dialogs.reference_note_dialog import open_reference_note
 from gui.components.transcript_note_selection import render_transcript, selected_segments
 from gui.components.media_export_actions import MediaExportActions
+from gui.components.flow_layout import FlowLayout, flow_policy
+from gui.icons import with_spec
 
 try:
     from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
@@ -116,9 +118,9 @@ class VideoPlayer(QWidget):
         layout.addWidget(self.status_label)
 
         controls = QFrame(self)
-        controls_layout = QHBoxLayout(controls)
+        controls_layout = FlowLayout(controls, spacing=6)       # wraps when the viewer is narrow
         controls_layout.setContentsMargins(8, 6, 8, 6)
-        controls_layout.setSpacing(6)
+        flow_policy(controls)
 
         self.play_btn = QPushButton("Play")
         self.back_btn = QPushButton("-10s")
@@ -182,8 +184,7 @@ class VideoPlayer(QWidget):
         if not registry:
             return
         for spec in registry.iter_mount("toolbar:video_player"):
-            label = f"{spec.icon} {spec.label}".strip() if spec.icon else spec.label
-            btn = QPushButton(label)
+            btn = with_spec(QPushButton(), spec)
             if spec.tooltip:
                 btn.setToolTip(spec.tooltip)
             if spec.callback:

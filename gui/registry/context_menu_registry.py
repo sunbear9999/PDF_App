@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional, TYPE_CHECKING
+from gui.icons import with_spec
 
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QMenu
@@ -99,7 +100,7 @@ class ContextMenuRegistry:
             for spec in plugin_specs:
                 if spec.separator_before and not menu.isEmpty():
                     menu.addSeparator()
-                action = menu.addAction(f"{spec.icon} {spec.label}".strip() if spec.icon else spec.label)
+                action = with_spec(menu.addAction(""), spec)
                 if spec.tooltip:
                     action.setToolTip(spec.tooltip)
                 if spec.enabled_predicate:

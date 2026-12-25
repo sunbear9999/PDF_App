@@ -1,0 +1,13 @@
+{
+ "description": "Chapter extracts of the 424-page OCR'd history book (~/Downloads/book.pdf) used as long-document gold. Chapters were drawn with random.Random(20261023).sample over body chapters 2-22 before any of their extraction output was inspected; chapter 22 had no page examined and is held out. Each extract = contents pages + the chapter + its endnote pages ('Notes to Pages ...', which cite printed page ranges) + all Works Cited pages, so marker->note and note->bibliography links can be scored inside one file. Page numbers are 0-based PDF indices of the source. Chapter 10's opening pages are missing from the scan (printed 120-121), which is kept as a realistic case.",
+ "source": "book.pdf",
+ "seed": 20261023,
+ "extracts": [
+  {"name": "book_ch08_daily_life.pdf", "split": "dev", "chapter": 8, "title": "Daily Life",
+   "printed_pages": [98, 109], "pages": {"contents": [2, 3], "chapter": [103, 114], "notes": [381, 384], "works_cited": [412, 423]}},
+  {"name": "book_ch10_gender.pdf", "split": "dev", "chapter": 10, "title": "Gender",
+   "printed_pages": [122, 140], "pages": {"contents": [2, 3], "chapter": [125, 141], "notes": [385, 387], "works_cited": [412, 423]}},
+  {"name": "book_ch22_language.pdf", "split": "heldout", "chapter": 22, "title": "Language",
+   "printed_pages": [293, 303], "pages": {"contents": [2, 3], "chapter": [289, 299], "notes": [405, 407], "works_cited": [412, 423]}}
+ ]
+}

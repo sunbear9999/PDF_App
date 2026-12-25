@@ -6,6 +6,8 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTableWidget,
 from PySide6.QtCore import Qt, QThread, Signal
 from core.events.event_bus import EventBus
 from core.events.domains.tool_events import CitationEvent, CitationEventPayload, CitationIntent, CitationPayload
+from gui.icons import with_icon, with_spec
+from gui.components.flow_layout import FlowLayout
 
 
 class _CitationIndexWorker(QThread):
@@ -56,7 +58,7 @@ class CitationDock(QWidget):
     def _build_ui(self):
         layout = QVBoxLayout(self)
 
-        toolbar = QHBoxLayout()
+        toolbar = FlowLayout()             # wraps when the dock is narrow
         toolbar.addWidget(QLabel("Citation Style:"))
         self.style_combo = QComboBox()
         self.style_combo.addItems(["APA", "MLA", "Chicago"])
@@ -108,7 +110,7 @@ class CitationDock(QWidget):
         self.analysis_panel.setVisible(False)
         layout.addWidget(self.analysis_panel)
 
-        self.btn_cited_todo = QPushButton("☐ Cited works to To-do")
+        self.btn_cited_todo = with_icon(QPushButton("Cited works to To-do"), "todo")
         self.btn_cited_todo.setToolTip("Add the works this source cites to the To-do list under Sources to find "
                                        "(works already in the project are skipped).")
         self.btn_cited_todo.clicked.connect(self._cited_works_to_todo)
@@ -256,8 +258,7 @@ class CitationDock(QWidget):
                 for spec in specs:
                     if spec.separator_before:
                         menu.addSeparator()
-                    label = f"{spec.icon} {spec.label}".strip() if spec.icon else spec.label
-                    action = menu.addAction(label)
+                    action = with_spec(menu.addAction(""), spec)
                     if spec.tooltip:
                         action.setToolTip(spec.tooltip)
                     if spec.callback:

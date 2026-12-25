@@ -488,4 +488,4 @@ class ResearchWalkthroughPanel(QWidget):
         self._disclaimer_card.refresh_style(QPalette.ColorRole.Mid)
         if self._example_card is not None:
             self._example_card.refresh_style(QPalette.ColorRole.Mid)
-        QTimer.singleShot(0, self._render_step)
+        QTimer.singleShot(0, self, self._render_step)        # dropped if the panel is closed first

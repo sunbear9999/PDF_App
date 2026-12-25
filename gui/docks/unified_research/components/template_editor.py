@@ -13,6 +13,7 @@ from core.registries.analysis_mode_registry import AnalysisModeRegistry
 from core.models.analysis_requirements import describe_missing
 from core.models.analysis_roles import analysis_entity_type
 from core.models.analysis_relations import canonical_relation
+from gui.icons import with_icon
 
 class TemplateEditorDialog(QDialog):
     def __init__(self, app_context, parent=None):
@@ -84,7 +85,7 @@ class TemplateEditorDialog(QDialog):
         left_panel.addWidget(QLabel("<b>Saved Modes</b>"))
         left_panel.addWidget(self.list_widget)
 
-        btn_new = QPushButton("➕ Create New Mode")
+        btn_new = with_icon(QPushButton("Create New Mode"), "add")
         btn_new.clicked.connect(self._create_new)
         left_panel.addWidget(btn_new)
         main_layout.addLayout(left_panel)
@@ -165,7 +166,7 @@ class TemplateEditorDialog(QDialog):
         # Save Area
         save_layout = QHBoxLayout()
         save_layout.addStretch()
-        btn_save = self.btn_save = QPushButton("💾 Save Mode")
+        btn_save = self.btn_save = with_icon(QPushButton("Save Mode"), "save")
         btn_save.setFixedSize(120, 35)
         btn_save.clicked.connect(self._save_current)
         save_layout.addWidget(btn_save)

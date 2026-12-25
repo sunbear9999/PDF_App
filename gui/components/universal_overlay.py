@@ -1,5 +1,6 @@
 from PySide6.QtWidgets import QFrame, QVBoxLayout, QPushButton, QLabel, QScrollArea, QWidget
 from PySide6.QtCore import Qt
+from gui.utils.window_fit import fit_to_screen
 
 class UniversalInternalOverlay(QFrame):
     """A frameless overlay that darkens the app and displays dynamic AI results natively."""
@@ -85,7 +86,7 @@ class UniversalInternalOverlay(QFrame):
         elif payload_type == "results_dialog":
             from gui.components.dialogs.tag_relatives_dialog import AIResultsDialog
             dlg = AIResultsDialog(payload.get("title", "AI Results"), payload.get("items", []), self._ctx, self)
-            dlg.show()
+            fit_to_screen(dlg).show()
             return
         elif payload_type == "error":
             self.lbl_title.setText("Pipeline Error")

@@ -63,7 +63,7 @@ def to_markdown(tree: Dict[str, Any]) -> str:
         members = [i for i in top if i.get("group_id") == group["group_id"]]
         if not members:
             continue
-        lines += ["", f"## {(group.get('icon') + ' ') if group.get('icon') else ''}{group['title']}", ""]
+        lines += ["", f"## {group['title']}", ""]
         _emit(lines, members, by_parent, 0)
     return "\n".join(lines).rstrip() + "\n"
 

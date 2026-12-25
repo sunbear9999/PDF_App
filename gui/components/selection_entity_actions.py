@@ -17,6 +17,7 @@ from gui.components.artifact_actions import bind_artifact_action
 from gui.components.artifact_tasks import ArtifactTaskRunner
 from gui.components.dialogs.save_entity_dialog import SaveEntityDialog
 from gui.components.entity_alias_editor import EntityAliasEditor
+from gui.icons import with_icon
 
 MAX_ENTITIES_IN_MENU = 3
 STATUS_MS = 5000
@@ -98,7 +99,7 @@ class SelectionEntityActions(QObject):
         if entities:
             first = entities[0]
             more = f" (+{len(entities) - 1} more)" if len(entities) > 1 else ""
-            star = "★ Research focus · " if first.get("focus_rule_id") else ""
+            star = "Research focus · " if first.get("focus_rule_id") else ""
             return (f"{star}Saved entity: {first['name']} · {first['type_label']} · {_count(first['mentions'], 'mention')} "
                     f"in {_count(first['sources'], 'source')}{more}. Right-click to open it in Intelligence.")
         if result.get("declared"):
@@ -128,7 +129,7 @@ class SelectionEntityActions(QObject):
         """Append the To-do and entity sections for the current selection to ``menu``."""
         if getattr(self.ctx, "todo_service", None) is not None and self._text_fn().strip():
             menu.addSeparator()
-            action = menu.addAction("☐ Add passage to To-do")
+            action = with_icon(menu.addAction("Add passage to To-do"), "todo")
             action.setToolTip("Keep this passage under Passages to follow up, as a quote that jumps back here.")
             action.triggered.connect(self.todo_current)
         if not getattr(self.ctx, "user_entity_service", None):
@@ -156,13 +157,13 @@ class SelectionEntityActions(QObject):
         result = self._result or {}
         actions = []
         for entity in (result.get("entities") or [])[:MAX_ENTITIES_IN_MENU]:
-            action = menu.addAction(f"🧠 Entity: {entity['name']} ({entity['type_label']}) — open in Intelligence")
+            action = with_icon(menu.addAction(f"Entity: {entity['name']} ({entity['type_label']}) — open in Intelligence"), "brain")
             action.setToolTip(f"{_count(entity['mentions'], 'mention')} in {_count(entity['sources'], 'source')}. "
                               "Shows it in the Intelligence dock's People & Places tab.")
             action.triggered.connect(lambda _=False, e=entity: self._reveal(e))
             actions.append(action)
             if getattr(self.ctx, "todo_service", None) is not None:
-                later = menu.addAction(f"☐ Investigate “{entity['name']}” later (To-do)")
+                later = with_icon(menu.addAction(f"Investigate “{entity['name']}” later (To-do)"), "todo")
                 later.setToolTip("Add this entity to your To-do list under Entities to investigate.")
                 later.triggered.connect(lambda _=False, e=entity: self._entity_todo(e))
                 actions.append(later)
@@ -172,12 +173,12 @@ class SelectionEntityActions(QObject):
             info.setEnabled(False)
             actions.append(info)
         if declared:
-            undo = menu.addAction(f"↶ Remove saved entity name “{result['name']}”")
+            undo = with_icon(menu.addAction(f"Remove saved entity name “{result['name']}”"), "undo")
             undo.setToolTip("Undo Save as entity: sources containing the name are processed again without it.")
             undo.triggered.connect(lambda _=False, r=declared["rule_id"]: self._forget(r))
             actions.append(undo)
         elif not result.get("entities") and not result.get("problem"):
-            save = menu.addAction("➕ Save as entity…")
+            save = with_icon(menu.addAction("Save as entity…"), "add")
             save.setToolTip("Name and type this selection; Papyrus finds it in every source.")
             save.triggered.connect(self._open_save_dialog)
             actions.append(save)
@@ -189,11 +190,12 @@ class SelectionEntityActions(QObject):
                 menu.insertAction(before, action)
 
     def _focus_action(self, menu: QMenu, result):
-        """★ toggle: an entity focus when the selection is an entity, else a concept focus."""
+        """Focus toggle: an entity focus when the selection is an entity, else a concept focus."""
         entity = (result.get("entities") or [None])[0]
         focused = bool(entity.get("focus_rule_id")) if entity else bool(result.get("concept_focus"))
         what = f"“{entity['name']}”" if entity else f"concept “{result.get('name', '')}”"
-        action = menu.addAction(("☆ Remove research focus " if focused else "★ Mark as research focus: ") + what)
+        action = with_icon(menu.addAction(("Remove research focus " if focused else "Mark as research focus: ") + what),
+                           "focus_off" if focused else "focus")
         action.setToolTip("Research focuses sort first in People & Places and fill the Reading list. "
                           "The entity's type is never changed.")
         action.triggered.connect(self.focus_current)
@@ -206,17 +208,17 @@ class SelectionEntityActions(QObject):
             return []
         entity = (result.get("entities") or [None])[0]
         if entity:
-            action = menu.addAction(f"✎ Aliases of “{entity['name']}”…")
+            action = with_icon(menu.addAction(f"Aliases of “{entity['name']}”…"), "edit")
             action.setToolTip("Other wordings that mean this entity; each one found becomes its mention.")
             action.triggered.connect(lambda _=False, e=entity: self._aliases.edit(e["artifact_id"]))
             return [action]
         targets, name = result.get("focus_entities") or [], result.get("name") or ""
         if not targets or not name or result.get("problem"):
             return []
-        sub = menu.addMenu(f"🔗 Add “{name}” as an alias of")
+        sub = with_icon(menu.addMenu(f"Add “{name}” as an alias of"), "link")
         sub.setToolTip("Your research focuses (★). Every place these words are written becomes a mention of it.")
         for target in targets:
-            item = sub.addAction(f"★ {target['name']}")
+            item = with_icon(sub.addAction(f"{target['name']}"), "focus")
             item.triggered.connect(lambda _=False, t=target, n=name: self._aliases.add(t["artifact_id"], n))
         return [sub.menuAction()]
 
@@ -245,10 +247,10 @@ class SelectionEntityActions(QObject):
             self._confirm(f"Removed the research focus{(' “' + label + '”') if label else ''}.")
         elif result.get("declared"):
             sources = _count(int(result.get("sources") or 0), "source")
-            self._confirm(f"★ “{label}” is now a research focus and a Concept entity: finding it in {sources}.")
+            self._confirm(f"“{label}” is now a research focus and a Concept entity: finding it in {sources}.")
         else:
             problem = result.get("declare_problem")
-            self._confirm(f"★ “{label}” is now a research focus." + (f" ({problem})" if problem else ""),
+            self._confirm(f"“{label}” is now a research focus." + (f" ({problem})" if problem else ""),
                           "warning" if problem else "success")
         self._text, self._result = "", None
 

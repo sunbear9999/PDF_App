@@ -18,6 +18,7 @@ from gui.components.artifact_summary import caption as _caption, example_fields,
 from gui.components.dialogs.artifact_source_repair import ArtifactSourceRepairDialog
 from gui.components.artifact_actions import bind_artifact_action
 from gui.managers.dialog_manager import exec_as_modal
+from gui.icons import with_icon
 
 MAX_DETAIL_ITEMS = 64
 MAX_DETAIL_DEPTH = 4
@@ -173,7 +174,7 @@ class ArtifactInspector(QWidget):
             inner.addWidget(self.form)
             layout.addWidget(box)
         details_toggle = QToolButton(self)
-        details_toggle.setText("ⓘ Details")
+        with_icon(details_toggle, "info", "Details")
         details_toggle.setToolTip("Details — location, method and history")
         details_toggle.setAccessibleName("Details — location, method and history")
         details_toggle.setCheckable(True)
@@ -291,11 +292,11 @@ class ArtifactInspector(QWidget):
         self.verify_button.clicked.connect(self.verify)
         bar.addWidget(self.save_button)
         bar.addWidget(self.verify_button)
-        iconize(self.save_button, "💾", "Save", tooltip(self.ctx, "intelligence.save", "Save"))
-        iconize(self.verify_button, "✔", "Verify", tooltip(self.ctx, "intelligence.verify", "Verify"))
+        iconize(self.save_button, "save", "Save", tooltip(self.ctx, "intelligence.save", "Save"))
+        iconize(self.verify_button, "check", "Verify", tooltip(self.ctx, "intelligence.verify", "Verify"))
         self.more_actions = {}
         more = QToolButton(self)
-        more.setText("⋯")
+        with_icon(more, "more", "")
         more.setAccessibleName("More review actions")
         more.setObjectName("iconButton")
         more.setToolTip("More review actions: undo, discard, reject, repair location, grouping and the field guide.")

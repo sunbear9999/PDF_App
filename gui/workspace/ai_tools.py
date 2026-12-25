@@ -17,6 +17,8 @@ from PySide6.QtCore import QObject, QPointF
 from core.models.ontology_model import EntityType as E
 from core.models.ontology_model import RelationType as R
 from core.services.knowledge import workspace_ai_results as results
+from gui.icons import with_spec
+from gui.utils.window_fit import fit_to_screen
 
 GROUP_GAP = 150
 LABEL_W, LABEL_H = 220, 70
@@ -80,7 +82,7 @@ class WorkspaceAITools(QObject):
             self.dialog.close()
         self.dialog = WorkspaceAIResultsDialog(self, tool, kind, payload, self.titles(id_map), self.view)
         self.dialog.destroyed.connect(lambda *_: setattr(self, "dialog", None))
-        self.dialog.show()
+        fit_to_screen(self.dialog).show()
 
     def focus(self, node_ids) -> int:
         nodes = [self.view.nodes[n] for n in node_ids if n in self.view.nodes]
@@ -159,7 +161,7 @@ def build_menu(view, parent_widget):
     menu.addSeparator()
     bus = getattr(view._ctx, "bus", None) or getattr(view, "bus", None)
     for tool in registry.iter_mount("workspace_context_menu"):
-        action = menu.addAction(tool.label)
+        action = with_spec(menu.addAction(""), tool)
         action.setToolTip(tool.description)
         action.triggered.connect(lambda _=False, t=tool.id: bus.run_ai_tool.emit(
             WorkspaceEvent.RUN_AI_TOOL, WorkspaceEventPayload(

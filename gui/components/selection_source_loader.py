@@ -21,6 +21,9 @@ class SelectionSourceLoader(QObject):
         arguments = {'source_path': path, 'block_ids': block_ids}
         if text_page:
             arguments.update(cursor=cursor, spans=spans)
+        library = getattr(self.runner.ctx, 'methodology_service', None)
+        self.runner.use_service('methodology_service' if library is not None and library.owns(path)
+                                else 'reference_note_service')
         operation = 'source_view_page' if text_page else 'selection_source_snapshot'
         if not self.runner.start(operation, **arguments):
             self.failed('Open a project and run source extraction to view selectable text.')

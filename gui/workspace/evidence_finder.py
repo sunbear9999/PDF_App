@@ -17,6 +17,8 @@ from PySide6.QtCore import QObject
 
 from core.models.ontology_model import EntityType as E
 from core.models.ontology_model import RelationType as R
+from gui.icons import with_icon
+from gui.utils.window_fit import fit_to_screen
 
 TARGET_TYPES = {E.CLAIM.value, E.QUESTION.value}
 LIMIT = 12
@@ -116,7 +118,7 @@ class EvidenceFinder(QObject):
         if self.dialog is None:
             self.dialog = EvidenceCandidatesDialog(self._ctx(), self, self.view)
             self.dialog.destroyed.connect(lambda *_: setattr(self, "dialog", None))
-        self.dialog.show()
+        fit_to_screen(self.dialog).show()
         self.dialog.raise_()
         return self.dialog
 
@@ -215,7 +217,7 @@ def install(view, layout, button_style: str):
     from PySide6.QtWidgets import QPushButton
     from gui.components.artifact_actions import bind_artifact_action
     finder = EvidenceFinder.for_view(view)
-    button = QPushButton("🔎 Find Evidence")
+    button = with_icon(QPushButton("Find Evidence"), "search")
     button.setStyleSheet(button_style)
     button.setToolTip("Select a Claim or Question, then list passages from the project that may support, "
                       "undercut or answer it (semantic search + reranker). Candidates only.")
@@ -236,6 +238,6 @@ def add_menu_items(menu, view, node) -> None:
     if can_find(node):
         finder = EvidenceFinder.for_view(view)
         noun = "answer this question" if node.entity_type == E.QUESTION.value else "support or undercut this claim"
-        action = menu.addAction("🔎 Find Evidence…")
+        action = with_icon(menu.addAction("Find Evidence…"), "search")
         action.setToolTip(f"List passages from the project that may {noun}.")
         action.triggered.connect(lambda: finder.find(node))

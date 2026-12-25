@@ -2,6 +2,7 @@ import re
 import urllib.request
 import json
 from core.citation_formatter import CitationFormatter
+from core.evaluation.identifiers import normalize_doi
 
 class CitationManager:
     def __init__(self, project_manager):
@@ -38,6 +39,7 @@ class CitationManager:
         except (OSError, fitz.FileDataError, fitz.FileNotFoundError):
             return {'doc_id': doc_path}
 
+        doi = normalize_doi(doi)
         if doi:
             result["doi"] = doi
             # Graceful network fallback for offline environments
@@ -57,6 +59,8 @@ class CitationManager:
                         
                     result["journal"] = api_data.get("container-title", [""])[0]
                     result["publisher"] = api_data.get("publisher", "")
+                    if api_data.get("ISSN"):
+                        result["issn"] = ", ".join(api_data["ISSN"])
                     
                     vol = api_data.get("volume", "")
                     issue = api_data.get("issue", "")

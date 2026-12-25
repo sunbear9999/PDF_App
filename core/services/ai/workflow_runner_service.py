@@ -35,6 +35,7 @@ class WorkflowRunnerService(QObject):
         context_packing_service=None,
         model_role_service=None,
         source_intelligence_service=None,
+        methodology_service=None,
         event_bus: Optional[EventBus] = None,
         ui_router=None,
         model_provider: Optional[Callable[[], str]] = None,
@@ -60,10 +61,12 @@ class WorkflowRunnerService(QObject):
         self.context_packing_service = context_packing_service
         self.model_role_service = model_role_service
         self.source_intelligence_service = source_intelligence_service
+        self.methodology_service = methodology_service
         self.bus = event_bus or EventBus.get_instance()
         self.ui_router = ui_router
         self.model_provider = model_provider
         self._selected_workspace_node_ids: list[str] = []
+        self._open_workspace_id = 1
         self.bus.workflow_action_requested.connect(self.handle_intent)
         selection_signal = getattr(self.bus, "workspace_selection_changed", None)
         if selection_signal and hasattr(selection_signal, "connect"):
@@ -128,6 +131,7 @@ class WorkflowRunnerService(QObject):
             "_selected_workspace_node_ids",
             list(self._selected_workspace_node_ids),
         )
+        state.setdefault("_open_workspace_id", self._open_workspace_id)
         if self.model_role_service and getattr(blueprint, "requires_model_setup", True):
             for role_key, state_key in {
                 "main_answer_model": "selected_model",
@@ -147,9 +151,7 @@ class WorkflowRunnerService(QObject):
                         pass
         if "selected_model" not in state and self.model_provider and getattr(blueprint, "requires_model_setup", True):
             state["selected_model"] = self.model_provider()
-
-        if getattr(blueprint, "requires_model_setup", True) and self.llm_manager and getattr(self.llm_manager, "collection", None) is None and self.project_manager:
-            self.project_manager._mount_project_database()
+        self._prepare_selected_cards(blueprint, state)
 
         runner = MasterActionRunner(
             blueprint,
@@ -173,9 +175,28 @@ class WorkflowRunnerService(QObject):
             context_packing_service=self.context_packing_service,
             model_role_service=self.model_role_service,
             source_intelligence_service=self.source_intelligence_service,
+            methodology_service=self.methodology_service,
         )
         self._attach_runner(runner)
         return runner
+
+    def _prepare_selected_cards(self, blueprint, state: dict) -> None:
+        """Size the card text for the answer model, and say so when the option is on but nothing is selected."""
+        from core.engine.workflow_context import WorkflowContextResolver, load_global_ai_settings
+        if not self.project_manager or not load_global_ai_settings(self.project_manager)["include_selected_nodes"]:
+            return
+        if "selected_nodes" not in WorkflowContextResolver(self.project_manager).required_contexts(blueprint):
+            return
+        if not state["_selected_workspace_node_ids"]:
+            from core.services.notifications import notify
+            notify("No board cards are selected, so none were sent with this message. Select cards in the workspace first.",
+                   "info", key="workspace.selected_cards_empty")
+            return
+        try:
+            state.setdefault("_answer_context_tokens", self.model_role_service.max_context_tokens_for_model(
+                state.get("selected_model", ""), role="main_answer_model"))
+        except Exception:
+            pass                                        # the resolver has a default size
 
     def _on_workspace_selection_changed(self, event, payload):
         if event == WorkspaceEvent.SELECTION_CHANGED:
@@ -184,6 +205,9 @@ class WorkflowRunnerService(QObject):
                 if isinstance(payload, dict)
                 else getattr(payload, "selected_ids", [])
             )
+            workspace_id = (payload.get("workspace_id") if isinstance(payload, dict)
+                            else getattr(payload, "workspace_id", None))
+            self._open_workspace_id = int(workspace_id or self._open_workspace_id)
             self._selected_workspace_node_ids = list(
                 selected_ids or []
             )

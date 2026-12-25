@@ -1,5 +1,5 @@
 """Cancellable package installation for catalog-driven model installers."""
-import subprocess
+from core.utils import subprocess_utils as subprocess
 import tempfile
 import time
 import sys
@@ -8,6 +8,7 @@ import shutil
 
 from core.services.document.ocr_engine_setup import install_command, manual_install_hint, tesseract_path
 
+PACKAGED_APP_MESSAGE = "This option needs a Python installation and is not available in the installed version of Papyrus."
 INSTALL_POLL_SECONDS = 0.1
 TERMINATE_TIMEOUT_SECONDS = 3
 
@@ -16,9 +17,12 @@ def run_package_command(cmd, log, cancelled=None):
     cancelled = cancelled or (lambda: False)
     if cancelled():
         return {"ok": False, "error": "Cancelled"}
+    if cmd[0] == sys.executable and not subprocess.can_install_python_packages():
+        # In a packaged app this would start a second Papyrus instead of Python.
+        return {"ok": False, "error": PACKAGED_APP_MESSAGE}
     log("$ " + " ".join(cmd))
-    with tempfile.TemporaryFile(mode="w+t") as output:
-        proc = subprocess.Popen(cmd, stdout=output, stderr=subprocess.STDOUT)
+    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as output:
+        proc = subprocess.popen(cmd, stdout=output, stderr=subprocess.STDOUT)
         try:
             while proc.poll() is None:
                 if cancelled():

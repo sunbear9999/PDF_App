@@ -32,7 +32,6 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSplitter,
     QSpinBox,
-    QTabWidget,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -40,6 +39,8 @@ from PySide6.QtWidgets import (
 )
 
 from gui.base import BaseDialog
+from gui.components.tab_strip import SectionTabs
+from gui.icons import icon, with_icon
 
 if TYPE_CHECKING:
     from gui.app_context import AppContext
@@ -238,7 +239,7 @@ class ShortcutsTab(QWidget):
             else:
                 self._kr.clear_override(action_id)
         self._pending.clear()
-        self._status_lbl.setText("")
+        with_icon(self._status_lbl, "", "")
 
     def has_pending(self) -> bool:
         return bool(self._pending)
@@ -278,7 +279,7 @@ class ShortcutsTab(QWidget):
         self._search_edit.textChanged.connect(self._on_search_changed)
         sb_layout.addWidget(self._search_edit)
 
-        btn_reset_all = QPushButton("↺ Reset All to Defaults")
+        btn_reset_all = with_icon(QPushButton("Reset All to Defaults"), "reset")
         btn_reset_all.setStyleSheet(
             f"QPushButton {{ background: transparent; border: 1px solid {border}; "
             f"border-radius: 4px; color: {fg_muted}; padding: 4px 10px; }}"
@@ -371,8 +372,8 @@ class ShortcutsTab(QWidget):
         scopes = self._kr.get_scopes()
         for scope, label in scopes:
             from gui.managers.keybinding_registry import SCOPE_ICONS
-            icon = SCOPE_ICONS.get(scope, "🔧")
-            item = QListWidgetItem(f"{icon}  {label}")
+            icon = SCOPE_ICONS.get(scope, "tools")
+            item = with_icon(QListWidgetItem(label), icon)
             item.setData(Qt.ItemDataRole.UserRole, scope)
             self._scope_list.addItem(item)
         self._scope_list.blockSignals(False)
@@ -383,9 +384,9 @@ class ShortcutsTab(QWidget):
         from gui.managers.keybinding_registry import SCOPE_LABELS, SCOPE_ICONS
         self._capture_widgets.clear()
         specs = self._kr.get_specs_for_scope(scope)
-        icon = SCOPE_ICONS.get(scope, "🔧")
+        icon = SCOPE_ICONS.get(scope, "tools")
         label = SCOPE_LABELS.get(scope, scope.replace("_", " ").title())
-        self._scope_title.setText(f"{icon}  {label.upper()}")
+        with_icon(self._scope_title, icon, label.upper())
 
         search = self._search_edit.text().strip().lower()
 
@@ -442,7 +443,7 @@ class ShortcutsTab(QWidget):
 
             has_override = self._kr.has_override(spec.action_id) or spec.action_id in self._pending
             if has_override:
-                btn_reset = QPushButton("↺")
+                btn_reset = with_icon(QPushButton(""), "reset")
                 btn_reset.setToolTip(f"Reset to default: {spec.default_key or 'None'}")
                 btn_reset.setFixedSize(22, 22)
                 btn_reset.setStyleSheet(
@@ -492,14 +493,13 @@ class ShortcutsTab(QWidget):
 
         if conflicts:
             names = ", ".join(f"'{c.label}'" for c in conflicts[:2])
-            self._status_lbl.setText(
-                f"⚠️  '{key_str}' is already used by: {names}. "
+            with_icon(self._status_lbl, "warning", f"'{key_str}' is already used by: {names}. "
                 "Click Apply/OK to override, or press Escape to cancel."
             )
             self._status_lbl.show()
             capture.mark_conflict(True)
         else:
-            self._status_lbl.setText("")
+            with_icon(self._status_lbl, "", "")
             self._status_lbl.hide()
             capture.mark_conflict(False)
 
@@ -510,7 +510,7 @@ class ShortcutsTab(QWidget):
         self._pending.pop(action_id, None)
         if self._current_scope:
             self._populate_table(self._current_scope)
-        self._status_lbl.setText("")
+        with_icon(self._status_lbl, "", "")
         self._status_lbl.hide()
 
     def _on_reset_all(self) -> None:
@@ -524,7 +524,7 @@ class ShortcutsTab(QWidget):
             return
         self._kr.reset_all()
         self._pending.clear()
-        self._status_lbl.setText("")
+        with_icon(self._status_lbl, "", "")
         self._status_lbl.hide()
         if self._current_scope:
             self._populate_table(self._current_scope)
@@ -910,9 +910,9 @@ class GlobalSettingsDialog(BaseDialog):
         outer.setSpacing(0)
 
         # Tab widget
-        self.tabs = QTabWidget()
-        self.tabs.setStyleSheet(
-            f"QTabWidget::pane {{ border: none; background: {bg}; }}"
+        self.tabs = SectionTabs(name="settings sections")
+        self.tabs.setStyleSheet(f"QTabWidget::pane {{ border: none; background: {bg}; }}")
+        self.tabs.strip.setStyleSheet(
             f"QTabBar::tab {{ background: {bg_panel}; color: {fg_muted}; "
             f"padding: 8px 20px; border: none; border-right: 1px solid {border}; "
             f"font-size: 13px; }}"
@@ -928,20 +928,20 @@ class GlobalSettingsDialog(BaseDialog):
 
         from gui.components.dialogs.ai_setup_tab import AISetupSettingsTab
         self._ai_setup_tab = AISetupSettingsTab(self._app_context, t, parent=self)
-        self.tabs.addTab(self._ai_setup_tab, "🤖  AI Setup")
+        self.tabs.addTab(self._ai_setup_tab, icon("ai", self.tabs), "AI Setup")
 
         from gui.components.dialogs.reading_settings_tab import ReadingSettingsTab
         self.tabs.addTab(ReadingSettingsTab(self._app_context, self), "Reading")
         from gui.components.dialogs.workspace_settings_tab import WorkspaceSettingsTab
-        self.tabs.addTab(WorkspaceSettingsTab(self._app_context, self), "🗂️  Workspace")
+        self.tabs.addTab(WorkspaceSettingsTab(self._app_context, self), icon("folder_open", self.tabs), "Workspace")
 
         from gui.components.dialogs.memory_tab import MemoryTab
         self._memory_tab = MemoryTab(self._app_context, t, parent=self)
-        self.tabs.addTab(self._memory_tab, "🧠  Memory")
+        self.tabs.addTab(self._memory_tab, icon("brain", self.tabs), "Memory")
 
         from gui.components.dialogs.notifications_settings_tab import NotificationsSettingsTab
         self._notifications_tab = NotificationsSettingsTab(self._app_context, parent=self)
-        self.tabs.addTab(self._notifications_tab, "🔔  Notifications")
+        self.tabs.addTab(self._notifications_tab, icon("bell", self.tabs), "Notifications")
 
         self._web_app_tab = ComingSoonSettingsTab(
             "Web App",
@@ -949,18 +949,19 @@ class GlobalSettingsDialog(BaseDialog):
             t,
             parent=self,
         )
-        self.tabs.addTab(self._web_app_tab, "📱  Web App")
+        self.tabs.addTab(self._web_app_tab, icon("phone", self.tabs), "Web App")
         self.tabs.setTabToolTip(self.tabs.indexOf(self._web_app_tab), "Coming soon")
 
         self._llm_controls_tab = LLMControlsTab(self._app_context, t, parent=self)
-        self.tabs.addTab(self._llm_controls_tab, "🧠  LLM Controls")
+        self.tabs.addTab(self._llm_controls_tab, icon("brain", self.tabs), "LLM Controls")
 
-        self.tabs.addTab(self._shortcuts_tab, "⌨️  Shortcuts")
+        self.tabs.addTab(self._shortcuts_tab, icon("keyboard", self.tabs), "Shortcuts")
 
         from gui.components.dialogs.import_export_tab import ImportExportTab
         self._import_export_tab = ImportExportTab(self._app_context, theme=t, parent=self)
-        self.tabs.addTab(self._import_export_tab, "📦  Import / Export")
+        self.tabs.addTab(self._import_export_tab, icon("package", self.tabs), "Import / Export")
 
+        outer.addWidget(self.tabs.header)
         outer.addWidget(self.tabs, 1)
 
         # Button bar

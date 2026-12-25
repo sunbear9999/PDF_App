@@ -140,6 +140,11 @@ class SerialTaskQueue(QObject):
         if self._worker is not None:
             self._worker.requestInterruption()
 
+    def finish(self, timeout_ms: int = 3000) -> bool:
+        """Drop queued work and wait for the running operation (application exit)."""
+        self._clear()
+        return self._worker is None or self._worker.wait(timeout_ms)
+
     def _enqueue(self, operation: Callable[[], None]) -> None:
         self._pending.append(operation)
         if self._worker is None:

@@ -9,6 +9,8 @@ from core.events.domains.workflow_events import WorkflowIntent, WorkflowPayload
 from gui.docks.unified_research.components.chat_streamer import ChatMessageWidget
 from gui.docks.unified_research.components.history_renderer import ChatHistoryRenderer
 from gui.utils.document_helpers import prune_doc_names
+from gui.icons import with_icon
+from gui.utils.window_fit import fit_to_screen
 
 
 class BaseTab(QWidget):
@@ -99,7 +101,7 @@ class BaseTab(QWidget):
 
         if payload_type == "status":
             if hasattr(self, "status_lbl"):
-                self.status_lbl.setText(payload.get("text", ""))
+                with_icon(self.status_lbl, "", payload.get("text", ""))
                 return
             widget = self._ensure_stream_widget()
             if hasattr(widget, "update_status"):
@@ -130,8 +132,7 @@ class BaseTab(QWidget):
                 widget = self._active_stream_widget
                 if widget is None:
                     if hasattr(self, "status_lbl"):
-                        self.status_lbl.setText(
-                            payload.get("text", "Updating project manifest…")
+                        with_icon(self.status_lbl, "", payload.get("text", "Updating project manifest…")
                         )
                     return
                 if hasattr(widget, "update_status"):
@@ -207,6 +208,18 @@ class BaseTab(QWidget):
                 widget.hide_status()
             return
 
+        if payload_type == "methodology_sources":
+            self._ensure_stream_widget().set_methodology_sources(payload)
+            service = getattr(self.app_context, "methodology_service", None)
+            if service is not None and not getattr(self, "_replaying_history", False) \
+                    and (payload.get("search") or {}).get("mode") == "keyword":
+                service.tasks.suggest_meaning()
+            return
+
+        if payload_type == "board_changes":
+            self._ensure_stream_widget().add_board_changes(payload.get("proposal") or {})
+            return
+
         if payload_type == "citation_coverage_warning":
             widget = self._ensure_stream_widget()
             if hasattr(widget, "add_notice"):
@@ -262,7 +275,7 @@ class BaseTab(QWidget):
             if dm:
                 dm.show_instance(dlg)
             else:
-                dlg.show()
+                fit_to_screen(dlg).show()
             return
 
         if payload_type == "error":
@@ -293,14 +306,14 @@ class BaseTab(QWidget):
                         pass
                 QTimer.singleShot(50, self._scroll_to_bottom_if_alive)
             elif hasattr(self, "status_lbl"):
-                self.status_lbl.setText(f"❌ Pipeline Failed: {msg}")
+                with_icon(self.status_lbl, "error", f"Pipeline Failed: {msg}")
                 self.status_lbl.setStyleSheet("font-weight: bold; color: #ff4444;")
             else:
                 widget = self._ensure_stream_widget()
                 if hasattr(widget, "set_error_text"):
                     widget.set_error_text(msg)
                 elif hasattr(widget, "update_status"):
-                    widget.update_status(f"❌ Error: {msg}")
+                    widget.update_status(f"Error: {msg}")
             if hasattr(self, "btn_generate"):
                 self.btn_generate.setEnabled(True)
             return

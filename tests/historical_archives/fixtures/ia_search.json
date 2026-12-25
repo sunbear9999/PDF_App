@@ -1,0 +1,19 @@
+{
+  "response": {
+    "numFound": 1,
+    "docs": [
+      {
+        "identifier": "railroad-report-1903",
+        "title": "Annual railroad accident report",
+        "description": "Reports of wrecks and derailments.",
+        "date": "1903",
+        "creator": ["State Railroad Commission"],
+        "collection": ["government-documents"],
+        "language": ["eng"],
+        "subject": ["Railroads", "Accidents"],
+        "mediatype": "texts",
+        "downloads": 42
+      }
+    ]
+  }
+}

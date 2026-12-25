@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QComboBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListView,
     QMessageBox, QPushButton, QTabWidget, QVBoxLayout, QWidget,
 )
+from gui.components.flow_layout import FlowLayout
 
 from ..models import ArchiveQuery, ArchiveResult
 from ..services.query_planner import QueryPlanner
@@ -92,16 +93,16 @@ class HistoricalArchivesDock(QWidget):
         return page
 
     def _build_search_controls(self, root):
-        network_row = QHBoxLayout()
+        network_row = QVBoxLayout()            # the button sits below: beside it the text gets too narrow
         self._network = QLabel()
         self._network.setWordWrap(True)
-        network_row.addWidget(self._network, 1)
+        network_row.addWidget(self._network)
         self._network_btn = QPushButton()
         self._network_btn.clicked.connect(self._request_network_access)
-        network_row.addWidget(self._network_btn)
+        network_row.addWidget(self._network_btn, 0, Qt.AlignmentFlag.AlignLeft)
         root.addLayout(network_row)
         self._refresh_network_label()
-        search_row = QHBoxLayout()
+        search_row = FlowLayout()
         self._query = QLineEdit()
         self._query.setPlaceholderText("Search historical archives or paste an IIIF manifest URL")
         self._query.setAccessibleName("Historical archive search query")
@@ -143,7 +144,7 @@ class HistoricalArchivesDock(QWidget):
         root.addWidget(self._variants, 1)
 
     def _build_saved_controls(self, root):
-        saved_row = QHBoxLayout()
+        saved_row = FlowLayout()
         self._saved_combo = QComboBox()
         self._saved_combo.setAccessibleName("Saved historical searches")
         saved_row.addWidget(self._saved_combo, 1)
@@ -374,7 +375,7 @@ class HistoricalArchivesDock(QWidget):
         self._table.setEnabled(True)
         self._tabs.setTabEnabled(0, True)
         self._import_btn.setEnabled(retry)
-        self._import_btn.setText("Retry Import" if retry else "Imported ✓")
+        self._import_btn.setText("Retry Import" if retry else "Imported")
         self._preview.set_import_status(message, state)
         self._status.setText(message)
         self._importing_result = None

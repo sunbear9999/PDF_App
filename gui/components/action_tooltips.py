@@ -90,6 +90,8 @@ from gui.managers.todo_key_specs import TIPS as _TODO_TIPS  # noqa: E402
 TIPS.update(_TODO_TIPS)
 from gui.managers.workspace_notes_key_specs import TIPS as _WORKSPACE_NOTES_TIPS  # noqa: E402
 TIPS.update(_WORKSPACE_NOTES_TIPS)
+from gui.managers.methodology_key_specs import TIPS as _METHODOLOGY_TIPS  # noqa: E402
+TIPS.update(_METHODOLOGY_TIPS)
 
 
 def tooltip(ctx, identity: str, label: str = "") -> str:

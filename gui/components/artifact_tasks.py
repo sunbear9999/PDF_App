@@ -77,6 +77,10 @@ class ArtifactTaskRunner(QObject):
         if self._closing_signal is not None:
             self._closing_signal.connect(self.cancel)
 
+    def use_service(self, service_name):
+        """The service later ``start`` calls go to."""
+        self._service_name = service_name
+
     @property
     def busy(self):
         return bool(self._workers)

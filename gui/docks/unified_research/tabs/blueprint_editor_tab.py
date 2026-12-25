@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton, Q
                              QComboBox, QFrame, QTextEdit, QLineEdit, QDialog,
                              QInputDialog, QStackedWidget, QSplitter, QTabWidget, QMessageBox)
 from PySide6.QtCore import Qt
+from gui.theme.fonts import mono_css
 from gui.managers.dialog_manager import exec_as_modal, get_for_widget
 from PySide6.QtGui import QCursor
 
@@ -143,7 +144,7 @@ class BlueprintHelpDialog(QDialog):
               <tr><td style='padding:5px;'><code>{user_input}</code></td><td style='padding:5px;'>The user's typed message when launching the blueprint</td></tr>
               <tr style='background:#2a2a2a;'><td style='padding:5px;'><code>{selected_model}</code></td><td style='padding:5px;'>The main-answer model configured in AI Setup</td></tr>
               <tr><td style='padding:5px;'><code>{doc_path}</code></td><td style='padding:5px;'>Path to the active document</td></tr>
-              <tr style='background:#2a2a2a;'><td style='padding:5px;'><code>{project_manifest}</code></td><td style='padding:5px;'>JSON project strategy / manifest</td></tr>
+              <tr style='background:#2a2a2a;'><td style='padding:5px;'><code>{project_manifest_text}</code></td><td style='padding:5px;'>The project manifest as short lines (<code>{project_manifest}</code> gives JSON)</td></tr>
               <tr><td style='padding:5px;'><code>{workspace_data}</code></td><td style='padding:5px;'>Current workspace graph JSON</td></tr>
               <tr style='background:#2a2a2a;'><td style='padding:5px;'><code>{selected_text}</code></td><td style='padding:5px;'>Text selected in the PDF viewer (if launched from selection context menu)</td></tr>
               <tr><td style='padding:5px;'><code>{annotation_text}</code></td><td style='padding:5px;'>Text of a note annotation (if launched from notes dock)</td></tr>
@@ -272,7 +273,7 @@ result = "done"
             <ul>
                 <li><code>selected_document</code> — injects current doc path</li>
                 <li><code>workspace</code> — injects workspace_data JSON</li>
-                <li><code>project</code> — injects project_manifest JSON</li>
+                <li><code>project</code> — adds the project manifest as short lines</li>
                 <li><code>user_selection</code> — injects selected_text from PDF viewer</li>
             </ul>
         """), "Mount Points")
@@ -463,7 +464,7 @@ class BlueprintEditorTab(QWidget):
         dbg_lyt.addWidget(self.btn_test_run)
         self.txt_debugger = QTextEdit()
         self.txt_debugger.setReadOnly(True)
-        self.txt_debugger.setStyleSheet("color: #00ff00; font-family: monospace; background: transparent; border: none;")
+        self.txt_debugger.setStyleSheet(f"color: #00ff00; font-family: {mono_css()}; background: transparent; border: none;")
         dbg_lyt.addWidget(self.txt_debugger)
         self.right_tabs.addTab(self.debugger_tab, "Debugger")
 
@@ -595,9 +596,9 @@ class BlueprintEditorTab(QWidget):
                     self._populate_combo_box() 
                     self.combo_blueprints.setCurrentText(new_bp.name)
                     self._save_blueprints()
-                    self.txt_ast_chat.append("<br><br><b style='color:#00cc66;'>✅ Successfully applied and saved the new blueprint!</b>")
+                    self.txt_ast_chat.append("<br><br><b style='color:#00cc66;'>Successfully applied and saved the new blueprint!</b>")
             except Exception as e:
-                self.txt_ast_chat.append(f"<br><br><b style='color:#ff4444;'>❌ Failed to parse JSON blueprint: {e}</b>")
+                self.txt_ast_chat.append(f"<br><br><b style='color:#ff4444;'>Failed to parse JSON blueprint: {e}</b>")
 
     def _populate_combo_box(self):
         current_key = self._current_blueprint_key()

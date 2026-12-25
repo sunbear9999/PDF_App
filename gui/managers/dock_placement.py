@@ -18,12 +18,14 @@ from collections import deque
 from typing import List, Optional
 
 import shiboken6
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QApplication, QDockWidget
 
 EXPLORER = "DocExplorerDock"
 EXPLORER_SHARE = 1 / 8
 SIDE_SHARE = 3 / 8
+READABLE_WIDTH = 340
+SEPARATOR = 6
 LEFT, RIGHT = "left", "right"
 HISTORY = 6          # recent docks; the newest that is still open (and not the new one) counts as active
 
@@ -89,6 +91,22 @@ class DockPlacement:
         dock.show()
         dock.raise_()
         self.note_active(dock)
+        self.widen_later(dock)
+
+    def widen_later(self, dock: QDockWidget) -> None:
+        """Once Qt has laid the dock out: until then it reports an old width."""
+        QTimer.singleShot(0, self.window, lambda: self._widen(dock))
+
+    def _widen(self, dock: QDockWidget) -> None:
+        """A dock shown in a very narrow group gets its share of the window."""
+        if not shiboken6.isValid(dock) or not on_screen(dock):
+            return
+        share = int(self.window.width() * SIDE_SHARE)
+        if dock.width() >= min(READABLE_WIDTH, share):
+            return
+        others = [d for d in self._docked(exclude=dock) if self.side_of(d) != self.side_of(dock)]
+        if others:
+            self.share_width([max(others, key=lambda d: d.width()), dock])
 
     def side_of(self, dock: QDockWidget) -> str:
         centre = dock.mapTo(self.window, dock.rect().center()).x()
@@ -103,19 +121,19 @@ class DockPlacement:
         explorer = self._explorer()
         if target == RIGHT:
             window.splitDockWidget(active, dock, Qt.Orientation.Horizontal)
-            self._resize([active, dock])
+            self.share_width([active, dock])
         elif explorer is not None:
             window.splitDockWidget(explorer, dock, Qt.Orientation.Horizontal)   # between explorer and active
-            self._resize([dock, active])
+            self.share_width([dock, active])
         else:
             window.splitDockWidget(dock, active, Qt.Orientation.Horizontal)     # active moves right of dock
-            self._resize([dock, active])
+            self.share_width([dock, active])
 
     def _beside_default(self, dock: QDockWidget) -> None:
         anchor = getattr(self.window, "pdf_dock", None)
         if anchor is not None and shiboken6.isValid(anchor) and anchor is not dock and anchor.isVisible():
             self.window.splitDockWidget(anchor, dock, Qt.Orientation.Horizontal)
-            self._resize([anchor, dock])
+            self.share_width([anchor, dock])
 
     def _explorer(self) -> Optional[QDockWidget]:
         for d in self.window.findChildren(QDockWidget):
@@ -123,13 +141,16 @@ class DockPlacement:
                 return d
         return None
 
-    def _resize(self, pair: List[QDockWidget]) -> None:
-        width = self.window.width()
-        docks, sizes = list(pair), [int(width * SIDE_SHARE)] * len(pair)
-        explorer = self._explorer()
+    def share_width(self, pair: List[QDockWidget]) -> None:
+        """Give ``pair`` equal widths beside the explorer. The widths must add up to the whole
+        window: Qt otherwise hands what is left to one side."""
+        width, explorer = self.window.width(), self._explorer()
+        docks, sizes = list(pair), []
         if explorer is not None:
+            sizes.append(max(explorer.minimumWidth(), int(width * EXPLORER_SHARE)))
             docks.insert(0, explorer)
-            sizes.insert(0, int(width * EXPLORER_SHARE))
+        gaps = SEPARATOR * (len(docks) - 1)
+        sizes += [(width - gaps - sum(sizes)) // len(pair)] * len(pair)
         try:
             self.window.resizeDocks(docks, sizes, Qt.Orientation.Horizontal)
         except Exception:

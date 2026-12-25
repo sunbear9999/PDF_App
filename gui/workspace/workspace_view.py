@@ -24,6 +24,7 @@ from core.utils.workspace_utils import (
     edge_model_from_edge,
     node_model_from_node,
 )
+from gui.components.flow_layout import FlowLayout, flow_policy
 from gui.components.dialogs.workspace_dialogs import ColorOrganizerDialog, DeclutterSettingsDialog, OutlineDialog, WeakpointsDialog, WorkspaceProcessOverlay
 from gui.utils.dialog_helpers import style_dialog_with_theme
 from gui.managers.dialog_manager import exec_as_modal, get_for_widget
@@ -60,6 +61,8 @@ from core.services.workspace.workspace_layout_service import WorkspaceLayoutServ
 from core.services.workspace.workspace_service import WorkspaceService
 from core.services.workspace.workspace_state_service import WorkspaceStateService
 from core.services.knowledge.graph_analysis_service import GraphAnalysisService
+from gui.icons import with_icon
+from gui.utils.window_fit import fit_to_screen
 
 
 def canonical_analysis_entity_type(value, analysis_role=""):
@@ -272,7 +275,7 @@ class WorkspaceView(QGraphicsView):
         self.loading_overlay.hide()
 
         overlay_layout = QVBoxLayout(self.loading_overlay)
-        self.loading_label = QLabel("✨ AI is analyzing and organizing your notes...\nThis may take a moment.")
+        self.loading_label = with_icon(QLabel("AI is analyzing and organizing your notes...\nThis may take a moment."), "sparkles")
         self.loading_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         overlay_layout.addWidget(self.loading_label)
 
@@ -294,11 +297,11 @@ class WorkspaceView(QGraphicsView):
         """
 
         self.row1_widget = QWidget()
-        row1_layout = QHBoxLayout(self.row1_widget)
+        row1_layout = FlowLayout(self.row1_widget)
         row1_layout.setContentsMargins(0, 0, 0, 0)
         row1_layout.setSpacing(4)
 
-        ws_label = QLabel("🗂️")
+        ws_label = with_icon(QLabel(""), "folder_open")
         row1_layout.addWidget(ws_label)
 
         self.workspace_combo = QComboBox()
@@ -307,7 +310,7 @@ class WorkspaceView(QGraphicsView):
         self.workspace_combo.currentIndexChanged.connect(self._on_tab_changed)
         row1_layout.addWidget(self.workspace_combo)
 
-        self.btn_add_workspace = QPushButton("🆕 Board")
+        self.btn_add_workspace = with_icon(QPushButton("Board"), "board_new")
         self.btn_add_workspace.setStyleSheet(compact_btn_style)
         self.btn_add_workspace.clicked.connect(self._add_workspace)
         row1_layout.addWidget(self.btn_add_workspace)
@@ -316,24 +319,24 @@ class WorkspaceView(QGraphicsView):
         line1.setFrameShape(QFrame.Shape.VLine)
         row1_layout.addWidget(line1)
 
-        self.btn_ai_tools = QPushButton("🤖 AI")
+        self.btn_ai_tools = with_icon(QPushButton("AI"), "ai")
         self.btn_ai_tools.setStyleSheet(compact_btn_style)
         self.ai_menu = self.create_ai_menu(self.btn_ai_tools)
         self.btn_ai_tools.setMenu(self.ai_menu)
         row1_layout.addWidget(self.btn_ai_tools)
 
-        self.btn_add_main_idea = QPushButton("➕ Node")
+        self.btn_add_main_idea = with_icon(QPushButton("Node"), "add")
         self.btn_add_main_idea.setStyleSheet(compact_btn_style)
         self.btn_add_main_idea.clicked.connect(self.add_custom_bubble)
         row1_layout.addWidget(self.btn_add_main_idea)
 
-        self.btn_undo = QPushButton("↩️")
+        self.btn_undo = with_icon(QPushButton(""), "undo")
         self.btn_undo.setFixedWidth(28)
         self.btn_undo.setStyleSheet("padding: 2px; text-align: center;")
         self.btn_undo.clicked.connect(self.undo)
         row1_layout.addWidget(self.btn_undo)
 
-        self.btn_redo = QPushButton("↪️")
+        self.btn_redo = with_icon(QPushButton(""), "redo")
         self.btn_redo.setFixedWidth(28)
         self.btn_redo.setStyleSheet("padding: 2px; text-align: center;")
         self.btn_redo.clicked.connect(self.redo)
@@ -343,20 +346,19 @@ class WorkspaceView(QGraphicsView):
         line2.setFrameShape(QFrame.Shape.VLine)
         row1_layout.addWidget(line2)
 
-        self.btn_recenter = QPushButton("🎯 Center")
+        self.btn_recenter = with_icon(QPushButton("Center"), "select_target")
         self.btn_recenter.setStyleSheet(compact_btn_style)
         self.btn_recenter.clicked.connect(self.recenter_view)
         row1_layout.addWidget(self.btn_recenter)
 
-        self.btn_clear_filter = QPushButton("⚠️ Clear")
+        self.btn_clear_filter = with_icon(QPushButton("Clear"), "warning")
         self.btn_clear_filter.setStyleSheet("background-color: #aa3333; color: white; font-weight: bold; padding: 4px; border-radius: 4px;")
         self.btn_clear_filter.clicked.connect(self.reset_filters)
         self.btn_clear_filter.hide()
         row1_layout.addWidget(self.btn_clear_filter)
 
-        row1_layout.addStretch()
 
-        self.btn_toggle_row2 = QPushButton("🔽")
+        self.btn_toggle_row2 = with_icon(QPushButton(""), "down")
         self.btn_toggle_row2.setFixedWidth(28)
         self.btn_toggle_row2.setStyleSheet("padding: 2px; font-weight: bold;")
         self.btn_toggle_row2.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -365,7 +367,7 @@ class WorkspaceView(QGraphicsView):
         main_tb_layout.addWidget(self.row1_widget)
 
         self.row2_widget = QWidget()
-        from gui.components.flow_layout import FlowLayout, flow_policy
+        flow_policy(self.row1_widget)
         row2_layout = FlowLayout(self.row2_widget, spacing=4)   # wraps in a narrow dock
         row2_layout.setContentsMargins(0, 4, 0, 0)
         flow_policy(self.row2_widget)
@@ -382,25 +384,25 @@ class WorkspaceView(QGraphicsView):
         self.tag_filter_combo.model().dataChanged.connect(self._apply_filter)
         row2_layout.addWidget(self.tag_filter_combo)
 
-        self.btn_color_pdf = QPushButton("🎨 Colors")
+        self.btn_color_pdf = with_icon(QPushButton("Colors"), "palette")
         self.btn_color_pdf.setStyleSheet(compact_btn_style)
         self.btn_color_pdf.setToolTip("Automatically color-code all nodes based on which PDF they came from.")
         self.btn_color_pdf.clicked.connect(self._open_color_by_pdf_dialog)
         row2_layout.addWidget(self.btn_color_pdf)
 
-        self.btn_declutter = QPushButton("🧹 Clean")
+        self.btn_declutter = with_icon(QPushButton("Clean"), "clean")
         self.btn_declutter.setStyleSheet(compact_btn_style)
         self.btn_declutter.setToolTip("Auto-arrange overlapping nodes to tidy up the board.")
         self.btn_declutter.clicked.connect(self.trigger_declutter)
         row2_layout.addWidget(self.btn_declutter)
 
-        self.btn_export = QPushButton("📸 Export")
+        self.btn_export = with_icon(QPushButton("Export"), "camera")
         self.btn_export.setStyleSheet(compact_btn_style)
         self.btn_export.setToolTip("Save an image copy of your current workspace.")
         self.btn_export.clicked.connect(self._export_workspace)
         row2_layout.addWidget(self.btn_export)
 
-        self.btn_unused_highlights = QPushButton("📥 Inbox")
+        self.btn_unused_highlights = with_icon(QPushButton("Inbox"), "import")
         self.btn_unused_highlights.setStyleSheet(compact_btn_style)
         self.btn_unused_highlights.setToolTip('Browse paged project notes, read-only source observations, canonical entities and saved discoveries; add independent copies to this board.')
         self.btn_unused_highlights.clicked.connect(self.open_unused_highlights_dialog)
@@ -408,7 +410,7 @@ class WorkspaceView(QGraphicsView):
         bind_artifact_action(self._ctx,self,'intelligence.inbox.open','Open Workspace Inbox',self.open_unused_highlights_dialog,'toolbar:workspace')
         row2_layout.addWidget(self.btn_unused_highlights)
 
-        self.btn_add_source = QPushButton("🖼 Add source…")
+        self.btn_add_source = with_icon(QPushButton("Add source…"), "image")
         self.btn_add_source.setStyleSheet(compact_btn_style)
         self.btn_add_source.clicked.connect(self.open_add_source_menu)
         bind_artifact_action(self._ctx, self, 'workspace.add_source', 'Add Source or Image',
@@ -418,7 +420,7 @@ class WorkspaceView(QGraphicsView):
         board_tools.install(self, row2_layout, compact_btn_style)
 
         from gui.components.todo_add_points import plan_button
-        self.btn_start_plan = plan_button(self._ctx, self, "🗺 Plan", identity="workspace.start_plan")
+        self.btn_start_plan = plan_button(self._ctx, self, "Plan", identity="workspace.start_plan")
         self.btn_start_plan.setStyleSheet(compact_btn_style)
         row2_layout.addWidget(self.btn_start_plan)
 
@@ -429,7 +431,7 @@ class WorkspaceView(QGraphicsView):
         ghost_inner.setContentsMargins(4, 0, 0, 0)
         ghost_inner.setSpacing(4)
 
-        self.chk_show_ghost_links = QCheckBox("👻")
+        self.chk_show_ghost_links = with_icon(QCheckBox(""), "ghost")
         self.chk_show_ghost_links.setChecked(False)
         self.chk_show_ghost_links.setToolTip(ghost_box.toolTip())
         ghost_inner.addWidget(self.chk_show_ghost_links)
@@ -443,13 +445,13 @@ class WorkspaceView(QGraphicsView):
 
         row2_layout.addWidget(ghost_box)
         main_tb_layout.addWidget(self.row2_widget)
-        toolbar_buttons.compact_toolbar(self)      # same-size emoji buttons, name on hover
+        toolbar_buttons.compact_toolbar(self)      # same-size icon buttons, name on hover
         self.row2_widget.hide()
         # --- Subscribe to Global Events ---
 
         def toggle_secondary_tools():
             self.row2_widget.setVisible(self.row2_widget.isHidden())
-            toolbar_buttons.set_emoji(self.btn_toggle_row2, "🔽" if self.row2_widget.isHidden() else "🔼")
+            toolbar_buttons.set_icon(self.btn_toggle_row2, "down" if self.row2_widget.isHidden() else "up")
             toolbar_buttons.fit(self)
 
         self.btn_toggle_row2.clicked.connect(toggle_secondary_tools)
@@ -1151,7 +1153,7 @@ class WorkspaceView(QGraphicsView):
         selected_ids = [n.node_id for n in self._selected_nodes()]
         self.bus.workspace_selection_changed.emit(
             WorkspaceEvent.SELECTION_CHANGED,
-            WorkspaceEventPayload(selected_ids=selected_ids),
+            WorkspaceEventPayload(selected_ids=selected_ids, workspace_id=self.current_workspace_id),
         )
 
     def _emit_node_updated(self, node_id, changes):
@@ -1464,7 +1466,7 @@ class WorkspaceView(QGraphicsView):
         # Keep a reference so the dialog isn't garbage-collected when this method returns.
         self._active_refs_dialog = dialog
         dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        dialog.show()
+        fit_to_screen(dialog).show()
         dialog.raise_()
         dialog.activateWindow()
 
@@ -1923,6 +1925,7 @@ class WorkspaceView(QGraphicsView):
             all_annots = {}  # Never scan every source while restoring a canvas.
             self._populate_workspace_tabs()
             self.sync_with_project(workspace_model, all_annots)
+            self._emit_selection_changed()
         except Exception as e:
             print(f"Error syncing workspace: {e}")
 
@@ -1984,6 +1987,7 @@ class WorkspaceView(QGraphicsView):
         if not pm or not pm.project_filepath: return
 
         self.sync_with_project(self.workspace_service.load_workspace(self.current_workspace_id), {})
+        self._emit_selection_changed()          # the assistant reads cards from the board that is open
 
     def _add_workspace(self):
         pm = self._pm()

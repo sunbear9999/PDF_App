@@ -7,6 +7,7 @@ import re
 from core.events.event_bus import EventBus
 from core.events.domains.document_events import DocumentIntent, DocumentPayload
 from core.events.domains.tool_events import DictionaryIntent, DictionaryPayload
+from gui.icons import with_icon, with_spec
 
 class AnnotationManager(QObject):
     note_added = Signal()
@@ -209,7 +210,7 @@ class AnnotationManager(QObject):
             ("Red", (1.0, 0.3, 0.3))
         ]
 
-        hl_menu = menu.addMenu("🖍️ Highlight...")
+        hl_menu = with_icon(menu.addMenu("Highlight..."), "highlight")
         for name, rgb in colors:
             action = QAction(f"{name}", self.viewer)
             action.triggered.connect(lambda checked, c=rgb: self.apply_highlight(c))
@@ -244,29 +245,29 @@ class AnnotationManager(QObject):
 
                     # Shorten visually so it doesn't stretch the menu across the screen
                     display_url = clean_url[:40] + "..." if len(clean_url) > 40 else clean_url
-                    url_action = menu.addAction(f"🌐 Open: {display_url}")
+                    url_action = with_icon(menu.addAction(f"Open: {display_url}"), "globe")
 
                     # Use a default argument in the lambda to bind the loop variable safely
                     url_action.triggered.connect(lambda checked, u=clean_url: QDesktopServices.openUrl(QUrl(u)))
 
         menu.addSeparator()
 
-        ai_action = menu.addAction("🤖 Ask AI About Selection")
+        ai_action = with_icon(menu.addAction("Ask AI About Selection"), "ai")
         ai_action.triggered.connect(self.ask_ai_about_selection)
 
-        reword_action = menu.addAction("✍️ Reword this")
+        reword_action = with_icon(menu.addAction("Reword this"), "write")
         reword_action.triggered.connect(self.reword_selection)
 
-        define_action = menu.addAction("📖 Define")
+        define_action = with_icon(menu.addAction("Define"), "book")
         define_action.triggered.connect(self.define_selection)
-        similar_action = menu.addAction("🔗 Find Similar Context")
+        similar_action = with_icon(menu.addAction("Find Similar Context"), "link")
         similar_action.triggered.connect(lambda: self.trigger_similar_context(extracted_text))
-        opposing_action = menu.addAction("⚖️ Find Opposing Views")
+        opposing_action = with_icon(menu.addAction("Find Opposing Views"), "balance")
         opposing_action.triggered.connect(lambda: self.trigger_opposing_views(extracted_text))
-        cite_action = menu.addAction("📋 Copy In-Text Citation")
+        cite_action = with_icon(menu.addAction("Copy In-Text Citation"), "clipboard")
         cite_action.triggered.connect(self.copy_in_text_citation)
 
-        data_action = menu.addAction("▦ Send to Data Dock")
+        data_action = with_icon(menu.addAction("Send to Data Dock"), "data")
         data_action.triggered.connect(lambda: self.send_selection_to_data_dock(extracted_text))
         self.entity_actions.add_to_menu(menu)
 
@@ -316,8 +317,7 @@ class AnnotationManager(QObject):
         for spec in specs:
             if spec.separator_before:
                 menu.addSeparator()
-            label = f"{spec.icon} {spec.label}".strip() if spec.icon else spec.label
-            action = menu.addAction(label)
+            action = with_spec(menu.addAction(""), spec)
             if spec.tooltip:
                 action.setToolTip(spec.tooltip)
             if spec.callback:

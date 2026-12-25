@@ -6,9 +6,10 @@ import urllib.parse
 from typing import Any
 
 EXTERNAL_SEARCH_BUTTONS = [
-    ("🏛️ JSTOR", "jstor"), ("🎓 Scholar", "scholar"), ("👾 Reddit", "reddit"),
-    ("📰 News", "news"), ("🔗 Custom", "custom"),
+    ("JSTOR", "jstor"), ("Scholar", "scholar"), ("Reddit", "reddit"), ("News", "news"), ("Custom", "custom"),
 ]
+ENGINE_ICONS = {"jstor": "court", "scholar": "graduation", "reddit": "chat", "news": "news", "custom": "link",
+                "rag": "document"}
 CUSTOM_URL_KEY = "custom_search_url"
 DEFAULT_CUSTOM_URL = "https://en.wikipedia.org/w/index.php?search={term}"
 _TEMPLATES = {
@@ -17,6 +18,13 @@ _TEMPLATES = {
     "reddit": "https://www.reddit.com/search/?q={term}",
     "news": "https://news.google.com/search?q={term}",
 }
+
+
+def engine_button(button: Any, label: str, engine: str) -> Any:
+    """Icon and name on a search button. Cards saved by older versions carry an emoji in ``label``."""
+    from gui.icons import split_symbol, with_icon
+    name, text = split_symbol(label)
+    return with_icon(button, ENGINE_ICONS.get(engine, name), text)
 
 
 def external_search_url(engine: str, text: str, custom_template: str = DEFAULT_CUSTOM_URL) -> str:

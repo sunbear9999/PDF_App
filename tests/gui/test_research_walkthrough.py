@@ -1,0 +1,279 @@
+"""GUI tests for the Guided Research Walkthrough dock, AI-off handling, and spotlight fallback."""
+import time
+from types import SimpleNamespace
+
+import pytest
+
+pytest.importorskip("PySide6")
+
+from PySide6.QtCore import QObject, QSettings, Signal
+from PySide6.QtWidgets import (
+    QApplication, QButtonGroup, QMainWindow, QPushButton, QStackedWidget, QWidget,
+)
+
+from core.events.domains.help_events import HelpIntent, HelpPayload
+from core.help.action_executor import ApprovedActionExecutor
+from core.help.progress_store import ProgressStore
+from core.help.tutorial_engine import TutorialEngine
+from core.help.tutorial_registry import TutorialRegistry
+from core.help.ui_target_registry import UITargetRegistry
+from core.help.walkthrough_loader import load_research_walkthrough
+from gui.help.help_gui_coordinator import HelpGUICoordinator
+from gui.help.walkthrough_panel import ResearchWalkthroughPanel
+
+
+@pytest.fixture(scope="module")
+def app():
+    existing = QApplication.instance()
+    if isinstance(existing, QApplication):
+        return existing
+    if existing is not None:
+        pytest.skip("a non-GUI QCoreApplication is already installed")
+    return QApplication([])
+
+
+@pytest.fixture
+def toplevel_watch(monkeypatch):
+    shown = []
+    original = QWidget.setVisible
+
+    def patched(self, visible):
+        if visible and self.isWindow() and self.parent() is None and not isinstance(self, QMainWindow):
+            shown.append(type(self).__name__)
+        return original(self, visible)
+
+    monkeypatch.setattr(QWidget, "setVisible", patched)
+    return shown
+
+
+class _FakeBus(QObject):
+    help_action_requested = Signal(object, object)
+    help_event_occurred = Signal(object, object)
+    status_message_requested = Signal(str, int)
+    ai_availability_changed = Signal(bool)
+    theme_changed = Signal(object, object)
+
+
+def _make_ctx(tmp_path, monkeypatch, ai_enabled=True):
+    settings_file = str(tmp_path / "settings.ini")
+    original_init = ProgressStore.__init__
+
+    def fake_init(self):
+        self._settings = QSettings(settings_file, QSettings.Format.IniFormat)
+
+    monkeypatch.setattr(ProgressStore, "__init__", fake_init)
+    bus = _FakeBus()
+    targets = UITargetRegistry()
+    tut_reg = TutorialRegistry()
+    executor = ApprovedActionExecutor(targets, bus)
+    engine = TutorialEngine(tut_reg, targets, executor, bus)
+    store = ProgressStore()
+    spec = load_research_walkthrough()
+    hs = SimpleNamespace(
+        ui_target_registry=targets,
+        tutorial_registry=tut_reg,
+        help_registry=None,
+        progress_store=store,
+        tutorial_engine=engine,
+        walkthrough_spec=spec,
+    )
+    llm = SimpleNamespace(ai_enabled=ai_enabled)
+    ctx = SimpleNamespace(help_service=hs, bus=bus, llm_manager=llm, keybinding_registry=None)
+    return ctx, hs, bus, original_init
+
+
+def _wait(pred, timeout=6.0):
+    end = time.monotonic() + timeout
+    while not pred() and time.monotonic() < end:
+        QApplication.processEvents()
+        time.sleep(0.01)
+    return pred()
+
+
+def test_panel_no_stray_windows_and_persists_progress(app, toplevel_watch, tmp_path, monkeypatch):
+    ctx, hs, _bus, _ = _make_ctx(tmp_path, monkeypatch, ai_enabled=True)
+    win = QMainWindow()
+    panel = ResearchWalkthroughPanel(ctx, win)
+    win.setCentralWidget(panel)
+    win.show()
+    QApplication.processEvents()
+    assert toplevel_watch == []
+
+    # Advance to step 2 and tick a checklist item
+    panel.go_next()
+    panel.go_next()
+    assert panel.current_step_index == 2
+    assert panel._check_boxes
+    key, cb = panel._check_boxes[0]
+    cb.setChecked(True)
+    QApplication.processEvents()
+
+    # Fresh instance restores step + tick
+    panel2 = ResearchWalkthroughPanel(ctx, win)
+    assert panel2.current_step_index == 2
+    assert key in panel2._checked_ids
+
+    # Reset clears state cleanly
+    panel2.reset_progress()
+    assert panel2.current_step_index == 0
+    assert panel2._checked_ids == set()
+    win.close()
+
+
+def test_ai_off_shows_fallback_note_without_hiding_step(app, tmp_path, monkeypatch):
+    ctx, _hs, bus, _ = _make_ctx(tmp_path, monkeypatch, ai_enabled=False)
+    win = QMainWindow()
+    panel = ResearchWalkthroughPanel(ctx, win)
+    win.setCentralWidget(panel)
+    win.show()
+
+    # Jump to Search Terms step (has ai_off_note + manual & AI hooks)
+    search_idx = next(i for i, s in enumerate(panel._spec.steps) if s.id == "search_terms")
+    panel.go_to_step(search_idx)
+    QApplication.processEvents()
+    assert panel._ai_badge.isVisible()
+    assert panel._ai_off_box.isVisible()
+    assert panel._hooks_bar.isVisible()
+    hook_states = {b.text(): b.isEnabled() for b in panel._hooks_bar.buttons}
+    assert hook_states["Show me: Write my own terms"] is True
+    assert hook_states["Show me: Generate terms with AI"] is False
+    assert hook_states["Show me: Query count slider"] is False
+
+    # Turning AI on hides the AI-off note and enables AI hooks live
+    ctx.llm_manager.ai_enabled = True
+    bus.ai_availability_changed.emit(True)
+    QApplication.processEvents()
+    assert not panel._ai_badge.isVisible()
+    assert not panel._ai_off_box.isVisible()
+    hook_states = {b.text(): b.isEnabled() for b in panel._hooks_bar.buttons}
+    assert hook_states["Show me: Generate terms with AI"] is True
+    assert hook_states["Show me: Query count slider"] is True
+    win.close()
+
+
+def test_missing_anchor_shows_inline_fallback(app, tmp_path, monkeypatch):
+    ctx, hs, _bus, _ = _make_ctx(tmp_path, monkeypatch, ai_enabled=True)
+    win = QMainWindow()
+    panel = ResearchWalkthroughPanel(ctx, win)
+    win.setCentralWidget(panel)
+    win.show()
+
+    # Go to a step with an anchor that is NOT registered
+    idx = next(i for i, s in enumerate(panel._spec.steps) if s.target_id)
+    panel.go_to_step(idx)
+    monkeypatch.setattr("core.help.tutorial_engine._POLL_INTERVAL_MS", 10)
+    monkeypatch.setattr("core.help.tutorial_engine._POLL_TIMEOUT_MS", 30)
+    panel.show_where()
+    assert _wait(lambda: panel._status_lbl.isVisible(), timeout=1.0)
+    assert panel._status_lbl.text()
+    win.close()
+
+
+def test_coordinator_select_tab_supports_research_and_intelligence(app, tmp_path, monkeypatch):
+    ctx, _hs, bus, _ = _make_ctx(tmp_path, monkeypatch, ai_enabled=True)
+
+    # Fake Research dock (stacked_widget + nav_group)
+    research = QWidget()
+    research.nav_group = QButtonGroup(research)
+    research.stacked_widget = QStackedWidget(research)
+    for i in range(4):
+        btn = QPushButton(str(i), research)
+        btn.setCheckable(True)
+        research.nav_group.addButton(btn, i)
+        research.stacked_widget.addWidget(QWidget())
+
+    # Fake Intelligence dock (show_view)
+    shown_views = []
+    intel = QWidget()
+    intel.show_view = lambda vid: shown_views.append(vid) or True
+
+    class _FakeDM:
+        def get_inner_widgets(self, dock_id):
+            return {"research": [research], "intelligence": [intel]}.get(dock_id, [])
+
+        def spawn(self, _dock_id):
+            return None
+
+    win = QMainWindow()
+    win.dock_manager = _FakeDM()
+    coord = HelpGUICoordinator(win, ctx, parent=win)
+    bus.help_action_requested.emit(
+        HelpIntent.SELECT_TAB, HelpPayload(dock_id="research", tab_index=3)
+    )
+    bus.help_action_requested.emit(
+        HelpIntent.SELECT_TAB, HelpPayload(dock_id="intelligence", view_id="reading_list")
+    )
+    QApplication.processEvents()
+    assert research.stacked_widget.currentIndex() == 3
+    assert research.nav_group.button(3).isChecked()
+    assert shown_views == ["reading_list"]
+    coord.shutdown()
+    win.close()
+
+
+def test_tutorial_card_single_step_mode_and_ai_off_search_gate(app, tmp_path, monkeypatch):
+    from core.help.models import TutorialStep
+    from gui.help.tutorial_overlay import TutorialCard
+    from gui.docks.unified_research.unified_dock import UnifiedResearchDock
+
+    win = QMainWindow()
+    card = TutorialCard({}, parent=win)
+    step = TutorialStep(id="s1", target_id="dock.intelligence", text="Look here")
+    card.update_step(step, 0, 1, single_step=True)
+    assert card._next_btn.text() == "Got it"
+    assert not card._back_btn.isVisible()
+    assert not card._skip_btn.isVisible()
+    assert not card._exit_btn.isVisible()
+
+    # Check UnifiedResearchDock gate logic directly without heavy tab construction
+    fake_dock = SimpleNamespace(
+        _ai_available=False,
+        _MANUAL_ALLOWED_TABS=UnifiedResearchDock._MANUAL_ALLOWED_TABS,
+        _content_stack=QStackedWidget(),
+        stacked_widget=QStackedWidget(),
+        nav_group=QButtonGroup(),
+    )
+    fake_dock._content_stack.addWidget(QWidget())
+    fake_dock._content_stack.addWidget(QWidget())
+    for i in range(4):
+        b = QPushButton(str(i))
+        b.setCheckable(True)
+        fake_dock.nav_group.addButton(b, i)
+        fake_dock.stacked_widget.addWidget(QWidget())
+    fake_dock._update_ai_gate = lambda: UnifiedResearchDock._update_ai_gate(fake_dock)
+
+    UnifiedResearchDock.select_tab(fake_dock, 0)
+    assert fake_dock._content_stack.currentIndex() == 1  # AI-only tab gated
+    UnifiedResearchDock.select_tab(fake_dock, 3)
+    assert fake_dock._content_stack.currentIndex() == 0  # Search tab unlocked without AI
+    win.close()
+
+
+def test_help_center_banner_and_tutorials_tab(app, tmp_path, monkeypatch):
+    from core.help.help_registry import HelpRegistry
+    from core.help.models import TutorialDefinition, TutorialStep
+    from gui.help.help_center_dialog import HelpCenterDialog
+
+    ctx, hs, bus, _ = _make_ctx(tmp_path, monkeypatch, ai_enabled=True)
+    hs.help_registry = HelpRegistry()
+    hs.tutorial_registry.register(
+        TutorialDefinition(
+            id="t.demo",
+            title="Demo Tutorial",
+            estimated_minutes=3,
+            steps=[TutorialStep(id="s", target_id="dock.notes", text="Hi")],
+        )
+    )
+    ctx.theme_manager = None
+
+    emitted = []
+    bus.help_action_requested.connect(lambda i, p: emitted.append((i, p)))
+    dlg = HelpCenterDialog(ctx)
+    dlg.show_tutorials_tab()
+    assert dlg._tabs.currentIndex() == 1
+    assert dlg._tutorials_list.count() == 1
+    assert "Start Walkthrough" in dlg._walkthrough_btn.text()
+
+    dlg._on_open_walkthrough()
+    assert emitted and emitted[-1][0] == HelpIntent.SHOW_WALKTHROUGH
+    dlg.close()

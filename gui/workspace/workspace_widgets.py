@@ -8,6 +8,7 @@ from PySide6.QtGui import QPainterPath, QPainterPathStroker, QStandardItemModel,
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QGraphicsLineItem
 from core.utils.workspace_utils import format_highlight_item_label
+from gui.icons import with_icon
 
 class GhostLineItem(QGraphicsLineItem):
     def __init__(self, x1, y1, x2, y2, source_id, target_id, sim_score, workspace_view):
@@ -29,7 +30,7 @@ class GhostLineItem(QGraphicsLineItem):
     def contextMenuEvent(self, event):
         menu = QMenu()
         pct = int(self.sim_score * 100)
-        convert_action = menu.addAction(f"🔗 Convert to Edge  (similarity {pct}%)")
+        convert_action = with_icon(menu.addAction(f"Convert to Edge  (similarity {pct}%)"), "link")
         action = menu.exec(event.screenPos())
         if action == convert_action:
             self.workspace_view._convert_ghost_to_edge(self.source_id, self.target_id, self.sim_score)
@@ -381,9 +382,9 @@ class EntityRefsDialog(QDialog):
 
         doc_name = occ.get("doc_name", "Unknown")
         pg = occ.get("page_num", 0) + 1
-        info_lbl = QLabel(f"📄  {doc_name}  ·  p. {pg}")
+        info_lbl = with_icon(QLabel(f"{doc_name}  ·  p. {pg}"), "document")
         info_lbl.setStyleSheet(
-            f"color:{dim}; font-size:10px; background:transparent; border:none;"
+            f"color:{dim}; font-size: 11px; background:transparent; border:none;"
         )
         footer.addWidget(info_lbl)
         footer.addStretch()
@@ -448,7 +449,7 @@ class EntityRefsDialog(QDialog):
                     "relations": [relation],
                 }}),
             )
-            _btn.setText("✓")
+            with_icon(_btn, "check", "")
             _btn.setEnabled(False)
 
         btn_add.clicked.connect(_add_quote)

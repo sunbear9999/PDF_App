@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QColor
 from gui.managers.dialog_manager import exec_as_modal, get_for_widget
 from core.events.event_bus import EventBus
+from gui.icons import with_icon
 
 # ---------------------------------------------------------------------------
 # Built-in themes — never persisted, shipped with the app
@@ -339,7 +340,7 @@ class ThemeManagerDialog(QDialog):
         def _add(name: str, suffix: str = ""):
             label = f"{name}{suffix}"
             if name == current:
-                label += "  ✓"
+                label += " (current)"
             item = QListWidgetItem(label)
             item.setData(Qt.ItemDataRole.UserRole, name)
             self._list.addItem(item)
@@ -410,9 +411,9 @@ class ThemeManagerDialog(QDialog):
         )
         header_row.addWidget(lbl_title)
         header_row.addStretch()
-        dot = QLabel("●")
+        dot = with_icon(QLabel(""), "dot")
         dot.setStyleSheet(
-            f"color: {theme.get('accent', '#0078d7')}; background: transparent; border: none; font-size: 10px;"
+            f"color: {theme.get('accent', '#0078d7')}; background: transparent; border: none; font-size: 11px;"
         )
         header_row.addWidget(dot)
         self._preview_layout.addWidget(header)
@@ -437,7 +438,7 @@ class ThemeManagerDialog(QDialog):
         ai_who = QLabel("AI Assistant")
         ai_who.setStyleSheet(
             f"color: {theme.get('ai_bubble_border', '#b57edc')};"
-            " font-size: 10px; font-weight: bold; background: transparent; border: none;"
+            " font-size: 11px; font-weight: bold; background: transparent; border: none;"
         )
         ai_text = QLabel("Here is what I found in your documents…")
         ai_text.setStyleSheet(
@@ -461,7 +462,7 @@ class ThemeManagerDialog(QDialog):
         user_who = QLabel("You")
         user_who.setStyleSheet(
             f"color: {theme.get('accent', '#0078d7')};"
-            " font-size: 10px; font-weight: bold; background: transparent; border: none;"
+            " font-size: 11px; font-weight: bold; background: transparent; border: none;"
         )
         user_text = QLabel("Summarise the key findings.")
         user_text.setStyleSheet(
@@ -486,9 +487,9 @@ class ThemeManagerDialog(QDialog):
         swatch_row.setSpacing(4)
         for key in ("accent", "success", "warning", "error"):
             color = theme.get(key, "#888")
-            dot_lbl = QLabel("■")
+            dot_lbl = with_icon(QLabel(""), "swatch")
             dot_lbl.setStyleSheet(
-                f"color: {color}; font-size: 9px; background: transparent; border: none;"
+                f"color: {color}; font-size: 11px; background: transparent; border: none;"
             )
             swatch_row.addWidget(dot_lbl)
         swatch_row.addStretch()
@@ -744,6 +745,13 @@ class _ThemeManager(QObject):
     # Active theme
     # ------------------------------------------------------------------
 
+    def start(self, app, settings, system_palette) -> None:
+        """Apply the first theme. Nothing is saved, so an unset theme keeps following the system."""
+        from gui.theme.system_theme import startup_theme
+        self.current_theme_name, self.theme = startup_theme(
+            app, settings, system_palette, self.get_theme_by_name)
+        self._apply_global_style(app)
+
     def set_theme(self, name: str) -> bool:
         """Switch to *name*. Returns True on success."""
         theme = self.get_theme_by_name(name)
@@ -871,9 +879,11 @@ class _ThemeManager(QObject):
 
     def _apply_global_style(self, app) -> None:
         t = self.theme
+        from gui.icons import engine as icon_engine
+        icon_engine.set_theme(t)
         style = f"""
             QMainWindow {{ background-color: {t['bg_main']}; color: {t['text_main']}; }}
-            QWidget {{ color: {t['text_main']}; font-family: Arial; }}
+            QWidget {{ color: {t['text_main']}; }}
             QPushButton {{
                 background-color: {t['bg_input']}; border-radius: 4px; padding: 6px 12px;
                 font-weight: bold; border: 1px solid {t['border']}; color: {t['text_main']};

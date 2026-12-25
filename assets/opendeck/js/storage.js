@@ -1,3 +1,7 @@
+// Part of OpenDeck 2.1.3 by Chris Glaske (https://github.com/chrisglaske/opendeck), AGPL-3.0.
+// Changed for Papyrus: 2026-12-24 (one symbol).
+// See MODIFICATIONS.md.
+
 // ==========================================
 // 2. CORE STORAGE FUNCTIONS
 // ==========================================
@@ -189,7 +193,7 @@ function showLegacyMigrationNotice(migratedCount) {
                 <div style="font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#86efac;margin-bottom:3px;">Legacy Data Upgraded</div>
                 <div style="font-size:13px;line-height:1.5;">Updated ${migratedCount} older ${deckLabel} to the latest template schema for consistent rendering.</div>
             </div>
-            <button id="legacyMigrationToastClose" style="background:transparent;border:0;color:#94a3b8;cursor:pointer;font-size:14px;line-height:1;padding:2px;">✕</button>
+            <button id="legacyMigrationToastClose" style="background:transparent;border:0;color:#94a3b8;cursor:pointer;font-size:14px;line-height:1;padding:2px;">×</button>
         </div>
     `;
 

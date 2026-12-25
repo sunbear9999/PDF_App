@@ -27,7 +27,7 @@ class IntelligenceViewSpec:
 
 SORT_LABELS = {"mentions_desc": "Most mentioned", "mentions_asc": "Least mentioned", "alpha": "Name A–Z",
                "alpha_desc": "Name Z–A", "recent": "Recently updated", "date": "Date",
-               "confidence_desc": "Most confident", "focus_first": "★ Research focus first"}
+               "confidence_desc": "Most confident", "focus_first": "Research focus first"}
 FILTER_LABELS = {"entity_type": "Types", "artifact_type": "Kinds", "review_state": "Review",
                  "argument_role": "Roles", "edge_type": "Connections", "tag": "Tags", "source_tag": "Document tags",
                  "research_focus": "Research focus"}
@@ -61,9 +61,9 @@ class IntelligenceViewRegistry:
             self._views.pop(view_id, None)
 
 
-BUILTIN_ICONS = {"overview": "📊", "on_this_page": "📄", "artifacts": "🔎", "entities": "👤", "reading_list": "📚",
-                 "timeline": "🕒", "claims": "⚖️", "network": "🕸️", "graph": "🌐", "citations": "❞", "notes": "📝",
-                 "contents": "📑", "runs": "⚙️"}
+BUILTIN_ICONS = {"overview": "chart", "on_this_page": "document", "artifacts": "search", "entities": "user", "reading_list": "books",
+                 "timeline": "clock", "claims": "balance", "network": "network", "graph": "globe", "citations": "quote", "notes": "note",
+                 "contents": "contents", "runs": "settings"}
 
 
 def builtin_intelligence_views() -> List[IntelligenceViewSpec]:

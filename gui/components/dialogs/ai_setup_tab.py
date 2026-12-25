@@ -53,7 +53,7 @@ if TYPE_CHECKING:
     from gui.app_context import AppContext
 
 # Optional models are optional: "missing" reads as a fault, so say it plainly.
-_STATE_LABELS = {"missing": "Not installed (optional)", "ready": "Installed ✓"}
+_STATE_LABELS = {"missing": "Not installed (optional)", "ready": "Installed"}
 
 
 from gui.components.settings_styles import divider, section_header
@@ -69,6 +69,7 @@ from gui.components.settings_styles import (
     input_style as _input_style,
     progress_bar_style as _progress_bar_style,
 )
+from gui.icons import with_icon
 
 
 # ---------------------------------------------------------------------------
@@ -88,7 +89,7 @@ class _TagBadge(QLabel):
         bg, fg = self._TAG_COLORS.get(tag, ("#222", "#888"))
         self.setStyleSheet(
             f"background: {bg}; color: {fg}; border-radius: 4px; "
-            f"padding: 1px 6px; font-size: 10px; font-weight: 600;"
+            f"padding: 1px 6px; font-size: 11px; font-weight: 600;"
         )
 
 
@@ -228,10 +229,8 @@ class _BackendCard(QFrame):
         else:
             label, color = "Not installed", muted
 
-        dot = "●" if installed else "○"
-        self._status_lbl.setText(
-            f"<span style='color:{color}; font-weight:600;'>{dot} {label}</span>"
-        )
+        with_icon(self._status_lbl, "success" if installed else "unset",
+                  f"<span style='color:{color}; font-weight:600;'>{label}</span>", color)
         self._status_lbl.setToolTip(str(state.get('error') or ''))
         self._install_btn.setVisible(not installed)
         self._install_btn.setEnabled(True)
@@ -374,7 +373,7 @@ class _CatalogModelRow(QFrame):
         )
         name_row.addWidget(name_lbl)
         if model_info.recommended:
-            star = QLabel("★ Recommended")
+            star = with_icon(QLabel("Recommended"), "focus")
             star.setStyleSheet(
                 f"color: {_t(t,'warning','#ffaa00')}; font-size: 11px; "
                 f"font-weight: 600; background: transparent; border: none;"
@@ -461,7 +460,7 @@ class _InstalledVoiceRow(QWidget):
         lay.setSpacing(8)
 
         if voice_info.recommended:
-            star = QLabel("★")
+            star = with_icon(QLabel(""), "focus")
             star.setStyleSheet(f"color: {_t(t,'warning','#ffaa00')}; background: transparent;")
             lay.addWidget(star)
 
@@ -1013,13 +1012,13 @@ class AISetupSettingsTab(QWidget):
                     Qt.TextInteractionFlag.TextSelectableByMouse
                 )
                 manifest.setStyleSheet(
-                    f"color: {muted}; background: transparent; font-size: 10px;"
+                    f"color: {muted}; background: transparent; font-size: 11px;"
                 )
                 rlay.addWidget(manifest)
             destination = QLabel(dep.get("destination") or "")
             destination.setWordWrap(True)
             destination.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            destination.setStyleSheet(f"color: {muted}; background: transparent; font-size: 10px;")
+            destination.setStyleSheet(f"color: {muted}; background: transparent; font-size: 11px;")
             rlay.addWidget(destination)
 
             if dep.get("kind") in {"onnx_hf", "manual"}:
@@ -1091,7 +1090,7 @@ class AISetupSettingsTab(QWidget):
             if remove_btn:
                 remove_btn.setEnabled(state in {"ready", "broken", "incompatible"})
             if state == "ready":
-                btn.setText("Ready ✓")
+                btn.setText("Ready")
                 btn.setEnabled(False)
             elif not dep["installable"]:
                 btn.setText("Manual")
@@ -1605,13 +1604,10 @@ class AISetupSettingsTab(QWidget):
         muted = _t(t, "text_muted", "#888")
 
         if piper_ok:
-            self._piper_status_lbl.setText(
-                f"<span style='color:{success}; font-weight:600;'>● Piper installed</span>"
-            )
+            with_icon(self._piper_status_lbl, "success",
+                      f"<span style='color:{success}; font-weight:600;'>Piper installed</span>", success)
         else:
-            self._piper_status_lbl.setText(
-                f"<span style='color:{muted};'>○ Piper not installed</span>"
-            )
+            with_icon(self._piper_status_lbl, "unset", f"<span style='color:{muted};'>Piper not installed</span>", muted)
         self._piper_install_btn.setVisible(not piper_ok)
 
         self._clear_layout(self._installed_voices_lay)

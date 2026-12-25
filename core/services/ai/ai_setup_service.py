@@ -17,12 +17,32 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from typing import Optional
 
 from PySide6.QtCore import QObject
 
 from core.services._shared.qt_tasks import CallableWorker
 from core.services.system.memory_sampling import sample_system
+
+
+def _windows_adapter_name() -> str:
+    """Graphics card name as Windows records it (Intel and AMD have no command-line tool)."""
+    import winreg
+    display = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+    names = []
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, display) as root:
+            for index in range(winreg.QueryInfoKey(root)[0]):
+                try:
+                    with winreg.OpenKey(root, winreg.EnumKey(root, index)) as adapter:
+                        names.append(str(winreg.QueryValueEx(adapter, "DriverDesc")[0]))
+                except OSError:
+                    continue
+    except OSError:
+        return ""
+    real = [name for name in names if "basic display" not in name.lower() and "remote" not in name.lower()]
+    return (real or names or [""])[0]
 
 
 class AISetupService(QObject):
@@ -133,7 +153,7 @@ class AISetupService(QObject):
         self._processing_policy_service = processing_policy_service
 
     def get_hardware_info(self) -> dict:
-        import subprocess
+        from core.utils import subprocess_utils as subprocess
         info: dict = {"ram_gb": 0, "gpu_name": "Not detected", "vram_gb": 0}
 
         # RAM — the memory manager's sampler is the single source (psutil).
@@ -174,6 +194,9 @@ class AISetupService(QObject):
                                 pass
             except Exception:
                 pass
+
+        if info["gpu_name"] == "Not detected" and sys.platform == "win32":
+            info["gpu_name"] = _windows_adapter_name() or "Not detected"
 
         # GPU — fallback: lspci (name only, no VRAM info)
         if info["gpu_name"] == "Not detected":

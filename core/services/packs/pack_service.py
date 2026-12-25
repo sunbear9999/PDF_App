@@ -27,7 +27,6 @@ import dataclasses
 import json
 import os
 import shutil
-import sys
 import tempfile
 import uuid
 import zipfile
@@ -48,7 +47,9 @@ from core.services.packs.archive_safety import (
     open_validated_archive,
     publish_staged_directories,
 )
+from core.plugins.plugin_folders import plugin_folders
 from core.services.packs.category_handler import PackCategoryHandler
+from core.utils import app_paths
 
 if TYPE_CHECKING:
     from core.engine.blueprint_manager import BlueprintManager
@@ -59,32 +60,16 @@ if TYPE_CHECKING:
 
 
 _CORE_STEP_PREFIXES = ("core_",)
-_SYSTEM_TEMPLATES_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(__file__)), "analysis_templates.json"
-)
-
-
-def _app_data_dir() -> str:
-    app_name = "Papyrus Research"
-    if sys.platform == "win32":
-        base = os.getenv("LOCALAPPDATA", os.path.expanduser("~\\AppData\\Local"))
-    elif sys.platform == "darwin":
-        base = os.path.join(os.path.expanduser("~"), "Library", "Application Support")
-    else:
-        base = os.getenv("XDG_DATA_HOME", os.path.expanduser("~/.local/share"))
-    return os.path.join(base, app_name)
+_SYSTEM_TEMPLATES_PATH = app_paths.core_resource("analysis_templates.json")
 
 
 def _plugins_dir() -> str:
-    if hasattr(sys, "_MEIPASS"):
-        return os.path.join(sys._MEIPASS, "plugins")
-    return os.path.abspath(
-        os.path.join(os.path.dirname(__file__), "..", "..", "plugins")
-    )
+    """Where imported plugins are installed (never the program folder)."""
+    return app_paths.user_plugins_dir()
 
 
 def _plugin_configs_dir() -> str:
-    return os.path.join(os.path.expanduser("~"), ".papyrus", "plugin_configs")
+    return app_paths.plugin_configs_dir()
 
 
 def _load_system_template_ids() -> set:
@@ -234,13 +219,21 @@ class PackService(QObject):
         selection: Dict[str, List[str]],
     ) -> List:
         """Return ConflictItem list for items that already exist locally."""
-        from core.services.packs.dependency_analysis import find_import_conflicts
-        return find_import_conflicts(
+        from core.services.packs.dependency_analysis import ConflictItem, find_import_conflicts
+        found = find_import_conflicts(
             pack_categories, selection,
             self._prompt_manager, self._step_manager,
             self._blueprint_manager, self._theme_manager,
             self._layout_manager,
         )
+        for category, handler in self._category_handlers.items():
+            chosen = selection.get(category)
+            if handler.conflicts is None or chosen is None:
+                continue
+            items = [i for i in pack_categories.get(category, []) if not chosen or i.item_id in chosen]
+            clashing = set(handler.conflicts(items))
+            found += [ConflictItem(i.item_id, category, i.display_name) for i in items if i.item_id in clashing]
+        return found
 
     def export_pack(
         self,
@@ -455,15 +448,7 @@ class PackService(QObject):
         return items
 
     def _collect_plugins(self) -> List[PackItem]:
-        plugins_dir = _plugins_dir()
-        if not os.path.isdir(plugins_dir):
-            return []
-        items = []
-        for entry in sorted(os.listdir(plugins_dir)):
-            if not os.path.isfile(os.path.join(plugins_dir, entry, "plugin.py")):
-                continue
-            items.append(PackItem(entry, entry, "plugins", {}))
-        return items
+        return [PackItem(entry, entry, "plugins", {}) for entry in sorted(plugin_folders(_plugins_dir()))]
 
     def _collect_plugin_configs(self) -> List[PackItem]:
         configs_dir = _plugin_configs_dir()
@@ -607,24 +592,19 @@ class PackService(QObject):
         return written
 
     def _write_plugins(self, zf: zipfile.ZipFile, ids: List[str]) -> List[str]:
-        plugins_dir = _plugins_dir()
-        if not os.path.isdir(plugins_dir):
-            return []
         written = []
-        for entry in sorted(os.listdir(plugins_dir)):
+        for entry, plugin_path in sorted(plugin_folders(_plugins_dir()).items()):
             if ids and entry not in ids:
                 continue
-            plugin_path = os.path.join(plugins_dir, entry)
-            if not os.path.isfile(os.path.join(plugin_path, "plugin.py")):
-                continue
             for root, dirs, files in os.walk(plugin_path):
-                dirs[:] = [d for d in dirs if not d.startswith("__pycache__")]
+                # "dbs" held downloaded laws in earlier versions: data, not part of the plugin
+                dirs[:] = [d for d in dirs if d not in ("__pycache__", "dbs")]
                 for fname in files:
                     if fname.endswith(".pyc"):
                         continue
                     abs_path = os.path.join(root, fname)
-                    rel = os.path.relpath(abs_path, plugins_dir)
-                    zf.write(abs_path, f"plugins/{rel}")
+                    rel = os.path.relpath(abs_path, plugin_path).replace(os.sep, "/")
+                    zf.write(abs_path, f"plugins/{entry}/{rel}")
             written.append(entry)
         return written
 

@@ -12,13 +12,16 @@ import json
 import os
 import platform
 import shutil
-import subprocess
+import tempfile
 import time
 from typing import Callable, List, Optional
 
 import requests
 
 from core.registries.llm_backend_registry import BackendSpec, ModelInfo
+from core.utils import subprocess_utils as subprocess
+from core.utils.local_services import ollama_base_url
+from core.utils.program_download import download_file
 
 # ---------------------------------------------------------------------------
 # Catalog — curated list of downloadable models
@@ -159,7 +162,12 @@ OLLAMA_CATALOG: List[ModelInfo] = [
     ),
 ]
 
-_API_BASE = "http://localhost:11434/api"
+_API_BASE = f"{ollama_base_url()}/api"
+WINDOWS_SETUP_URL = "https://ollama.com/download/OllamaSetup.exe"
+MANUAL_DOWNLOAD_PAGE = "https://ollama.com/download"
+# Ollama's Windows setup is made with Inno Setup, which ignores the more common "/S".
+SILENT_SETUP = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
+WINDOWS_SETUP_TIMEOUT_S = 15 * 60
 
 # ---------------------------------------------------------------------------
 # Detection helpers
@@ -210,7 +218,7 @@ def _install(progress_cb: Callable[[str, int], None]) -> None:
     elif sys_platform == "Darwin":
         progress_cb("Downloading Ollama for macOS...", 10)
         pkg_path = "/tmp/ollama-macos.zip"
-        _download_file(
+        download_file(
             "https://ollama.com/download/Ollama-darwin.zip",
             pkg_path,
             lambda msg, pct: progress_cb(msg, 10 + int(pct * 0.7)),
@@ -220,15 +228,7 @@ def _install(progress_cb: Callable[[str, int], None]) -> None:
         subprocess.run(["ln", "-sf", "/Applications/Ollama.app/Contents/Resources/ollama", "/usr/local/bin/ollama"], timeout=10)
 
     elif sys_platform == "Windows":
-        progress_cb("Downloading Ollama installer for Windows...", 10)
-        exe_path = os.path.join(os.environ.get("TEMP", "C:\\Temp"), "OllamaSetup.exe")
-        _download_file(
-            "https://ollama.com/download/OllamaSetup.exe",
-            exe_path,
-            lambda msg, pct: progress_cb(msg, 10 + int(pct * 0.7)),
-        )
-        progress_cb("Running installer...", 80)
-        subprocess.run([exe_path, "/S"], check=True, timeout=120)
+        _install_windows(progress_cb)
 
     else:
         raise RuntimeError(f"Unsupported platform: {sys_platform}")
@@ -239,27 +239,59 @@ def _install(progress_cb: Callable[[str, int], None]) -> None:
     progress_cb("Ollama installed successfully.", 100)
 
 
+def _install_windows(progress_cb: Callable[[str, int], None]) -> None:
+    progress_cb("Downloading Ollama installer for Windows...", 10)
+    with tempfile.TemporaryDirectory(prefix="papyrus-ollama-") as folder:
+        setup = os.path.join(folder, "OllamaSetup.exe")
+        download_file(WINDOWS_SETUP_URL, setup, lambda msg, pct: progress_cb(msg, 10 + int(pct * 0.7)))
+        _require_ollama_signature(setup)
+        progress_cb("Running installer...", 80)
+        try:
+            subprocess.run([setup, *SILENT_SETUP], check=True, timeout=WINDOWS_SETUP_TIMEOUT_S)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise RuntimeError(f"Ollama's installer did not finish ({exc}). Install it yourself from "
+                               f"{MANUAL_DOWNLOAD_PAGE}, then return here.") from exc
+    if not _is_installed():
+        raise RuntimeError(f"Ollama was not found after its installer ran. Install it from {MANUAL_DOWNLOAD_PAGE}.")
+
+
+def _require_ollama_signature(setup: str) -> None:
+    """Only run the download when Windows confirms it was signed by Ollama and not altered."""
+    script = ("$s = Get-AuthenticodeSignature -LiteralPath $env:PAPYRUS_SETUP; "
+              "\"$($s.Status)|$($s.SignerCertificate.Subject)\"")
+    try:
+        answer = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                                env={**os.environ, "PAPYRUS_SETUP": setup}, capture_output=True, text=True,
+                                timeout=60).stdout.strip()
+    except (OSError, subprocess.SubprocessError) as exc:
+        answer = str(exc)
+    status, _, subject = answer.partition("|")
+    if status != "Valid" or "ollama" not in subject.lower():
+        raise RuntimeError("Windows could not confirm that the installer comes from Ollama, so it was not run. "
+                           f"Install Ollama from {MANUAL_DOWNLOAD_PAGE}, then return here.")
+
+
+def _server_answers() -> bool:
+    try:
+        requests.get(f"{ollama_base_url()}/", timeout=2)
+        return True
+    except requests.RequestException:
+        return False
+
+
 def _ensure_server_running() -> None:
     cmd = _ollama_cmd()
-    if not cmd:
+    if not cmd or _server_answers():
+        return
+    try:
+        subprocess.popen([cmd, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as exc:
+        print(f"[Ollama] Could not start the server: {exc}")
         return
     for _ in range(10):
-        try:
-            requests.get("http://localhost:11434/", timeout=2)
-            return
-        except Exception:
-            pass
-        flags = {"creationflags": subprocess.CREATE_NO_WINDOW} if platform.system() == "Windows" else {}
-        try:
-            subprocess.Popen(
-                [cmd, "serve"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                **flags,
-            )
-        except Exception:
-            pass
         time.sleep(2)
+        if _server_answers():
+            return
 
 
 def _uninstall(progress_cb: Callable[[str, int], None]) -> None:
@@ -273,9 +305,10 @@ def _uninstall(progress_cb: Callable[[str, int], None]) -> None:
     elif sys_platform == "Darwin":
         subprocess.run(["rm", "-rf", "/Applications/Ollama.app", "/usr/local/bin/ollama"], timeout=15)
     elif sys_platform == "Windows":
-        prog = os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\Uninstall Ollama.exe")
-        if os.path.exists(prog):
-            subprocess.run([prog, "/S"], timeout=60)
+        prog = os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\unins000.exe")
+        if not os.path.exists(prog):
+            raise RuntimeError("Remove Ollama in Windows Settings → Apps → Installed apps.")
+        subprocess.run([prog, *SILENT_SETUP], check=True, timeout=WINDOWS_SETUP_TIMEOUT_S)
     progress_cb("Ollama removed.", 100)
 
 
@@ -346,20 +379,6 @@ def _remove_model(model_id: str) -> None:
 # ---------------------------------------------------------------------------
 # Shared download helper
 # ---------------------------------------------------------------------------
-
-def _download_file(url: str, dest: str, progress_cb: Callable[[str, int], None]) -> None:
-    os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
-    with requests.get(url, stream=True, timeout=(30, 3600)) as r:
-        r.raise_for_status()
-        total = int(r.headers.get("content-length", 0))
-        downloaded = 0
-        with open(dest, "wb") as f:
-            for chunk in r.iter_content(chunk_size=65536):
-                f.write(chunk)
-                downloaded += len(chunk)
-                pct = int((downloaded / total) * 100) if total else 0
-                progress_cb(f"Downloading... {downloaded // (1024*1024)} MB", pct)
-
 
 # ---------------------------------------------------------------------------
 # Factory

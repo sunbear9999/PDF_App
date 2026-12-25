@@ -14,10 +14,12 @@ from PySide6.QtWidgets import (
 )
 
 from gui.components.flow_layout import FlowLayout
+from gui.components.todo_quick_add import STATUS_LABELS
+from gui.icons import add_item, with_icon
 
-VIEWS = (("outline", "☰ Outline"), ("now", "▶ Now"), ("source", "📄 This source"))
-STATUS_FILTERS = (("all", "All"), ("open", "Open"), ("todo", "☐ To do"), ("ongoing", "▶ Ongoing"),
-                  ("waiting", "⏸ Waiting"), ("done", "☑ Done"), ("dropped", "☒ Dropped"))
+VIEWS = (("outline", "outline", "Outline"), ("now", "play", "Now"), ("source", "document", "This source"))
+STATUS_FILTERS = (("all", "", "All"), ("open", "", "Open"),
+                  *((key, name, label) for key, (name, label) in STATUS_LABELS.items()))
 
 
 class InlinePrompt(QFrame):
@@ -86,11 +88,11 @@ class PlanPrompt(QFrame):
         super().__init__(parent)
         self.setFrameShape(QFrame.Shape.StyledPanel)
         layout = QVBoxLayout(self)
-        label = QLabel("This list is empty. Type a to-do above, add things with ☐ buttons across the app, "
+        label = QLabel("This list is empty. Type a to-do above, add things with the To-do buttons across the app, "
                        "or start from a research plan: the Research Walkthrough broken into steps, or one of "
                        "your own templates.", self)
         label.setWordWrap(True)
-        self.button = QPushButton("🗺 Start a research plan…", self)
+        self.button = with_icon(QPushButton("Start a research plan…", self), "mapping")
         self.button.clicked.connect(lambda _=False: on_start())
         layout.addWidget(label)
         layout.addWidget(self.button, 0, Qt.AlignmentFlag.AlignLeft)
@@ -116,8 +118,8 @@ class TodoHeader(QWidget):
         self.view_buttons = QButtonGroup(self)
         self.view_buttons.setExclusive(True)
         self.view_widgets: Dict[str, QPushButton] = {}
-        for key, label in VIEWS:
-            button = QPushButton(label, self)
+        for key, name, label in VIEWS:
+            button = with_icon(QPushButton(label, self), name)
             button.setCheckable(True)
             button.setChecked(key == "outline")
             button.clicked.connect(lambda _c=False, k=key: self.view_chosen.emit(k))
@@ -125,7 +127,7 @@ class TodoHeader(QWidget):
             self.view_widgets[key] = button
             top.addWidget(button)
         self.menu_button = QToolButton(self)
-        self.menu_button.setText("⋯")
+        with_icon(self.menu_button, "more", "")
         self.menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.menu = QMenu(self.menu_button)
         self.menu_button.setMenu(self.menu)
@@ -135,7 +137,7 @@ class TodoHeader(QWidget):
         self.crumb = QFrame(self)
         crumb_row = QHBoxLayout(self.crumb)
         crumb_row.setContentsMargins(0, 0, 0, 0)
-        self.crumb_back = QPushButton("◀ Whole list", self.crumb)
+        self.crumb_back = with_icon(QPushButton("Whole list", self.crumb), "previous")
         self.crumb_back.clicked.connect(self.unfocus_requested.emit)
         self.crumb_label = QLabel(self.crumb)
         self.crumb_label.setTextFormat(Qt.TextFormat.PlainText)
@@ -153,8 +155,8 @@ class TodoHeader(QWidget):
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda _t: self.filters_changed.emit())
         self.status = QComboBox(self)
-        for key, label in STATUS_FILTERS:
-            self.status.addItem(label, key)
+        for key, name, label in STATUS_FILTERS:
+            add_item(self.status, name, label, key)
         self.status.currentIndexChanged.connect(lambda _i: self.filters_changed.emit())
         self.tag = QComboBox(self)
         self.tag.addItem("Any tag", "")

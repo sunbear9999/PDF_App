@@ -1,5 +1,6 @@
 # core/api/workspace_ai.py
 import uuid
+from core.utils.file_ops import display_name
 from core.models.workspace_models import WorkspaceModel, NodeModel, EdgeModel
 from core.utils.json_utils import extract_and_heal_json
 
@@ -30,7 +31,7 @@ class WorkspaceAIApi:
                 node_data["x"], node_data["y"] = int(n.x), int(n.y)
             if "doc_meta" in filters or "all" in filters:
                 if n.pdf_path:
-                    node_data["doc_name"] = n.pdf_path.split('/')[-1] # Simple basename
+                    node_data["doc_name"] = display_name(n.pdf_path)
                     node_data["page"] = n.page_num
                 else:
                     node_data["type"] = "user_concept"

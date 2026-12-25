@@ -12,7 +12,7 @@ from gui.components.artifact_actions import bind_artifact_action
 from gui.components.cursor_pager import CursorPager
 
 REFRESH_DELAY_MS = 200
-CHOICE_ICONS = {'entity_merge': '⇉', 'entity_never_merge': '≠', 'entity_subgroup': '⊂', 'entity_connect': '🔗'}
+CHOICE_ICONS = {'entity_merge': "merge", 'entity_never_merge': "not_equal", 'entity_subgroup': "subgroup", 'entity_connect': "link"}
 STATE_WORDS = {'unreviewed': 'not yet reviewed', 'verified': 'confirmed', 'rejected': 'rejected', 'corrected': 'corrected'}
 
 
@@ -156,7 +156,7 @@ class KnowledgeDecisionPanel(QWidget):
         toolbar = QToolBar(self)
         toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.actions = {}
-        for key, label in (('confirm','Confirm decision'),('reject','Reject proposal'),('undo','Undo decision'),('reload','Reload preview'),('discard','Discard decision draft'),('jump_source','Jump to source'),('jump_target','Jump to target'),('jump_evidence','Jump to evidence'),('todo','☐ Decide later'),('guide','Decision help')):
+        for key, label in (('confirm','Confirm decision'),('reject','Reject proposal'),('undo','Undo decision'),('reload','Reload preview'),('discard','Discard decision draft'),('jump_source','Jump to source'),('jump_target','Jump to target'),('jump_evidence','Jump to evidence'),('todo','Decide later'),('guide','Decision help')):
             callback = getattr(self, key)
             self.actions[key] = toolbar.addAction(label, callback)
             bind_artifact_action(self.ctx, self, 'intelligence.decision.'+key, label, callback, 'toolbar:intelligence:decision', self.actions[key])
@@ -252,7 +252,7 @@ class KnowledgeDecisionPanel(QWidget):
         for index, (key, label) in enumerate(ENTITY_GROUP_ACTIONS):
             button = QToolButton(self.mode_row)
             button.setCheckable(True)
-            iconize(button, CHOICE_ICONS.get(key, '•'), label, label)
+            iconize(button, CHOICE_ICONS.get(key, 'dot'), label, label)
             self.choice_buttons.addButton(button, index)
             row.addWidget(button)
         self.choice_buttons.button(0).setChecked(True)

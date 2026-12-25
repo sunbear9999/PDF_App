@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect, 
 
 from core.services.notifications import NotificationAction, current as current_notifications, notify
 from gui.components.artifact_tasks import ArtifactTaskRunner
+from gui.icons import with_icon
 
 PALETTE = (("Yellow", "#ffe500"), ("Green", "#00cc66"), ("Blue", "#3399ff"), ("Purple", "#b366ff"), ("Red", "#ff4d4d"))
 PLACEHOLDER = "Type your note here"
@@ -96,8 +97,8 @@ class NotePopover(QFrame):
         footer.setSpacing(2)
         self.swatches = []
         for name, color in PALETTE:
-            button = self._button("●", f"Highlight colour: {name}", lambda *_, c=color: self.set_color(c))
-            button.setStyleSheet(f"color: {color}; font-size: 15px;")
+            button = self._button("", f"Highlight colour: {name}", lambda *_, c=color: self.set_color(c))
+            with_icon(button, "dot", "", color)
             button.setProperty("swatch", color)
             footer.addWidget(button)
             self.swatches.append(button)
@@ -107,8 +108,8 @@ class NotePopover(QFrame):
         self.next_btn = self._button("›", "Next overlapping note", self.next)
         for widget in (self.prev_btn, self.counter, self.next_btn):
             footer.addWidget(widget)
-        self.open_btn = self._button("↗", "Open the full note view", self.open_full)
-        self.delete_btn = self._button("🗑", "Delete this highlight and its note (Undo is offered)", self.delete)
+        self.open_btn = with_icon(self._button("", "Open the full note view", self.open_full), "external")
+        self.delete_btn = with_icon(self._button("", "Delete this highlight and its note (Undo is offered)", self.delete), "delete")
         self.save_btn = self._button("Save", "Save the note (Enter). Shift+Enter starts a new line.", self.save)
         for widget in (self.open_btn, self.delete_btn, self.save_btn):
             footer.addWidget(widget)
@@ -248,7 +249,8 @@ class NotePopover(QFrame):
             widget.setEnabled(ready)
         color = (self.snapshots.get(self.current_id) or {}).get("color") or (self.selection or {}).get("color")
         for button in self.swatches:
-            button.setText("◉" if str(button.property("swatch")).lower() == str(color or "").lower() else "●")
+            swatch = str(button.property("swatch"))
+            with_icon(button, "swatch_on" if swatch.lower() == str(color or "").lower() else "dot", "", swatch)
 
     # ----- commands -----------------------------------------------------------------------------
     def save(self):
@@ -269,7 +271,7 @@ class NotePopover(QFrame):
                 return
         entry = {"op": "modify", "body_for": highlight_id, "text": text}
         entry["build"] = lambda e=entry, h=highlight_id: self._modify_args(h, "body", body=e["text"])
-        entry["done"] = lambda _r, h=highlight_id: self._written(h, "Saved ✓")
+        entry["done"] = lambda _r, h=highlight_id: self._written(h, "Saved")
         self.queue.append(entry)
         self._refresh_after(highlight_id)
         self._pump()
@@ -279,7 +281,7 @@ class NotePopover(QFrame):
         if highlight_id is None:
             return
         self._enqueue("modify", lambda h=highlight_id: self._modify_args(h, "color", color=color),
-                      lambda _r, h=highlight_id: self._written(h, "Colour changed ✓"))
+                      lambda _r, h=highlight_id: self._written(h, "Colour changed"))
         self._refresh_after(highlight_id)
 
     def delete(self):
@@ -343,7 +345,7 @@ class NotePopover(QFrame):
         if not highlight_id:
             return
         self.ids, self.index = [highlight_id], 0
-        self._set_status("Highlight saved ✓")
+        self._set_status("Highlight saved")
         typed = self.edit.toPlainText()
         self._enqueue("note_snapshot", lambda: {"highlight_id": highlight_id}, lambda s: self._after_create(highlight_id, s, typed))
 

@@ -132,7 +132,8 @@ class Plugin:
         # Zotero search tab in the Research Assistant panel
         registry.add_research_tab(ResearchTabSpec(
             tab_id="zotero_search",
-            label="📚 Zotero",
+            label="Zotero",
+            icon="books",
             factory=lambda ctx: _make_research_tab(
                 ctx,
                 db,
@@ -146,7 +147,8 @@ class Plugin:
         registry.add_toolbar_button(ToolbarButtonSpec(
             dock_target="citations",
             button_id="zotero_sync_citations",
-            label="⚡ Sync Zotero",
+            label="Sync Zotero",
+            icon="lightning",
             tooltip="Link Zotero library entries to project PDFs",
             callback=self._open_sync_dialog,
         ))

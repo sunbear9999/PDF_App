@@ -13,6 +13,11 @@ def _get_extract_claims():
     return get_extract_claims_blueprint()
 
 
+def _get_methodology_brainstorm(pm, ui_target):
+    from core.engine.blueprints.methodology_brainstorm import get_methodology_brainstorm_blueprint
+    return get_methodology_brainstorm_blueprint(pm, ui_target=ui_target)
+
+
 def _get_chart_analysis():
     from core.engine.blueprints.chart_vision import build_chart_analysis_blueprint
     return build_chart_analysis_blueprint()
@@ -138,6 +143,13 @@ def build_default_blueprint_registry() -> BlueprintRegistry:
         BlueprintDefinition("LIBRA Bias Lab", "LIBRA Bias Lab", "Run local counterfactual bias assessment.", lambda pm=None, **_: DefaultBlueprints.get_bias_detector_blueprint(pm), ["bias_lab"], capabilities=["bias_assessment"], produced_outputs=["bias_metrics"], agent_visible=False),
         BlueprintDefinition("Keyword Density Analyzer (Python)", "Keyword Density Analyzer (Python)", "Example workflow using RAG plus Python transform.", DefaultBlueprints.get_python_example_blueprint, ["custom_tools_tab", "data_dock"], capabilities=["analyze_keyword_density"], required_inputs=[{"key": "keyword", "type": "text", "label": "Target keyword"}], produced_outputs=["keyword_density"]),
         BlueprintDefinition("Blank Workflow", "Blank Workflow", "Starter workflow for custom tools.", lambda name="Blank Workflow", **_: DefaultBlueprints.get_blank_custom_tool(name), ["custom_tools_tab"], agent_visible=False),
+        BlueprintDefinition(
+            "Methodology Brainstorm", "Methodology Brainstorm",
+            "Plan research with guidance from the Methodology Library: finds methods passages, answers from them, checks every citation.",
+            lambda pm=None, ui_target="brainstorm_dock", **_: _get_methodology_brainstorm(pm, ui_target),
+            ["brainstorm_tab"], capabilities=["brainstorm", "methodology_guidance"],
+            required_inputs=[{"key": "query", "type": "text_area", "label": "Your research question"}],
+            produced_outputs=["brainstorm_response", "methodology_sources"]),
         BlueprintDefinition(
             "Analyze Selected Chart", "Analyze Selected Chart",
             "Prompt-managed conversion of a chart image into structured data (titles, series, values, evidence status).",

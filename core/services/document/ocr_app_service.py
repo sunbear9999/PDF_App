@@ -1,6 +1,5 @@
 # core/services/ocr_app_service.py
 import os
-import shutil
 from PySide6.QtCore import QObject, QThread, Signal
 from core.events.event_bus import EventBus
 from core.events.domains.tool_events import OCRIntent, OCRPayload, OCRStatus, OCRStatusPayload
@@ -9,6 +8,9 @@ from core.events.domains.document_events import (
 )
 from core.events.domains.project_events import ProjectEvent, ProjectEventPayload
 from core.ocr_engine import run_ocr_on_pdf
+from core.services.notifications import notify
+from core.services.project import document_saver
+from core.utils.file_ops import FileInUseError, atomic_replace
 from core.services.document.pdf_ocr import CANCELLED_MESSAGE, ERROR_PREFIX
 
 WORKER_STOP_TIMEOUT_MS = 5000
@@ -153,8 +155,9 @@ class OCRAppService(QObject):
                         f"{', '.join(str(page) for page in failed[:MAX_LISTED_PAGES])}"
                         f"{'…' if len(failed) > MAX_LISTED_PAGES else ''}.")
             if ui_mode == "replace":
-                self._replace_original(original_path, save_path)
-                msg += f" Replaced {os.path.basename(original_path)}"
+                written = self._replace_original(original_path, save_path)
+                msg += (f" Replaced {os.path.basename(original_path)}" if written == original_path
+                        else f" Saved to {os.path.basename(written)}")
             elif ui_mode == "save_new":
                 self._add_ocr_copy(save_path)
                 msg += f" Saved to {os.path.basename(save_path)}"
@@ -178,13 +181,18 @@ class OCRAppService(QObject):
             if not self.pm.open_docs[original_path].is_closed:
                 self.pm.open_docs[original_path].close()
             del self.pm.open_docs[original_path]
+        self.pm._halt_viewer_if_active(original_path)     # Windows cannot replace an open file
+        result = original_path
         try:
-            os.replace(save_path, original_path)
-        except OSError:
-            shutil.copy2(save_path, original_path)
-            os.remove(save_path)
+            atomic_replace(save_path, original_path)
+        except FileInUseError as exc:
+            result = document_saver.recovery_path(original_path)
+            os.replace(save_path, result)
+            notify(f"{exc} The readable version is saved as “{os.path.basename(result)}”.", "warning",
+                   title="Could not replace the PDF")
         # Emit document intent to automatically reload it in the UI
         self.bus.document_action_requested.emit(DocumentIntent.OPEN, DocumentPayload(path=original_path))
+        return result
 
     def _add_ocr_copy(self, save_path):
         if self.pm.add_pdf(save_path):

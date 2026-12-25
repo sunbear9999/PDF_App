@@ -314,12 +314,12 @@ steps:
       Then open **Intelligence → Overview** to check which processing stages
       have finished and run anything missing.
 
-      **Check each source's quality score.** Right-click a document in the **Document Explorer** and choose **📊 View Source Metrics**. Papyrus scores the source from 0 to 100 using offline reference lists, and shows every point it gave or took away:
-      - **Venue (up to 60):** the journal's SCImago rank (Q1 = 60, Q2 = 45, Q3 = 30, Q4 = 15), or 45 if it is listed in the DOAJ open-access directory.
-      - **DOI found (15), reference list present (15), PDF metadata present (10).**
-      - **Penalties:** −50 if the journal is on the Stop Predatory Journals list; up to −30 if the source cites retracted papers or predatory journals; and the score drops to **0** if the source itself appears in Retraction Watch.
+      **Check each source.** Right-click a document in the **Document Explorer** and choose **View Source Metrics**. Papyrus looks the source up in open data that is stored on your computer and shows what it found:
+      - **Notices about this paper.** A paper that Retraction Watch lists as retracted gets a red banner and a score of 0. Corrections, expressions of concern and reinstatements are shown separately.
+      - **Document checks (the score):** a DOI, a reference list and file metadata. The score is the share of these checks that passed.
+      - **Facts about the journal (no points):** which journal it is, whether DOAJ lists it, whether it is a CWTS core source, and its citation figures from OpenAlex.
 
-      **The score is not a verdict on quality.** A high score only means the source came out of a ranked journal with complete records; it does not mean its argument is right. A low score is normal for books, reports, archives, newspapers, and other primary sources, which have no journal or DOI to look up. Use the score to *verify further* and to **weed out known bad sources** (retracted papers, predatory journals), not to rank what you read. If Papyrus missed the DOI or journal, type them in and press **Re-score**.
+      **The score is not a verdict on quality.** It says how complete the document's records are, not whether its argument is right. A journal that is not listed is not a bad journal, and books, reports, archives and newspapers have no journal or DOI to look up. If Papyrus missed the DOI, journal or ISSN, type it in and choose **Evaluate again**.
     checklist:
       - id: add_pdfs
         label: "Import your 3–5 starter PDFs into the project."
@@ -328,7 +328,7 @@ steps:
       - id: check_overview
         label: "Check Intelligence → Overview for processing status."
       - id: check_source_metrics
-        label: "Right-click each source → View Source Metrics; read why it scored as it did and drop any flagged as retracted or predatory."
+        label: "Right-click each source → View Source Metrics; read what was found, and look closely at any that is marked as retracted."
     tip: "Background extraction is runs locally, it may take a few minutes to complete"
     target_id: dock.intelligence
     before_actions:

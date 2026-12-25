@@ -2,6 +2,7 @@
 from PySide6.QtWidgets import QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextEdit, QLineEdit, QCheckBox
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtGui import QCursor
+from gui.icons import with_icon
 
 class UserInputFormWidget(QFrame):
     # Signal emits a dictionary of the harvested keys and values
@@ -20,7 +21,7 @@ class UserInputFormWidget(QFrame):
         layout.setSpacing(8)
 
         # Header
-        self.lbl_header = QLabel("<b>⏸️ Pipeline Paused: Input Required</b>")
+        self.lbl_header = with_icon(QLabel("<b>Pipeline Paused: Input Required</b>"), "pause")
         layout.addWidget(self.lbl_header)
         
         self.lbl_desc = QLabel(f"<i>The tool requires additional information for step '{step_id}'.</i>")
@@ -54,7 +55,7 @@ class UserInputFormWidget(QFrame):
         toolbar = QHBoxLayout()
         toolbar.setContentsMargins(0, 8, 0, 0)
         
-        self.btn_submit = QPushButton("▶ Submit & Resume Pipeline")
+        self.btn_submit = with_icon(QPushButton("Submit & Resume Pipeline"), "play")
         self.btn_submit.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_submit.clicked.connect(self._harvest_and_submit)
         
@@ -77,7 +78,7 @@ class UserInputFormWidget(QFrame):
                 
         # Lock the form to prevent double-submits while the pipeline resumes
         self.btn_submit.setEnabled(False)
-        self.btn_submit.setText("🔄 Resuming...")
+        with_icon(self.btn_submit, "refresh", "Resuming...")
         for field in self.input_fields.values():
             field.setEnabled(False)
             

@@ -9,10 +9,12 @@ from __future__ import annotations
 import html
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QFontMetrics, QPainter, QPen
 
+from core.evaluation.score_record import short_text as score_text
 from core.models.ontology_model import EntityType
 from core.ontology import rollup_contract as C
+from gui.theme.fonts import bold_font
 
 MENTIONS_KEY = "source_count"  # kept: the click handler opens project-wide mentions
 NAMED_ENTITY_TYPES = {EntityType.PERSON_ORG.value, EntityType.CONCEPT.value, EntityType.LANGUAGE.value}
@@ -32,11 +34,6 @@ def format_metric_value(key, value):
             return f"{int(round(float(value) * 100))}%"
         except (TypeError, ValueError):
             return str(value)
-    if key == "source_score":
-        try:
-            return f"{int(value)}/100"
-        except (TypeError, ValueError):
-            return str(value)
     return str(value)
 
 
@@ -53,7 +50,7 @@ def collect_badges(node, blueprint):
             continue
         labels = node.entity_properties.get("computed_metric_labels") or {}
         badge = {"key": key, "label": block.label or labels.get(key) or key,
-                 "value": format_metric_value(key, value), "role": _ROLE_BY_KEY.get(key, "badge_neutral")}
+                 "value": score_text(node.entity_properties) if key == "source_score" else format_metric_value(key, value), "role": _ROLE_BY_KEY.get(key, "badge_neutral")}
         if key == C.METRIC_CONFIDENCE:
             # A word plus a small bar; the exact number lives in the tooltip.
             word = C.confidence_band(value)
@@ -87,7 +84,7 @@ def band_height(badges, width=None, margin=8):
 def layout_badges(badges, width, margin, y_offset):
     if not badges:
         return []
-    metrics = QFontMetrics(QFont("Arial", 8, QFont.Weight.Bold))
+    metrics = QFontMetrics(bold_font(8))
     x, y, rows = margin, y_offset + 2, []
     for badge in badges:
         text = f"{badge['label']} {badge['value']}".strip()
@@ -117,7 +114,7 @@ def paint_badges(painter, rows, text_color):
         return
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-    painter.setFont(QFont("Arial", 8, QFont.Weight.Bold))
+    painter.setFont(bold_font(8))
     for badge in rows:
         rect = badge["rect"]
         painter.setPen(QPen(QColor(255, 255, 255, 70), 1))
@@ -145,6 +142,9 @@ def tooltip_for(node, key):
     metrics = _metrics(node)
     if key == MENTIONS_KEY:
         return "Click to find every mention of this name across the project."
+    if key == "source_score":
+        return ("Share of the checks on the file itself that were met: details, bibliography, DOI. Not a grade. "
+                "Right-click the source for its evaluation, including retraction notices.")
     if key == C.METRIC_CONFIDENCE:
         band = metrics.get(C.METRIC_CONFIDENCE_BAND) or ""
         value = C.as_unit(metrics.get(C.METRIC_CONFIDENCE), None)

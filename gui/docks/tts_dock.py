@@ -6,6 +6,7 @@ from core.events.event_bus import EventBus
 from core.pdf_utils import extract_filtered_blocks
 from core.utils.text_utils import sanitize_extracted_text
 from core.events.domains.tool_events import TTSIntent, TTSPayload, TTSStatus, TTSStatusPayload
+from gui.icons import with_icon
 class TTSTab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -60,7 +61,7 @@ class TTSTab(QWidget):
         extract_row_2.addWidget(self.chk_ignore)
         extract_row_2.addStretch()
 
-        self.btn_fetch = QPushButton("⬇️ Pull Text")
+        self.btn_fetch = with_icon(QPushButton("Pull Text"), "download")
         self.btn_fetch.clicked.connect(self.pull_text)
         extract_row_1.addWidget(self.btn_fetch)
 
@@ -99,7 +100,7 @@ class TTSTab(QWidget):
         self.status_lbl = QLabel("Ready")
         layout.addWidget(self.status_lbl)
 
-        self.btn_generate = QPushButton("▶ Generate & Save Audio")
+        self.btn_generate = with_icon(QPushButton("Generate & Save Audio"), "play")
         self.btn_generate.clicked.connect(self.request_generation)
         layout.addWidget(self.btn_generate)
 

@@ -14,6 +14,7 @@ from PySide6.QtCore import QPointF
 from PySide6.QtWidgets import QFileDialog, QMenu
 
 from core.models.ontology_model import EntityType as E
+from gui.icons import with_icon
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
 CARD_W, CARD_H = 300, 210
@@ -109,8 +110,8 @@ def open_add_source_menu(view, anchor=None):
     """The toolbar menu: a project source, or an image file."""
     from gui.workspace.source_picker import open_source_picker
     menu = QMenu(view)
-    menu.addAction("📌 Project source…").triggered.connect(lambda: open_source_picker(view))
-    menu.addAction("🖼 Image file (PNG, JPG)…").triggered.connect(lambda: pick_images(view))
+    with_icon(menu.addAction("Project source…"), "pin").triggered.connect(lambda: open_source_picker(view))
+    with_icon(menu.addAction("Image file (PNG, JPG)…"), "image").triggered.connect(lambda: pick_images(view))
     position = anchor.mapToGlobal(anchor.rect().bottomLeft()) if anchor is not None else None
     if position is not None:
         menu.exec(position)
@@ -127,4 +128,4 @@ def pick_images(view):
 
 def add_menu_items(menu, view, node):
     if getattr(node, "entity_type", "") == E.CHART.value and (node.entity_properties or {}).get("image_ref"):
-        menu.addAction("📏 Convert to Benchmark").triggered.connect(lambda: convert_to_benchmark(view, node))
+        with_icon(menu.addAction("Convert to Benchmark"), "measure").triggered.connect(lambda: convert_to_benchmark(view, node))

@@ -7,6 +7,7 @@ from core.utils.json_utils import (
     strip_tagged_block,
 )
 from core.utils.state_resolver import StateResolver
+from core.services.knowledge import project_manifest
 from core.events.event_bus import EventBus
 import json
 import shiboken6
@@ -155,6 +156,15 @@ class BlueprintUIRouter(QObject):
                 "The manifest model connection failed before changes could be generated.",
             )
         protocol = getattr(step, "manifest_update_protocol", "tagged")
+        if protocol == "lines":
+            status, changes = project_manifest.parse_changes(
+                result_str, int((getattr(step, "llm_options", None) or {}).get("num_predict") or 0))
+            if status == "update":
+                return status, changes, ""
+            if status == "skipped":
+                return status, {}, "Nothing in this answer changes the project."
+            # A model that answers with a JSON object instead is still understood below.
+            protocol = "tagged" if "<UPDATE_MANIFEST>" in str(result_str) else "structured"
         if protocol == "structured":
             parsed_ok, payload = extract_and_heal_json(result_str)
             if parsed_ok and isinstance(payload, dict) and "final_output" in payload:
@@ -184,10 +194,22 @@ class BlueprintUIRouter(QObject):
         return "failed", {}, "The model response did not contain a valid manifest update."
 
     def _apply_manifest_changes(self, changes):
+        """(saved, error, what changed). Copied instruction text is never saved."""
         pm = self._project_manager
         if not pm or not hasattr(pm, "get_metadata") or not hasattr(pm, "set_metadata"):
-            return False, "Project storage is unavailable."
+            return False, "Project storage is unavailable.", {}
         try:
+            if isinstance(changes, list):
+                manifest, shown = project_manifest.merge(pm.get_metadata("project_manifest", "{}"), changes)
+                if shown:
+                    pm.set_metadata("project_manifest", json.dumps(manifest, ensure_ascii=False))
+                return True, "", shown
+            asked, changes = changes, {
+                key: None if value is None else project_manifest.without_template_text(value)
+                for key, value in changes.items() if not project_manifest.is_template_text(key)}
+            changes = {key: value for key, value in changes.items() if value is not None or asked[key] is None}
+            if not changes:
+                return False, "The model repeated its instructions instead of describing your project.", {}
             raw_manifest = pm.get_metadata("project_manifest", "{}")
             if isinstance(raw_manifest, dict):
                 current_manifest = dict(raw_manifest)
@@ -201,17 +223,19 @@ class BlueprintUIRouter(QObject):
                 else:
                     current_manifest[key] = value
             pm.set_metadata("project_manifest", json.dumps(current_manifest))
-            return True, ""
+            return True, "", changes
         except (TypeError, ValueError, json.JSONDecodeError) as exc:
-            return False, f"The saved manifest could not be read: {exc}"
+            return False, f"The saved manifest could not be read: {exc}", {}
         except Exception as exc:
-            return False, f"Project storage rejected the manifest update: {exc}"
+            return False, f"Project storage rejected the manifest update: {exc}", {}
 
     def _complete_manifest_update(self, step, result_str):
         status, changes, detail = self._parse_manifest_result(step, result_str)
         if status == "update":
-            saved, save_error = self._apply_manifest_changes(changes)
-            if saved:
+            saved, save_error, changes = self._apply_manifest_changes(changes)
+            if saved and not changes:
+                status, detail = "skipped", "The project notes already say this."
+            elif saved:
                 return {
                     "type": "manifest_updated",
                     "status": "succeeded",
@@ -219,7 +243,8 @@ class BlueprintUIRouter(QObject):
                     "text": "Project manifest updated",
                     "changes": changes,
                 }
-            status, detail = "failed", save_error
+            else:
+                status, detail = "failed", save_error
 
         if status == "skipped":
             text = "Project manifest checked — no changes needed"
@@ -274,7 +299,7 @@ class BlueprintUIRouter(QObject):
         
         if runner and runner.blueprint.steps[-1].step_id == step_id:
             if getattr(runner.blueprint, 'name', '') == "Document Analysis" and self.get_target("analysis_tab"):
-                self._dispatch("analysis_tab", {"type": "status", "text": "✅ Full Document Analysis Complete."})
+                self._dispatch("analysis_tab", {"type": "status", "text": "Full Document Analysis Complete."})
 
         # ------------------------------------------------------------------
         # Phase A3 dual-path: use pre-built payloads from ExecutionResult when

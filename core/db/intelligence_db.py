@@ -1119,6 +1119,15 @@ class IntelligenceDB(BaseDB):
             )
         return cur.rowcount or 0
 
+    def mark_vectors_stale(self) -> int:
+        """Finished vector stages of every source need another run: their index is gone."""
+        if not self._conn:
+            return 0
+        with self.db_lock, self._conn:
+            return self._conn.execute(
+                "UPDATE intelligence_stage_status SET status='stale', updated_at=? "
+                "WHERE status='complete' AND stage IN ('embeddings', 'entity_embeddings')", (_now(),)).rowcount
+
     def record_stage_run(self, run_id: str, values: Dict[str, Any]) -> None:
         if not self._conn or not run_id:
             return

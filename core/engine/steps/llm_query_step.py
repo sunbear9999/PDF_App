@@ -14,7 +14,7 @@ from core.models.prompt_models import PromptTraceCall, collect_step_prompt_usage
 from core.plugins.plugin_step_protocol import StepContext
 from core.utils.json_utils import TaggedBlockStreamFilter, extract_and_heal_json
 from core.utils.state_resolver import StateResolver
-from core.engine.llm_request_context import fit_query_to_context, prepare_request_context
+from core.engine.llm_request_context import fit_query_to_context, prepare_request_context, sends_cards
 from core.services.intelligence.retrieval_audit import (
     apply_selected_quotes, audit_for_prompt,
 )
@@ -31,6 +31,9 @@ class LLMQueryStep(BaseStep):
         "model": {"type": "string", "label": "Model"},
         "images": {"type": "array", "label": "Image Inputs"},
         "context_items_key": {"type": "string", "label": "Atomic context items (state key)"},
+        "query_state_key": {"type": "string", "label": "Finished request (state key; used instead of the query)"},
+        "prose_budget": {"type": "boolean", "label": "Use the closer size estimate for prose"},
+        "keep_answer_open": {"type": "boolean", "label": "A later step finishes this answer's message"},
     }
 
     def execute(self, context: StepContext, inputs: dict):
@@ -65,7 +68,7 @@ class LLMQueryStep(BaseStep):
             if "manifest" in req_context and context.state.get("include_manifest", True):
                 if (getattr(step, "allow_manifest_updates", False)
                         and context.state.get("allow_manifest_updates", False)):
-                    protocol = getattr(step, "manifest_update_protocol", "tagged")
+                    protocol = getattr(step, "manifest_update_protocol", "tagged")   # "lines" steps never ask for this context
                     directive_key = (
                         "Manifest Structured Update Directive"
                         if protocol == "structured"
@@ -77,10 +80,11 @@ class LLMQueryStep(BaseStep):
                             f"Required Prompt Manager key is unavailable: {directive_key}"
                         )
                     system_prompt += "\n\n" + directive
-                system_prompt += "\n\n" + (pm.get_prompt("Context Inject - Manifest") or "")
+                if str(context.state.get("project_manifest", "?") or "").strip() not in {"", "{}"}:
+                    system_prompt += "\n\n" + (pm.get_prompt("Context Inject - Manifest") or "")
             if "workspace" in req_context:
                 system_prompt += "\n\n" + (pm.get_prompt("Context Inject - Workspace") or "")
-            if "selected_nodes" in req_context:
+            if sends_cards(step, context.state):
                 system_prompt += "\n\n" + (pm.get_prompt("Context Inject - Selected") or "")
             if "analyses" in req_context:
                 system_prompt += "\n\n" + (pm.get_prompt("Context Inject - Analyses") or "")
@@ -209,6 +213,8 @@ class LLMQueryStep(BaseStep):
             "num_predict": options.get("num_predict"),
             "num_ctx": options.get("num_ctx") or 16384,
             "stop": options.get("stop_sequences"),
+            # False skips a thinking model's hidden reasoning, which otherwise uses up num_predict.
+            **({"think": bool(base_options["think"])} if base_options.get("think") is not None else {}),
             "images": inputs.get("images") or [],
             "required_capabilities": (
                 getattr(step, "required_model_capabilities", [])
@@ -302,6 +308,9 @@ class LLMQueryStep(BaseStep):
             payloads.insert(hide_index, rag_payload)
             if hide_index < len(payloads) - 1:
                 payloads[-1]["keep_active"] = True
+
+        if inputs.get("keep_answer_open") and payloads and payloads[-1].get("type") == "hide_status":
+            payloads[-1]["keep_active"] = True
 
         return self.build_result(
             raw_result,

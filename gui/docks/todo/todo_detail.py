@@ -15,10 +15,10 @@ from PySide6.QtWidgets import (
 )
 
 from gui.components.flow_layout import FlowLayout
+from gui.components.todo_quick_add import STATUS_LABELS
+from gui.icons import add_item, with_icon
 
 NOTE_SAVE_MS = 700
-STATUS_ITEMS = (("todo", "☐ To do"), ("ongoing", "▶ Ongoing"), ("waiting", "⏸ Waiting"),
-                ("done", "☑ Done"), ("dropped", "☒ Dropped"))
 PRIORITY_ITEMS = ("No priority", "! Important", "!! Urgent")
 
 
@@ -45,7 +45,7 @@ class TodoDetail(QFrame):
         row = FlowLayout(self.suggestion)
         self.suggestion_label = QLabel(self.suggestion)
         self.suggestion_label.setWordWrap(True)
-        confirm, dismiss = QPushButton("✓ Mark done", self.suggestion), QPushButton("Dismiss", self.suggestion)
+        confirm, dismiss = with_icon(QPushButton("Mark done", self.suggestion), "check"), QPushButton("Dismiss", self.suggestion)
         confirm.clicked.connect(lambda: self.item and self.confirm_suggestion.emit(self.item["item_id"]))
         dismiss.clicked.connect(lambda: self.item and self.dismiss_suggestion.emit(self.item["item_id"]))
         for widget in (self.suggestion_label, confirm, dismiss):
@@ -55,8 +55,8 @@ class TodoDetail(QFrame):
         self.title = QLineEdit(self)
         self.title.editingFinished.connect(lambda: self._send({"title": self.title.text()}))
         self.status = QComboBox(self)
-        for key, label in STATUS_ITEMS:
-            self.status.addItem(label, key)
+        for key, (name, label) in STATUS_LABELS.items():
+            add_item(self.status, name, label, key)
         self.status.activated.connect(self._status_chosen)
         self.reason = QLineEdit(self)
         self.reason.setPlaceholderText("Waiting on… (e.g. interlibrary loan)")
@@ -89,7 +89,7 @@ class TodoDetail(QFrame):
         footer = QHBoxLayout()
         self.origin = QLabel(self)
         self.origin.setWordWrap(True)
-        self.jump = QPushButton("↗ Open", self)
+        self.jump = with_icon(QPushButton("Open", self), "external")
         self.jump.clicked.connect(lambda: self.item and self.jump_requested.emit(dict(self.item)))
         footer.addWidget(self.origin, 1)
         footer.addWidget(self.jump)
@@ -128,7 +128,7 @@ class TodoDetail(QFrame):
                 self.note.setPlainText(item.get("note", ""))
             suggestion = item.get("suggestion") or {}
             self.suggestion.setVisible(bool(suggestion.get("reason")) and item.get("status") not in ("done", "dropped"))
-            self.suggestion_label.setText(f"✓ Looks done: {suggestion.get('reason', '')}")
+            with_icon(self.suggestion_label, "check", f"Looks done: {suggestion.get('reason', '')}")
             origin = item.get("origin") or {}
             created = (item.get("created_at") or "")[:10]
             self.origin.setText(" · ".join(x for x in (origin.get("label", ""), f"Added {created}" if created else "") if x))

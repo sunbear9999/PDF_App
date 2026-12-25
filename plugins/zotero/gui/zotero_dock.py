@@ -27,6 +27,7 @@ from gui.managers.dialog_manager import exec_as_modal, get_for_widget
 from .collection_tree import CollectionTree
 from .item_table import ItemTable
 from .item_detail import ItemDetailPanel
+from gui.icons import with_icon
 
 if TYPE_CHECKING:
     from gui.app_context import AppContext
@@ -120,7 +121,7 @@ class ZoteroDock(BaseDock):
         self._status_lbl = QLabel("Loading Zotero library…")
         self._status_lbl.setObjectName("statusLabel")
         toolbar.addWidget(self._status_lbl, 1)
-        self.refresh_btn = QPushButton("🔄 Refresh")
+        self.refresh_btn = with_icon(QPushButton("Refresh"), "refresh")
         self.refresh_btn.clicked.connect(self._load_library)
         toolbar.addWidget(self.refresh_btn)
         outer.addLayout(toolbar)
@@ -161,11 +162,11 @@ class ZoteroDock(BaseDock):
         outer.addWidget(v_split, 1)
 
         # Unavailability notice shown when no DB found
-        self._no_db_label = QLabel(
-            "⚠️  Zotero library not found.\n\n"
+        self._no_db_label = with_icon(QLabel(
+            "Zotero library not found.\n\n"
             "Install Zotero and let it build its library, or set the\n"
             "ZOTERO_DB_PATH environment variable to your zotero.sqlite path."
-        )
+        ), "warning")
         self._no_db_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._no_db_label.setWordWrap(True)
         self._no_db_label.setObjectName("noDatabaseLabel")
@@ -178,13 +179,13 @@ class ZoteroDock(BaseDock):
 
     def _load_library(self):
         if not self._db.is_available():
-            self._status_lbl.setText("⚠️  No Zotero database found")
+            with_icon(self._status_lbl, "warning", "No Zotero database found")
             self._no_db_label.show()
             return
 
         self._no_db_label.hide()
         self.refresh_btn.setEnabled(False)
-        self._status_lbl.setText("Loading…")
+        with_icon(self._status_lbl, "", "Loading…")
 
         if self._worker and self._worker.isRunning():
             self._stop_worker()
@@ -209,7 +210,7 @@ class ZoteroDock(BaseDock):
         self.item_table.set_items(items, self._attachment_ids)
 
         n = len(items)
-        self._status_lbl.setText(f"{n} item{'s' if n != 1 else ''} in library")
+        with_icon(self._status_lbl, "", f"{n} item{'s' if n != 1 else ''} in library")
 
         # Re-apply theme to child widgets
         if self._theme:
@@ -262,7 +263,7 @@ class ZoteroDock(BaseDock):
                 dm.show_instance(dialog)
             else:
                 exec_as_modal(dialog)
-            self._status_lbl.setText("Use sync to match Zotero metadata to project PDFs")
+            with_icon(self._status_lbl, "", "Use sync to match Zotero metadata to project PDFs")
         except Exception as exc:
             QMessageBox.warning(self, "Zotero Sync", f"Could not open sync dialog: {exc}")
 
@@ -281,7 +282,7 @@ class ZoteroDock(BaseDock):
             print(f"[ZoteroDock] Could not open PDF: {exc}")
 
     def _on_bibtex_copied(self, item: Dict):
-        self._status_lbl.setText(f"✓ BibTeX copied for: {item.get('title', '')[:40]}")
+        with_icon(self._status_lbl, "check", f"BibTeX copied for: {item.get('title', '')[:40]}")
 
     def _on_copy_citation(self, item: Dict):
         """Copy a formatted citation string to the clipboard."""
@@ -298,7 +299,7 @@ class ZoteroDock(BaseDock):
                 f"{cit.get('title', '')}."
             )
         QApplication.clipboard().setText(formatted)
-        self._status_lbl.setText("✓ Citation copied to clipboard")
+        with_icon(self._status_lbl, "check", "Citation copied to clipboard")
 
     # ------------------------------------------------------------------
     # BaseDock lifecycle overrides

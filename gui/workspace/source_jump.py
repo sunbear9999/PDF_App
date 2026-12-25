@@ -11,6 +11,7 @@ double-click on a chart card that has no data attached.
 from __future__ import annotations
 
 from PySide6.QtCore import QTimer
+from gui.icons import with_icon
 
 PAGE_JUMP_DELAY_MS = 75   # let the viewer load the document before turning the page
 
@@ -73,7 +74,7 @@ def open_location(ctx, location):
 def add_menu_items(menu, view, node):
     if not can_jump(node):
         return None
-    action = menu.addAction("📍 Jump to Source")
+    action = with_icon(menu.addAction("Jump to Source"), "location")
     location = source_location(node)
     where = ""
     if location and location.get("timestamp") is not None:

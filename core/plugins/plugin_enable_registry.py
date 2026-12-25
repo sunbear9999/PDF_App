@@ -2,7 +2,7 @@
 core/plugins/plugin_enable_registry.py
 
 Persists which plugins are disabled across app restarts.
-Disabled plugin IDs are stored in ~/.papyrus/disabled_plugins.json.
+Disabled plugin IDs are stored in <user data>/disabled_plugins.json.
 """
 from __future__ import annotations
 

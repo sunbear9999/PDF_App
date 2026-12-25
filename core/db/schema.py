@@ -2,6 +2,7 @@ import sqlite3
 import json
 import uuid
 from core.db.base_db import BaseDB
+from core.utils.file_ops import display_name
 from core.db.threadsafe_connection import ThreadSafeConnection
 
 class DatabaseSchema(BaseDB):
@@ -380,7 +381,7 @@ class DatabaseSchema(BaseDB):
                     (
                         source_id,
                         pdf_path,
-                        json.dumps({"path": pdf_path, "title": pdf_path.split("/")[-1] if pdf_path else ""}),
+                        json.dumps({"path": pdf_path, "title": display_name(pdf_path)}),
                         json.dumps({"is_verified": True, "ai_generated": False, "origin": "human"}),
                     ),
                 )

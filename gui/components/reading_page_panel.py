@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMenu, QToolBut
 
 from core.events.domains.gui_events import GuiEvent, GuiIntent, ReadingPositionPayload
 from gui.components.artifact_tasks import ArtifactTaskRunner
+from gui.icons import with_icon
 
 LOAD_DELAY_MS = 250
 CHANGE_QUIET_MS = 1500
@@ -24,8 +25,8 @@ PREVIEW_CHARS = 70
 TOOLTIP_CHARS = 400
 ROW = Qt.ItemDataRole.UserRole
 # (kind, symbol, group title); kinds not listed (plugin links) go under "Other links".
-GROUPS = (("entity", "👤", "Names"), ("citation", "📚", "Citations"), ("note", "📝", "Notes"),
-          ("xref", "↪", "Cross-references"), ("toc", "☰", "Contents links"), ("other", "🔗", "Other links"))
+GROUPS = (("entity", "user", "Names"), ("citation", "books", "Citations"), ("note", "note", "Notes"),
+          ("xref", "then", "Cross-references"), ("toc", "contents", "Contents links"), ("other", "link", "Other links"))
 EMPTY_NO_PAGE = "Open a PDF: the names, citations and notes on the page you are reading appear here."
 EMPTY_NOT_PDF = "Page details are shown for PDFs in page view. The tabs below still follow this source."
 EMPTY_PAGE = "Nothing linked on this page yet. Run Entities and Citations for this source (⋯ → Processing)."
@@ -58,8 +59,7 @@ def page_groups(hits: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 def row_text(row: Dict[str, Any]) -> str:
     label = str(row.get("label") or "").strip() or "Link"
     if row["kind"] == "entity":
-        star = "★ " if row.get("research_focus") else ""
-        return star + label + (f"  ×{row['count']}" if row["count"] > 1 else "")
+        return label + (f"  ×{row['count']}" if row["count"] > 1 else "")
     preview = " ".join(str(row.get("preview_text") or "").split())
     if preview and preview.casefold() != label.casefold():
         label += " — " + (preview[:PREVIEW_CHARS] + "…" if len(preview) > PREVIEW_CHARS else preview)
@@ -221,13 +221,15 @@ class ReadingPagePanel(QWidget):
         self.rows = []
         counts = []
         for group in groups:
-            parent = QStandardItem(f"{group['symbol']} {group['title']} ({len(group['rows'])})")
+            parent = with_icon(QStandardItem(f"{group['title']} ({len(group['rows'])})"), group["symbol"])
             font = parent.font()
             font.setBold(True)
             parent.setFont(font)
             parent.setSelectable(False)
             for row in group["rows"]:
                 item = QStandardItem(row_text(row))
+                if row.get("research_focus"):
+                    with_icon(item, "focus")
                 preview = str(row.get("preview_text") or "").strip()
                 item.setToolTip(preview[:TOOLTIP_CHARS] or row_text(row))
                 item.setData(len(self.rows), ROW)

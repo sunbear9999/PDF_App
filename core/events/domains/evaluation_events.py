@@ -23,6 +23,7 @@ class SourceEvalPayload(BasePayload):
     missing_fields: List[str] = field(default_factory=list)
     doi: Optional[str] = None
     journal: Optional[str] = None
+    issn: Optional[str] = None
     context: Dict[str, Any] = field(default_factory=dict)
 
 
@@ -37,5 +38,7 @@ class SourceEvalEventPayload(BasePayload):
     error: Optional[str] = None
     doi: Optional[str] = None
     journal: Optional[str] = None
+    issn: Optional[str] = None
+    status: str = ""            # what the notices say about the paper: core.evaluation.journal_data
     missing_fields: List[str] = field(default_factory=list)
     context: Dict[str, Any] = field(default_factory=dict)

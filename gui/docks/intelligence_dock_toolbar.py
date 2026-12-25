@@ -16,6 +16,7 @@ from gui.components.artifact_actions import bind_artifact_action
 from gui.components.artifact_tasks import ArtifactTaskRunner
 from gui.components.icon_buttons import iconize
 from gui.components.source_scope_combo import SourceScopeCombo
+from gui.icons import with_icon
 
 COUNT_QUIET_MS = 3000          # recount once edits pause, never per edit
 MIN_SCOPE_CHARS = 4            # the scope combo and search box shrink this far in a narrow dock
@@ -81,7 +82,7 @@ class IntelligenceDockToolbar(QObject):
         dock = self.dock
         refresh = QToolButton(dock)
         refresh.clicked.connect(dock.refresh)
-        iconize(refresh, "⟳", "Refresh", "Reload this tab from the project.")
+        iconize(refresh, "refresh", "Refresh", "Reload this tab from the project.")
         self.layout.addWidget(refresh)
         self.review = QToolButton(dock)
         self.review.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
@@ -98,7 +99,7 @@ class IntelligenceDockToolbar(QObject):
         self.layout.addWidget(self.review)
         self.more = QToolButton(dock)
         self.more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self.more.setText("⋯")
+        with_icon(self.more, "more", "")
         self.more.setAccessibleName("More Intelligence commands")
         self.more.setToolTip("More: run missing stages, processing details, purge.")
         self.more.setMenu(self._more_menu())
@@ -106,20 +107,20 @@ class IntelligenceDockToolbar(QObject):
 
     def _more_menu(self) -> QMenu:
         dock, menu = self.dock, QMenu(self.dock)
-        for identity, label, text, slot in (
-                ("intelligence.backfill", "Run Missing Stages", "⚡ Run missing stages", dock._backfill),
-                ("intelligence.processing", "Processing", "Processing details…", dock._processing),
-                ("intelligence.toggle_page_panel", "Show On This Page", "📄 Go to “On this page”", dock.toggle_page_panel)):
+        for identity, label, name, text, slot in (
+                ("intelligence.backfill", "Run Missing Stages", "lightning", "Run missing stages", dock._backfill),
+                ("intelligence.processing", "Processing", "settings", "Processing details…", dock._processing),
+                ("intelligence.toggle_page_panel", "Show On This Page", "document", "Go to “On this page”", dock.toggle_page_panel)):
             action = menu.addAction(text)
             action.triggered.connect(slot)
             bind_artifact_action(self.ctx, dock, identity, label, slot, "toolbar:intelligence", action)
-            action.setText(text)
+            with_icon(action, name, text)
         menu.addSeparator()
-        purge = menu.addAction("⚠ Purge source intelligence…")
+        purge = with_icon(menu.addAction("Purge source intelligence…"), "warning")
         purge.triggered.connect(dock._purge_source)
         bind_artifact_action(self.ctx, dock, "intelligence.purge_source", "Purge Source Intelligence",
                              dock._purge_source, "toolbar:intelligence", purge)
-        purge.setText("⚠ Purge source intelligence…")
+        with_icon(purge, "warning", "Purge source intelligence…")
         menu.setToolTipsVisible(True)
         return menu
 
@@ -152,7 +153,7 @@ class IntelligenceDockToolbar(QObject):
         self.follow.toggle()
 
     def _follow_toggled(self, on: bool) -> None:
-        self.follow.setText("📖" if on else "📌")
+        with_icon(self.follow, "book" if on else "pin", "")
         self.follow.setToolTip(FOLLOW_TIP if on else "Pinned: the scope stays as chosen. Click to follow reading again.")
         if on and self._pending_path:
             self._apply_path(self._pending_path)
@@ -186,7 +187,7 @@ class IntelligenceDockToolbar(QObject):
             self.review.setToolTip("Work through items the system is unsure about. Counting…")
             return
         total = f"{result['total']}+" if result.get("capped") else str(result["total"])
-        self.review.setText(f"Review ({total})" if result["total"] else "Review ✓")
+        with_icon(self.review, "" if result["total"] else "check", f"Review ({total})" if result["total"] else "Review")
         where = "this source" if result.get("source_id") else "the whole project"
         lines = [f"{q['label']}: {q['count'] if q['count'] is not None else 'not counted'}" for q in result["queues"]]
         self.review.setToolTip(f"Items waiting for your review in {where}.\n" + "\n".join(lines)

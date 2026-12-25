@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QPushButton, QWidget
 
 from core.models.data_dock_models import DataProvenance
 from gui.components import capture_actions
+from gui.icons import with_icon
 
 MIN_SIDE = 8
 FILL = QColor(20, 184, 166, 45)
@@ -159,7 +160,7 @@ class RegionCaptureTool(QObject):
         self._viewer = None
         self._context = {}
         self._linked_pdf = None
-        self.button = QPushButton("▦ Data Select")
+        self.button = with_icon(QPushButton("Data Select"), "data")
         self.button.setCheckable(True)
         self.button.toggled.connect(self._on_toggled)
         if hasattr(host, "stacked"):
@@ -168,7 +169,7 @@ class RegionCaptureTool(QObject):
     @classmethod
     def install(cls, host, layout):
         tool = cls(host)
-        layout.insertWidget(max(0, layout.count() - 1), tool.button)   # before the stretch
+        layout.addWidget(tool.button)
         from gui.components.artifact_actions import bind_artifact_action
         bind_artifact_action(tool.ctx, host, cls.ACTION_ID, "Data Select", tool.toggle,
                              mount="toolbar:source_viewer", widget=tool.button)

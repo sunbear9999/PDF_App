@@ -1,8 +1,10 @@
 # gui/docks/unified_research/components/chat_streamer.py
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTextBrowser, QLabel
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QCursor
+from PySide6.QtGui import QCursor, QDesktopServices
 from gui.docks.unified_research.components.note_bubble import NoteBubbleWidget
+from gui.icons import with_icon
+from gui.utils.window_fit import fit_to_screen
 
 class ChatMessageWidget(QWidget):
     def __init__(self, sender_name, theme=None, is_user=False, app_context=None, parent=None):
@@ -33,7 +35,7 @@ class ChatMessageWidget(QWidget):
             self.trace_button = PromptTraceButton(theme=self.theme, app_context=app_context, parent=self)
             self.trace_button.hide()
             header_layout.addWidget(self.trace_button)
-            self.rag_context_button = QPushButton("📚 View full RAG context")
+            self.rag_context_button = with_icon(QPushButton("View full RAG context"), "books")
             self.rag_context_button.setToolTip(
                 "Inspect raw ranked chunks sent to the model and the next-best chunks omitted by the context limit"
             )
@@ -51,11 +53,11 @@ class ChatMessageWidget(QWidget):
             self.layout.addWidget(self.user_text)
         else:
             # AI Widgets
-            self.lbl_status = QLabel("<i>🔄 Initializing AI...</i>")
+            self.lbl_status = with_icon(QLabel("<i>Initializing AI...</i>"), "refresh")
             self.layout.addWidget(self.lbl_status)
             self.lbl_status.hide()
 
-            self.btn_thought = QPushButton("▶ Show Reasoning")
+            self.btn_thought = with_icon(QPushButton("Show Reasoning"), "play")
             self.btn_thought.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             self.btn_thought.clicked.connect(self._toggle_thought)
             self.btn_thought.hide() 
@@ -68,7 +70,8 @@ class ChatMessageWidget(QWidget):
             self.layout.addWidget(self.thought_browser)
 
             self.main_browser = QTextBrowser()
-            self.main_browser.setOpenExternalLinks(True)
+            self.main_browser.setOpenLinks(False)       # web links open outside; citation links open their card
+            self.main_browser.anchorClicked.connect(self._open_link)
             self.main_browser.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             self.layout.addWidget(self.main_browser)
 
@@ -95,8 +98,7 @@ class ChatMessageWidget(QWidget):
             or len(audit.get("candidates") or [])
         )
         if self.rag_context_button:
-            self.rag_context_button.setText(
-                f"📚 View full RAG context ({sent}/{total} sent)"
+            with_icon(self.rag_context_button, "books", f"View full RAG context ({sent}/{total} sent)"
             )
             self.rag_context_button.show()
         if self._rag_context_dialog is not None:
@@ -132,11 +134,11 @@ class ChatMessageWidget(QWidget):
         dialog.destroyed.connect(
             lambda *_: setattr(self, "_rag_context_dialog", None)
         )
-        dialog.show()
+        fit_to_screen(dialog).show()
 
     def update_status(self, text):
         if hasattr(self, 'lbl_status'):
-            self.lbl_status.setText(f"<i>🔄 {text}</i>")
+            with_icon(self.lbl_status, "refresh", f"<i>{text}</i>")
             if self.theme:
                 self.lbl_status.setStyleSheet(f"color: {self.theme.get('accent', '#b366ff')}; font-size: 12px; font-weight: bold;")
             self.lbl_status.show()
@@ -192,7 +194,7 @@ class ChatMessageWidget(QWidget):
 
     def add_notice(self, text):
         """Show a compact system acknowledgement outside the answer body."""
-        notice = QLabel(f"✓ {text}")
+        notice = with_icon(QLabel(f"{text}"), "check")
         notice.setStyleSheet(
             f"color: {(self.theme or {}).get('text_muted', '#aaa')}; "
             "font-size: 11px; padding: 3px 0;"
@@ -224,6 +226,44 @@ class ChatMessageWidget(QWidget):
             self.main_browser.hide()
         self.bubbles_layout.addWidget(status_widget)
         return status_widget
+
+    def add_board_changes(self, proposal):
+        from gui.docks.unified_research.components.board_changes_bubble import BoardChangesBubble
+        app_context = self._app_context or getattr(self.window(), "app_context", None)
+        bubble = BoardChangesBubble(proposal, app_context, self.theme, self)
+        if hasattr(self, "main_browser") and not self.raw_buffer.strip():
+            self.main_browser.hide()
+        self.bubbles_layout.addWidget(bubble)
+        return bubble
+
+    def set_methodology_sources(self, payload):
+        """Sources of a grounded Brainstorm answer; its ids in the text become links."""
+        from gui.components.methodology.sources_section import MethodologySourcesSection
+        previous = getattr(self, "_methodology_sources", None)
+        if previous is not None:
+            self.bubbles_layout.removeWidget(previous)
+            previous.hide()
+            previous.deleteLater()
+        app_context = self._app_context or getattr(self.window(), "app_context", None)
+        self._methodology_sources = MethodologySourcesSection(payload, app_context, self.theme or {}, self)
+        self.bubbles_layout.addWidget(self._methodology_sources)
+        self._render_ai_text()
+
+    def _open_link(self, url):
+        from core.services.methodology.citations import LINK_SCHEME
+        section = getattr(self, "_methodology_sources", None)
+        if url.scheme() == LINK_SCHEME:
+            if section is not None:
+                section.reveal(url.path())
+        elif url.scheme() in ("http", "https", "mailto"):
+            QDesktopServices.openUrl(url)
+
+    def _with_citation_links(self, text):
+        section = getattr(self, "_methodology_sources", None)
+        if section is None:
+            return text
+        from core.services.methodology.citations import linked
+        return linked(text, section.labels)
 
     def set_citations(self, items):
         small = getattr(self, '_small_citations', [])
@@ -304,7 +344,7 @@ class ChatMessageWidget(QWidget):
     def _toggle_thought(self):
         visible = not self.thought_browser.isVisible()
         self.thought_browser.setVisible(visible)
-        self.btn_thought.setText("▼ Hide Reasoning" if visible else "▶ Show Reasoning")
+        with_icon(self.btn_thought, "expanded" if visible else "collapsed", "Hide Reasoning" if visible else "Show Reasoning")
         if visible:
             self._resize_browser(self.thought_browser)
 
@@ -331,9 +371,9 @@ class ChatMessageWidget(QWidget):
             self.btn_thought.show()
             self.thought_browser.setMarkdown(thought.strip())
             self._resize_browser(self.thought_browser)
-            self.main_browser.setMarkdown(answer.strip())
+            self.main_browser.setMarkdown(self._with_citation_links(answer.strip()))
         else:
-            self.main_browser.setMarkdown(text)
+            self.main_browser.setMarkdown(self._with_citation_links(text))
         self._resize_browser(self.main_browser)
 
     @staticmethod

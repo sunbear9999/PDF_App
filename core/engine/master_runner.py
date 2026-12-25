@@ -69,6 +69,7 @@ class MasterActionRunner(QThread):
         context_packing_service=None,
         model_role_service=None,
         source_intelligence_service=None,
+        methodology_service=None,
     ):
         super().__init__()
         self.llm_manager = llm_manager
@@ -90,6 +91,7 @@ class MasterActionRunner(QThread):
         self.context_packing_service = context_packing_service
         self.model_role_service = model_role_service
         self.source_intelligence_service = source_intelligence_service
+        self.methodology_service = methodology_service
 
         import copy
         self.blueprint = copy.deepcopy(blueprint)
@@ -152,6 +154,7 @@ class MasterActionRunner(QThread):
                         context_packing_service=runner.context_packing_service,
                         model_role_service=runner.model_role_service,
                         source_intelligence_service=runner.source_intelligence_service,
+                        methodology_service=runner.methodology_service,
                     )
                     return instance.execute(ctx, inputs)
                 return _handler
@@ -214,6 +217,7 @@ class MasterActionRunner(QThread):
             context_packing_service=self.context_packing_service,
             model_role_service=self.model_role_service,
             source_intelligence_service=self.source_intelligence_service,
+            methodology_service=self.methodology_service,
             _pause_mutex=self._pause_mutex,
             _wait_condition=self._wait_condition,
             _user_response_holder=self._user_response_holder,

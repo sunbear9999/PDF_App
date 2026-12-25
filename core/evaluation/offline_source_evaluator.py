@@ -1,172 +1,96 @@
-"""
-core/evaluation/offline_source_evaluator.py
-
-Offline PDF source evaluator.  All PDF I/O uses fitz (pymupdf) — no pypdf.
-DOI and journal are resolved upstream (citation_manager / pm.get_citation);
-this file only handles structural flags (has_meta, has_refs) and scoring.
-"""
+"""Evaluate a document offline. DOI, journal and ISSN are resolved by the caller."""
 from __future__ import annotations
 
 import re
-import sqlite3
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, Iterable, List, Optional, Tuple
 
 import fitz
 
-from core.registries.source_scoring_registry import (
-    BaseScoringMetric,
-    MetricResult,
-    SourceScoringRegistry,
-    build_default_source_scoring_registry,
-)
+from core.evaluation import journal_data as J
+from core.evaluation.identifiers import find_issns, normalize_doi, split_issns
+from core.evaluation.source_checks import NOTICES_ID
+from core.registries.source_scoring_registry import (MetricResult, SourceFacts, SourceScoringRegistry,
+                                                     build_default_source_scoring_registry)
+
+ISSN_PAGES = 2
+_REFERENCES = re.compile(r"\b(references|bibliography|works\s+cited)\b", re.I)
+_OLD_FATAL_POINTS = -999        # how plugin metrics written earlier say "this voids the result"
 
 
 @dataclass
 class SourceEvaluation:
     filepath: Path
-    doi: Optional[str] = None
-    journal: Optional[str] = None
-    score: int = 0
-    is_retracted: bool = False
+    doi: str = ""
+    journal: str = ""
+    issns: Tuple[str, ...] = ()
+    score: int = 0                  # share of the document checks that are met, 0-100
+    status: str = ""                # what the notices say about the paper itself
     needs_manual_review: bool = False
+    data: Dict[str, str] = field(default_factory=dict)
     ledger: List[MetricResult] = field(default_factory=list)
 
     @property
+    def is_retracted(self) -> bool:
+        return self.status == J.RETRACTED
+
+    @property
     def ledger_dicts(self) -> List[Dict]:
-        """Serialisable list of metric results for storage in GraphDB."""
-        return [
-            {
-                "metric_id": r.metric_id,
-                "label": r.label,
-                "points": r.points,
-                "max_points": r.max_points,
-                "reasoning": r.reasoning,
-                "db_used": r.db_used,
-            }
-            for r in self.ledger
-        ]
+        return [asdict(row) for row in self.ledger]
 
-
-_DOI_RE = re.compile(r"10\.\d{4,9}/[-._;()/:a-zA-Z0-9]+", re.IGNORECASE)
+    @property
+    def inputs(self) -> Dict:
+        return {"doi": self.doi, "journal": self.journal, "issns": list(self.issns)}
 
 
 class OfflineSourceEvaluator:
-    def __init__(
-        self,
-        db_path: str | Path,
-        registry: Optional[SourceScoringRegistry] = None,
-    ) -> None:
-        self._db_path = Path(db_path)
+    def __init__(self, data: J.JournalData, registry: Optional[SourceScoringRegistry] = None) -> None:
+        self.data = data
         self._registry = registry or build_default_source_scoring_registry()
 
-    def _open_db(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self._db_path)
-        conn.row_factory = sqlite3.Row
-        return conn
-
-    # ------------------------------------------------------------------
-    # Metadata extraction (I/O only — no scoring)
-    # ------------------------------------------------------------------
-
-    def extract_structural_flags(self, pdf_path: Path) -> tuple[bool, bool]:
-        """Return (has_meta, has_references) using fitz (no pypdf)."""
+    def extract_structural_flags(self, pdf_path: Path) -> Tuple[bool, bool]:
+        """(has details about itself, has a list of references in its second half)."""
         try:
-            doc = fitz.open(str(pdf_path))
-            meta = doc.metadata or {}
-            has_meta = bool(
-                meta.get("title") or meta.get("author")
-                or meta.get("creator") or meta.get("producer")
-            )
-            num_pages = len(doc)
-            # Search the last half of the document for the bibliography heading.
-            # "Last 5 pages" was too narrow — a 20-page paper with a References
-            # section starting on page 15 (1-based) = page 14 (0-indexed) was
-            # missed because range(15,20) excluded page 14.
-            check_from = max(0, num_pages // 2)
-            check_text = " ".join(
-                doc.load_page(i).get_text()
-                for i in range(check_from, num_pages)
-            ).lower()
-            has_refs = bool(
-                re.search(r"\b(references|bibliography|works\s+cited)\b", check_text)
-            )
-            doc.close()
-            return has_meta, has_refs
+            with fitz.open(str(pdf_path)) as doc:
+                meta = doc.metadata or {}
+                has_meta = any(meta.get(name) for name in ("title", "author", "creator", "producer"))
+                has_refs = any(_REFERENCES.search(doc.load_page(number).get_text())
+                               for number in range(len(doc) // 2, len(doc)))
+                return bool(has_meta), has_refs
         except Exception:
             return False, False
 
-    # ------------------------------------------------------------------
-    # Scoring
-    # ------------------------------------------------------------------
-
-    def run_scoring(
-        self,
-        pdf_path: Path,
-        doi: Optional[str],
-        journal: Optional[str],
-        has_meta: bool,
-        has_references: bool,
-        extracted_citations: Optional[List[Dict]] = None,
-    ) -> SourceEvaluation:
-        """Run every registered metric and return a SourceEvaluation."""
-        result = SourceEvaluation(filepath=pdf_path, doi=doi, journal=journal)
-        citations = extracted_citations or []
-
-        conn = self._open_db()
+    def printed_issns(self, pdf_path: Path) -> List[str]:
+        """ISSNs the first pages name as such."""
         try:
-            for defn in self._registry.all():
-                try:
-                    metric: BaseScoringMetric = defn.metric_cls()
-                    mr = metric.compute(
-                        str(pdf_path), doi, journal,
-                        has_meta, has_references, citations, conn,
-                    )
-                    result.ledger.append(mr)
-                except Exception as exc:
-                    result.ledger.append(MetricResult(
-                        metric_id=defn.id,
-                        label=defn.label,
-                        points=0,
-                        max_points=getattr(defn.metric_cls, "max_points", 0),
-                        reasoning=f"Metric error: {exc}",
-                    ))
-        finally:
-            conn.close()
+            with fitz.open(str(pdf_path)) as doc:
+                return find_issns("\n".join(doc.load_page(number).get_text() for number in range(min(ISSN_PAGES, len(doc)))))
+        except Exception:
+            return []
 
-        # Tally score — retraction result uses sentinel −999 to zero everything
-        raw = sum(r.points for r in result.ledger)
-        if any(r.points == -999 for r in result.ledger):
-            result.is_retracted = True
-            result.score = 0
-            # Replace sentinel with display-friendly value
-            for r in result.ledger:
-                if r.points == -999:
-                    r.points = -result.score  # will be 0; keep label intact
-        else:
-            result.score = max(0, min(100, raw))
-
-        if any("predatory" in (r.reasoning or "").lower() for r in result.ledger if r.points < 0):
-            result.needs_manual_review = True
-
+    def run_scoring(self, pdf_path: Path, doi: Optional[str], journal: Optional[str], has_meta: bool,
+                    has_references: bool, extracted_citations: Optional[List[Dict]] = None,
+                    issns: Iterable[str] = ()) -> SourceEvaluation:
+        """Run every registered metric. One that fails is reported and leaves the others alone."""
+        result = SourceEvaluation(Path(pdf_path), normalize_doi(doi), str(journal or "").strip(), tuple(split_issns(issns)))
+        facts = SourceFacts(str(pdf_path), self.data, result.doi, result.journal, result.issns, has_meta, has_references,
+                            list(extracted_citations or []))
+        for defn in list(self._registry.all()):
+            try:
+                result.ledger.append(defn.metric_cls().assess(facts))
+            except Exception as exc:
+                result.ledger.append(MetricResult(defn.id, defn.label, 0, 0, f"This check failed: {exc}", status=J.UNAVAILABLE))
+        self._sum_up(result)
         return result
 
-    # ------------------------------------------------------------------
-    # Convenience: extract + score in one call
-    # ------------------------------------------------------------------
-
-    def evaluate(
-        self,
-        pdf_path: Path,
-        doi_override: Optional[str] = None,
-        journal_override: Optional[str] = None,
-        extracted_citations: Optional[List[Dict]] = None,
-    ) -> SourceEvaluation:
-        doi, journal, has_meta, has_refs = self.extract_metadata(pdf_path)
-        doi = doi_override or doi
-        journal = journal_override or journal
-        return self.run_scoring(
-            pdf_path, doi, journal, has_meta, has_refs,
-            extracted_citations=extracted_citations,
-        )
+    def _sum_up(self, result: SourceEvaluation) -> None:
+        voided = [row for row in result.ledger if row.points <= _OLD_FATAL_POINTS]
+        for row in voided:
+            row.points, row.status = 0, J.RETRACTED
+        result.status = J.RETRACTED if voided else next((r.status for r in result.ledger if r.metric_id == NOTICES_ID), "")
+        result.needs_manual_review = result.status == J.UNCLEAR
+        result.data = self.data.versions()
+        possible = sum(row.max_points for row in result.ledger)
+        if possible and not result.is_retracted:
+            result.score = max(0, min(100, round(100 * sum(row.points for row in result.ledger) / possible)))

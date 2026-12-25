@@ -1,33 +1,32 @@
 """Compact, scrollable tabs for the Intelligence dock.
 
-Each tab shows only its emoji (``IntelligenceViewSpec.icon``) and grows to
-"emoji + name" while the pointer is over it, so a dozen views fit a narrow
-dock. When they still do not fit, a horizontal scroll bar under the strip
-scrolls them (the mouse wheel over the strip scrolls sideways too), instead of
-Qt's small arrow buttons.
+Each tab shows only its icon (``IntelligenceViewSpec.icon``), so a dozen views fit a narrow dock.
+Pointing at one lays its icon and name over the window (``hover_label``): no tab changes size, and
+near the right edge the name slides left, so the last tab is as readable as the first. When the
+icons do not fit, a horizontal scroll bar (or the mouse wheel) scrolls them.
 
-``IntelligenceTabs`` is a ``QTabWidget`` whose own bar is hidden and mirrored by
-the strip, so callers keep the whole ``QTabWidget`` API (``tabText`` returns the
-full name). Callers place ``tabs.strip_area`` above the tabs in their layout.
+Callers place ``tabs.strip_area`` above the tabs in their layout; ``tabText`` returns the full name.
 """
 from __future__ import annotations
 
 from typing import Callable, List, Tuple
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtWidgets import QFrame, QScrollArea, QTabBar, QTabWidget, QWidget
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtWidgets import QTabBar, QWidget
 
-FALLBACK_ICON = "🧩"
-SCROLLBAR_HEIGHT = 14          # thick enough to grab easily
+from gui.components.tab_strip import MirroredTabs, TabStripArea
+from gui.icons import icon, resolve
+from gui.utils.hover_label import hide_label, show_label
+
+FALLBACK_ICON = "puzzle"
 
 
-class EmojiTabBar(QTabBar):
-    """Tabs labelled by emoji; the hovered tab also shows its name."""
-    hover_changed = Signal(int)
+class IconTabBar(QTabBar):
+    """Tabs labelled by icon; the hovered tab's name is laid over the window."""
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self._names: List[Tuple[str, str]] = []       # (emoji, full name) per tab
+        self._names: List[Tuple[str, str]] = []       # (icon, full name) per tab
         self._hovered = -1
         self.setMouseTracking(True)
         self.setExpanding(False)
@@ -37,154 +36,64 @@ class EmojiTabBar(QTabBar):
         self.setDrawBase(False)
         self.setAccessibleName("Intelligence views")
 
-    def insert_named(self, index: int, emoji: str, name: str) -> None:
-        emoji = emoji or FALLBACK_ICON
-        self._names.insert(index, (emoji, name))
-        self.insertTab(index, emoji)
-        self._describe(index)
+    def insert_named(self, index: int, icon_name: str, name: str) -> None:
+        icon_name = resolve(icon_name) or FALLBACK_ICON
+        self._names.insert(index, (icon_name, name))
+        self.insertTab(index, icon(icon_name, self), "")
+        self.set_name(index, name)
 
     def remove_named(self, index: int) -> None:
         if 0 <= index < len(self._names):
+            self._hover(-1)
             self._names.pop(index)
-            if self._hovered == index:
-                self._hovered = -1
             self.removeTab(index)
 
     def set_name(self, index: int, name: str) -> None:
         if 0 <= index < len(self._names):
             self._names[index] = (self._names[index][0], name)
-            self._describe(index)
-
-    def full_text(self, index: int) -> str:
-        """Display text (labels arrive with ``&&`` for a literal ampersand, as QTabBar expects)."""
-        emoji, name = self._names[index]
-        return f"{emoji} {name}"
-
-    def _describe(self, index: int) -> None:
-        self.setTabText(index, self.full_text(index) if index == self._hovered else self._names[index][0])
-        self.setAccessibleTabName(index, self._names[index][1].replace("&&", "&"))
+            self.setAccessibleTabName(index, name.replace("&&", "&"))
 
     # ---------------------------------------------------------------- hover
     def mouseMoveEvent(self, event) -> None:
         self._hover(self.tabAt(event.position().toPoint()))
         super().mouseMoveEvent(event)
 
-    def leaveEvent(self, event) -> None:
-        self._hover(-1)
-        super().leaveEvent(event)
+    def event(self, event) -> bool:
+        if event.type() in (QEvent.Type.Leave, QEvent.Type.Hide, QEvent.Type.Wheel, QEvent.Type.MouseButtonPress):
+            self._hover(-1)
+        return super().event(event)
 
     def _hover(self, index: int) -> None:
         if index == self._hovered:
             return
-        previous, self._hovered = self._hovered, index
-        for tab in (previous, index):
-            if 0 <= tab < len(self._names):
-                self._describe(tab)
-        self.hover_changed.emit(index)
+        self._hovered = index
+        hide_label(self)
+        if 0 <= index < len(self._names):
+            name, text = self._names[index]
+            show_label(self, text.replace("&&", "&"), name,
+                       area=self.tabRect(index).intersected(self.visibleRegion().boundingRect()))
 
 
-class TabStripArea(QScrollArea):
-    """Holds the strip; scrolls it sideways with a visible bar and the mouse wheel."""
-
-    def __init__(self, strip: EmojiTabBar, parent=None) -> None:
-        super().__init__(parent)
-        self.strip = strip
-        self.setObjectName("intelligenceTabStrip")
-        self.setFrameShape(QFrame.Shape.NoFrame)
-        self.setWidgetResizable(False)
-        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self.horizontalScrollBar().setFixedHeight(SCROLLBAR_HEIGHT)
-        self.horizontalScrollBar().setAccessibleName("Scroll the Intelligence views")
-        self.setWidget(strip)
-        strip.hover_changed.connect(lambda *_: self.fit())
-        strip.currentChanged.connect(self.show_current)
-
-    def fit(self) -> None:
-        """Size the strip to its tabs and this area to the strip (plus the bar when it is needed)."""
-        self.strip.resize(self.strip.sizeHint())
-        needs_bar = self.strip.width() > self.viewport().width() or self.strip.width() > self.width()
-        self.setFixedHeight(self.strip.sizeHint().height() + (SCROLLBAR_HEIGHT if needs_bar else 0))
-
-    def show_current(self, index: int) -> None:
-        if index >= 0:
-            rect = self.strip.tabRect(index)
-            self.ensureVisible(rect.center().x(), rect.center().y(), rect.width() // 2 + 8, 0)
-
-    def resizeEvent(self, event) -> None:
-        super().resizeEvent(event)
-        self.fit()
-
-    def wheelEvent(self, event) -> None:
-        delta = event.angleDelta()
-        step = delta.x() or delta.y()
-        if step:
-            bar = self.horizontalScrollBar()
-            bar.setValue(bar.value() - step)
-            event.accept()
-            return
-        super().wheelEvent(event)
-
-    def minimumSizeHint(self) -> QSize:
-        return QSize(0, super().minimumSizeHint().height())
-
-
-class IntelligenceTabs(QTabWidget):
-    """A ``QTabWidget`` shown through an ``EmojiTabBar`` in a scrolling ``TabStripArea``."""
+class IntelligenceTabs(MirroredTabs):
+    """A ``QTabWidget`` shown through an ``IconTabBar`` in a scrolling ``TabStripArea``."""
 
     def __init__(self, icon_for: Callable[[QWidget], str], parent=None) -> None:
-        super().__init__(parent)
-        self._icon_for, self._syncing = icon_for, False
-        self.tabBar().hide()
-        self.strip = EmojiTabBar()
-        self.strip_area = TabStripArea(self.strip)
-        self.strip.currentChanged.connect(self._strip_selected)
-        self.currentChanged.connect(self._sync_current)
+        strip = IconTabBar()
+        super().__init__(strip, TabStripArea(strip, name="Intelligence views"), parent)
+        self.strip_area.setObjectName("intelligenceTabStrip")
+        self._icon_for = icon_for
 
-    # Mirror every change of the hidden bar onto the strip.
-    def tabInserted(self, index: int) -> None:
-        super().tabInserted(index)
-        self._syncing = True
-        try:
-            self.strip.insert_named(index, self._icon_for(self.widget(index)), self.tabBar().tabText(index))
-            self.strip.setTabToolTip(index, self.tabBar().tabToolTip(index))
-            self.strip.setCurrentIndex(self.currentIndex())
-        finally:
-            self._syncing = False
-        self.strip_area.fit()
+    def _strip_insert(self, index: int) -> None:
+        self.strip.insert_named(index, self._icon_for(self.widget(index)), self.tabText(index))
 
-    def tabRemoved(self, index: int) -> None:
-        super().tabRemoved(index)
-        self._syncing = True
-        try:
-            self.strip.remove_named(index)
-        finally:
-            self._syncing = False
-        self.strip_area.fit()
+    def _strip_remove(self, index: int) -> None:
+        self.strip.remove_named(index)
 
-    def setTabText(self, index: int, text: str) -> None:
-        super().setTabText(index, text)
+    def _strip_rename(self, index: int, text: str) -> None:
         self.strip.set_name(index, text)
-        self.strip_area.fit()
 
     def setTabToolTip(self, index: int, tip: str) -> None:
         super().setTabToolTip(index, tip)
         if 0 <= index < self.strip.count():
             name = self.tabText(index).replace("&&", "&")
             self.strip.setTabToolTip(index, f"{name}: {tip}" if tip else name)
-
-    def setCurrentIndex(self, index: int) -> None:
-        super().setCurrentIndex(index)
-        self._sync_current(self.currentIndex())     # also when the caller blocked our signals
-
-    def _sync_current(self, index: int) -> None:
-        if self.strip.currentIndex() != index:
-            self._syncing = True
-            try:
-                self.strip.setCurrentIndex(index)
-            finally:
-                self._syncing = False
-
-    def _strip_selected(self, index: int) -> None:
-        if not self._syncing and index != self.currentIndex():
-            super().setCurrentIndex(index)

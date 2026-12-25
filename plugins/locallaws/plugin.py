@@ -30,7 +30,7 @@ class Plugin:
         # Expose a single per-project toggle in the Global AI Settings filter dialog
         api.contribute_rag_source_filter(
             "laws",
-            "⚖️  Laws & Precedent",
+            "Laws & Precedent",
             "Search indexed municipal codes and case law in every RAG query",
         )
 
@@ -135,7 +135,8 @@ class Plugin:
         registry.add_dock(DockSpec(
             id="locallaws_dock",
             label="Laws & Precedent Directory",
-            menu_name="⚖️ Laws & Precedent Directory",
+            menu_name="Laws & Precedent Directory",
+            icon="balance",
             area="right",
             is_singleton=True,
             factory=self._make_laws_dock,

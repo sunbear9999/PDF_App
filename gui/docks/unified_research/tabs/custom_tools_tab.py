@@ -9,6 +9,7 @@ from core.events.event_bus import EventBus
 from gui.docks.unified_research.components.chat_streamer import ChatMessageWidget
 from gui.docks.unified_research.tabs.base_tab import BaseTab
 from gui.utils.document_helpers import active_pdf_paths
+from gui.icons import with_icon
 
 class CustomToolsTab(BaseTab):
     def __init__(self, app_context, parent=None):
@@ -41,7 +42,7 @@ class CustomToolsTab(BaseTab):
         top_layout = QHBoxLayout()
         top_layout.addWidget(QLabel("<b>Run Tool:</b>"))
         self.combo_tools = QComboBox()
-        self.btn_refresh = QPushButton("🔄")
+        self.btn_refresh = with_icon(QPushButton(""), "refresh")
         self.btn_refresh.setFixedSize(28, 28)
         self.btn_refresh.clicked.connect(self.refresh_tools)
         
@@ -68,7 +69,7 @@ class CustomToolsTab(BaseTab):
         self.scroll_area.setWidget(self.console_container)
         layout.addWidget(self.scroll_area, 1)
 
-        self.btn_run = QPushButton("▶ Run Tool")
+        self.btn_run = with_icon(QPushButton("Run Tool"), "play")
         self.btn_run.setFixedHeight(40)
         self.btn_run.clicked.connect(self._execute_tool)
         layout.addWidget(self.btn_run)

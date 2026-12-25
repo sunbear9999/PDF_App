@@ -41,7 +41,7 @@ class AIWidgetDefinition:
     category: str = "Research"
     """Groups widgets in the picker.  Built-in categories: Research, Data, Analysis, System."""
 
-    icon: str = "⬜"
+    icon: str = "box"
     """Short emoji or text displayed alongside the label."""
 
     # ---- Prompt integration ------------------------------------------------

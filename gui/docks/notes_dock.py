@@ -7,10 +7,11 @@ from PySide6.QtCore import Qt, QTimer
 
 from gui.components.dialogs.tag_manager_dialog import TagAssignmentDialog
 from gui.managers.dialog_manager import exec_as_modal, get_for_widget
-from gui.utils.layout_helpers import make_shrinkable
+from gui.components.flow_layout import FlowLayout
 from core.events.event_bus import EventBus
 from core.events.domains.document_events import AnnotationIntent, AnnotationPayload, DocumentEvent, DocumentEventPayload, DocumentIntent, DocumentPayload
 from core.events.domains.metadata_events import NotesEvent, NotesEventPayload, NotesIntent, NotesPayload
+from gui.icons import icon, with_icon
 
 NOTE_PREVIEW_CHARS = 3000
 
@@ -40,12 +41,12 @@ class NoteBubble(QFrame):
         header_layout = QHBoxLayout()
         doc_name = os.path.basename(self.pdf_path)
         if self.source_type in ("video", "audio"):
-            icon = "🎬" if self.source_type == "video" else "🎧"
-            self.lbl_page = QLabel(f"{icon} {doc_name} - {self._fmt_time(self.page_num)}")
+            self.lbl_page = with_icon(QLabel(f"{doc_name} - {self._fmt_time(self.page_num)}"),
+                                      "video" if self.source_type == "video" else "audio")
         elif self.source_type == 'pdf':
-            self.lbl_page = QLabel(f"📄 {doc_name} - Pg {self.page_num + 1}")
+            self.lbl_page = with_icon(QLabel(f"{doc_name} - Pg {self.page_num + 1}"), "document")
         else:
-            self.lbl_page = QLabel(f"📄 {doc_name} — recorded source selection")
+            self.lbl_page = with_icon(QLabel(f"{doc_name} — recorded source selection"), "document")
         header_layout.addWidget(self.lbl_page)
 
         # Render Tag Dots from passed data
@@ -61,7 +62,7 @@ class NoteBubble(QFrame):
             header_layout.addWidget(btn_tag)
 
         if self.is_ai:
-            self.lbl_ai = QLabel("🤖 AI Note")
+            self.lbl_ai = with_icon(QLabel("AI Note"), "ai")
             header_layout.addWidget(self.lbl_ai)
 
         header_layout.addStretch()
@@ -92,7 +93,7 @@ class NoteBubble(QFrame):
 
         header_layout.addSpacing(10)
 
-        self.btn_del = QPushButton("✖")
+        self.btn_del = with_icon(QPushButton(""), "close")
         self.btn_del.setFixedSize(24, 24)
         self.btn_del.setAccessibleName("Delete project note")
         self.btn_del.clicked.connect(lambda: self.linked_actions.delete() if self.linked_actions else self.tab.bus.notes_action_requested.emit(
@@ -185,7 +186,7 @@ class NoteBubble(QFrame):
             theme = tm.get_theme()
             menu.setStyleSheet(f"QMenu {{ background-color: {theme['bg_panel']}; color: {theme['text_main']}; border: 1px solid {theme['border']}; padding: 5px; font-weight: bold; }} QMenu::item:selected {{ background-color: {theme['accent']}; color: #ffffff; }}")
 
-        tag_action = menu.addAction("🏷️ Manage Tags")
+        tag_action = with_icon(menu.addAction("Manage Tags"), "tag")
         tag_action.triggered.connect(self.manage_tags)
         from gui.components.todo_add_points import add_note_action
         add_note_action(menu, ctx, self)
@@ -301,7 +302,7 @@ class NotesTab(QWidget):
         annot_layout = QVBoxLayout(self.annotations_widget)
         annot_layout.setContentsMargins(5, 5, 5, 5)
 
-        ctrl_layout = QHBoxLayout()
+        ctrl_layout = FlowLayout(spacing=6)                # wraps when the dock is narrow
         self.lbl = QLabel("Notes")
         ctrl_layout.addWidget(self.lbl)
 
@@ -325,7 +326,6 @@ class NotesTab(QWidget):
         from gui.components.artifact_actions import bind_artifact_action
         bind_artifact_action(self._ctx, self, 'intelligence.notes.refresh', 'Refresh Notes', self.refresh_notes, 'toolbar:notes')
         annot_layout.addLayout(ctrl_layout)
-        make_shrinkable(self.lbl, self.scope_combo, self.tag_combo)
 
         from gui.components.paged_collection import PagedCollection
         from gui.components.artifact_tasks import ArtifactTaskRunner
@@ -350,7 +350,7 @@ class NotesTab(QWidget):
         if getattr(self._ctx, 'bus', None):
             self._ctx.bus.project_clearing_started.connect(self._clear_notes)
 
-        self.tab_widget.addTab(self.annotations_widget, "📝 Notes")
+        self.tab_widget.addTab(self.annotations_widget, icon("note", self.tab_widget), "Notes")
         # Entities, citations and mentions live in the Intelligence dock (the old Discovery tab is gone).
 
         self.tab_widget.currentChanged.connect(self._on_tab_changed)

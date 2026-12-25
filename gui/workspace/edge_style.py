@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import html
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QPen
-from PySide6.QtWidgets import QGraphicsSimpleTextItem
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QPen
+from PySide6.QtWidgets import QGraphicsItem
 
 from core.models.ontology_model import RelationType
 from core.ontology import rollup_contract as C
+from gui.icons import draw, resolve
+from gui.theme.fonts import bold_font
 
 LABEL_ZOOM = 0.8
 SIMILAR = RelationType.SIMILAR_TO.value
@@ -105,11 +107,35 @@ def _registry(edge):
     return None
 
 
+class _TypeGlyph(QGraphicsItem):
+    """The relation's icon, or a plain character such as "?" or "≈" for relations without one."""
+    SIZE = 16
+
+    def __init__(self, edge):
+        super().__init__(edge)
+        self.glyph, self.color = "•", QColor("#888888")
+
+    def show_glyph(self, glyph, color):
+        self.glyph, self.color = glyph or "•", QColor(color)
+        self.update()
+
+    def boundingRect(self):
+        return QRectF(0, 0, self.SIZE, self.SIZE)
+
+    def paint(self, painter, _option, _widget=None):
+        name = resolve(self.glyph)
+        if name:
+            draw(painter, self.boundingRect(), name, self.color)
+            return
+        painter.setFont(bold_font(11))
+        painter.setPen(self.color)
+        painter.drawText(self.boundingRect(), Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextDontClip, self.glyph)
+
+
 def _glyph_item(edge):
     item = getattr(edge, "_glyph_item", None)
     if item is None:
-        item = QGraphicsSimpleTextItem(edge)
-        item.setFont(QFont("Arial", 11, QFont.Weight.Bold))
+        item = _TypeGlyph(edge)
         item.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
         edge._glyph_item = item
     return item
@@ -144,8 +170,7 @@ def apply(edge, zoom=None, selected=None):
         edge.text_item.setVisible(labelled and bool((edge.label_text or "").strip()))
         glyph = str((edge.relation_properties or {}).get("icon") or "").strip()
         item = _glyph_item(edge)
-        item.setText(glyph or "•")
-        item.setBrush(QColor(edge.base_color))
+        item.show_glyph(glyph, edge.base_color)
         item.setVisible(not labelled)
         place(edge)
         edge.setToolTip(tooltip(edge, _registry(edge)))

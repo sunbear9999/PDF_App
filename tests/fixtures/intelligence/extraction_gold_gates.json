@@ -1,0 +1,12 @@
+{
+ "description": "Minimum metrics per split and kind, enforced by tests/services/intelligence/test_extraction_gold_gates.py. Slice A records the measured baseline; later Phase 4 slices raise these floors (and lower max_junk_rate) as they land. A floor is never lowered to make a regression pass.",
+ "synthetic": {
+  "furniture": {"recall": 0.0},
+  "argument_unit": {"labelled_f1": 1.0},
+  "citation_mark": {"labelled_f1": 1.0},
+  "bib_entry": {"labelled_f1": 1.0},
+  "date": {"recall": 1.0, "labelled_precision": 0.6},
+  "entity_mention": {"recall": 0.8},
+  "sentence": {"recall": 1.0}
+ }
+}

@@ -1,0 +1,4 @@
+# Shipped files must stay byte for byte as they were checked in: release/build_data.py compares checksums,
+# and licence texts and third-party code are not ours to reformat.
+assets/** -text
+qtwebengine_dictionaries/** -text

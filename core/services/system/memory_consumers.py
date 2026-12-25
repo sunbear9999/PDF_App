@@ -21,6 +21,11 @@ def register_core_consumers(memory, core) -> None:
             id="extraction_cache", label="Extraction cache (blocks, sentences)",
             kind=ConsumerKind.CACHE.value, usage=cache.memory_estimate,
             release=cache.clear_memory, priority=CACHE_PRIORITY))
+    methodology = getattr(core, "methodology_service", None)
+    if methodology is not None:
+        register(MemoryConsumer(
+            id="methodology_vectors", label="Methodology Library meaning index", kind=ConsumerKind.CACHE.value,
+            usage=methodology.vectors.memory_bytes, release=methodology.vectors.release, priority=CACHE_PRIORITY))
     pm = getattr(core, "project_manager", None)
     if pm is not None:
         # Report-only: the viewer renders from these fitz handles, and closing

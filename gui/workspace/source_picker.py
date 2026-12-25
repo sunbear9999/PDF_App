@@ -12,6 +12,7 @@ from typing import Any, Dict, List
 
 from core.events.domains.workspace_events import WorkspaceIntent, WorkspacePayload
 from core.models.ontology_model import EntityType as E
+from gui.utils.window_fit import fit_to_screen
 
 NO_SOURCES = ("This project has no sources yet. Add documents with Add Files; they then appear in the "
               "Intelligence dock and here.")
@@ -83,7 +84,7 @@ def open_source_picker(view):
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
     layout.addWidget(buttons)
-    if dialog.exec() != QDialog.DialogCode.Accepted:
+    if fit_to_screen(dialog).exec() != QDialog.DialogCode.Accepted:
         return None
     entities = [source_entity(item.data(256)) for item in listing.selectedItems()]
     if entities:

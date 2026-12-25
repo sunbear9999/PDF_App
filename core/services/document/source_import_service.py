@@ -19,6 +19,9 @@ from core.models.source_import_models import SourceImportRequest, SourceImportRe
 
 
 HASH_CHUNK_BYTES = 1024 * 1024
+# Short enough for Windows' 260-character paths; the full checksum is in the metadata.
+FOLDER_CHARS = 16
+NAME_CHARS = 60
 SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._ -]+")
 
 
@@ -158,7 +161,7 @@ class SourceImportService:
 
     def _destination(self, request: SourceImportRequest, checksum: str) -> Path:
         project_path = Path(self._pm.project_filepath)
-        root = Path(f"{project_path}_assets") / "sources" / checksum[:2] / checksum
+        root = Path(f"{project_path}_assets") / "sources" / checksum[:2] / checksum[:FOLDER_CHARS]
         supplied = request.preferred_filename or request.title or Path(request.local_path).name
         source_suffix = Path(request.local_path).suffix.lower()
         name = self._safe_filename(supplied, source_suffix)
@@ -250,10 +253,9 @@ class SourceImportService:
     @staticmethod
     def _safe_filename(value: str, suffix: str) -> str:
         base = Path(str(value or "")).name.strip().replace("\x00", "")
-        base = SAFE_NAME_RE.sub("_", base).strip(" .")[:120] or "archive-source"
-        if suffix and not base.lower().endswith(suffix):
-            base = f"{base}{suffix}"
-        return base
+        base = SAFE_NAME_RE.sub("_", base).strip(" .") or "archive-source"
+        stem = base[:-len(suffix)] if suffix and base.lower().endswith(suffix) else base
+        return f"{stem[:NAME_CHARS].rstrip(' .') or 'archive-source'}{suffix}"
 
     @staticmethod
     def _remove_empty_parents(path: Path) -> None:

@@ -7,6 +7,7 @@ from core.events.event_bus import EventBus
 from core.tts_engine import generate_audio
 from core.registries.voice_registry import VoiceRegistry
 from core.pdf_utils import extract_filtered_blocks
+from core.utils import app_paths
 from core.utils.text_utils import sanitize_extracted_text
 from core.events.domains.tool_events import (
     TTSIntent, TTSPayload, TTSStatus, TTSStatusPayload,
@@ -25,9 +26,7 @@ class TTSWorker(QThread):
         self.filename = None
 
     def run(self):
-        audio_dir = os.path.join(os.getcwd(), "audio")
-        os.makedirs(audio_dir, exist_ok=True)
-        
+        audio_dir = app_paths.audio_dir()
         self.filename = f"tts_output_{int(time.time())}.wav"
         output_filepath = os.path.join(audio_dir, self.filename)
         
@@ -137,7 +136,7 @@ class TTSAppService(QObject):
                 TTSStatusPayload(
                     status=TTSStatus.COMPLETE,
                     file=self.worker.filename,
-                    msg=f"✅ Audio saved to: audio/{self.worker.filename}",
+                    msg=f"Audio saved to: {os.path.join(app_paths.audio_dir(), self.worker.filename)}",
                 ),
             )
         else:

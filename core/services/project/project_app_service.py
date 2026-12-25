@@ -3,6 +3,9 @@ import os
 import shutil
 from PySide6.QtCore import QObject, QSettings
 from core.events.event_bus import EventBus
+from core.services.notifications import notify
+from core.services.project.project_lock import ProjectLock
+from core.utils.file_ops import file_error_reason
 from core.events.domains.project_events import ProjectEvent, ProjectEventPayload, ProjectIntent, ProjectPayload
 class ProjectAppService(QObject):
     """Handles the lifecycle of the project database entirely in the background."""
@@ -13,7 +16,12 @@ class ProjectAppService(QObject):
         self.bus = EventBus.get_instance()
         self.settings = QSettings("PDFMultitool", "Workspace")
 
+        self.lock = ProjectLock()
         self.bus.project_action_requested.connect(self._handle_intent)
+
+    @staticmethod
+    def _report(title: str, reason: str) -> None:
+        notify(reason or "Unknown reason. The log file has the details.", "error", title=title)
 
     def _handle_intent(self, intent: ProjectIntent, payload: ProjectPayload):
         if intent == ProjectIntent.CREATE: self._create_project(payload.path)
@@ -49,22 +57,56 @@ class ProjectAppService(QObject):
         if not path.lower().endswith(".pdfproj"):
             path += ".pdfproj"
 
-        if self.pm.project_filepath:
+        blocked = self.lock.switch_to(path)
+        if blocked:
+            self._report("The project was not created", blocked)
+            return
+        previous = self.pm.project_filepath
+        if previous:
             self.pm.save_all_docs() # Ensure previous is saved
 
         # Tell all UI components (like the Viewer and Doc Explorer) to clear themselves!
         self.bus.project_clearing_started.emit(ProjectEvent.CLEARING_STARTED, ProjectEventPayload())
 
-        self.pm.create_project(path)
+        if self.pm.create_project(path) is False:
+            self._report("The project was not created", self.pm.last_error)
+            self._return_to(previous)
+            return
         self._migrate_ontology()
         # Like _load_project: without this a new project had no vector index (or
         # kept writing into the previous project's), so its embeddings stage failed.
         if self.llm_manager:
-            self.llm_manager.set_project_database(self.pm.project_filepath)
+            self._open_vector_index()
         self.settings.setValue("last_project", self.pm.project_filepath)
 
         # Tell the UI the new project is ready to draw
         self.bus.project_loaded.emit(ProjectEvent.LOADED, ProjectEventPayload())
+
+    def _open_vector_index(self):
+        """An index that cannot be read (made on another system or version, or damaged) is set aside;
+        its sources are marked out of date, so indexing them again uses the text already stored."""
+        try:
+            replaced = self.llm_manager.set_project_database(self.pm.project_filepath)
+        except Exception as exc:                # the project itself is fine: open it without semantic search
+            print(f"[Project] The vector index could not be opened: {exc}")
+            notify("The search index of this project could not be opened, so semantic search is off. "
+                   "Your documents and notes are not affected.", "error", key="vector_index")
+            return
+        if replaced is True:
+            self.pm.mark_vectors_stale()
+            notify("The search index of this project could not be read and was set aside. Run the Embeddings stage "
+                   "again to rebuild it from the text already extracted.", "warning", key="vector_index")
+
+    def _return_to(self, previous: str):
+        """After a failed create or open, keep working in the project that was open."""
+        if not previous:
+            self.lock.release()
+            return
+        self.lock.switch_to(previous)
+        if self.pm._conn is not None and self.pm.project_filepath == previous:
+            self.bus.project_loaded.emit(ProjectEvent.LOADED, ProjectEventPayload())
+        elif os.path.exists(previous):
+            self._load_project(previous)
 
     def _migrate_ontology(self):
         """Ontology v2 once per project: backup copy, one transaction, then a version stamp."""
@@ -72,19 +114,26 @@ class ProjectAppService(QObject):
         try:
             migrate_project(self.pm)
         except Exception as exc:  # the project still opens; old types stay registered and render
-            from core.services.notifications import notify
             notify(f"Workspace types could not be updated; nothing was changed ({exc}).", "warning",
                    key="ontology_v2_failed")
 
     def _load_project(self, path: str):
         if not path: return
-        if self.pm.project_filepath:
+        previous = self.pm.project_filepath
+        blocked = self.lock.switch_to(path) if os.path.exists(path) else ""
+        if blocked:
+            self._report("The project was not opened", blocked)
+            return
+        if previous:
             self.pm.save_all_docs()
 
-        if self.pm.load_project(path):
+        if not self.pm.load_project(path):
+            self._report("The project was not opened", self.pm.last_error)
+            self._return_to(previous)
+        else:
             self._migrate_ontology()
             if self.llm_manager:
-                self.llm_manager.set_project_database(self.pm.project_filepath)
+                self._open_vector_index()
 
             self.bus.project_clearing_started.emit(ProjectEvent.CLEARING_STARTED, ProjectEventPayload())
             self.settings.setValue("last_project", self.pm.project_filepath)
@@ -96,6 +145,13 @@ class ProjectAppService(QObject):
             new_path += ".pdfproj"
 
         old_path = self.pm.project_filepath
+        if os.path.normcase(os.path.abspath(old_path)) == os.path.normcase(os.path.abspath(new_path)):
+            self._save_project()
+            return
+        blocked = self.lock.switch_to(new_path)
+        if blocked:
+            self._report("The project was not saved", blocked)
+            return
         old_chroma_dir = old_path + "_chroma_db"
         new_chroma_dir = new_path + "_chroma_db"
         old_assets_dir = old_path + "_assets"
@@ -121,6 +177,9 @@ class ProjectAppService(QObject):
         except Exception as e:
             print(f"Save As Failed: {e}")
             self.pm.db_schema.init_database()
+            self.lock.switch_to(old_path)
+            self._report("The copy was not saved", f"{file_error_reason(e, new_path)} You are still working in "
+                         f"“{os.path.basename(old_path)}”.")
             return
 
         self.pm.project_filepath = new_path

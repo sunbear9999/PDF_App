@@ -15,17 +15,17 @@ from core.ontology.rollup_contract import METRIC_AGAINST_LEGACY, METRIC_LABELS
 
 def register_core_entities(registry):
     for action in [
-        ActionDefinition("entity.edit", "Edit", "workspace.node.edit", ["node"], "✎", "Edit note"),
-        ActionDefinition("entity.color", "Color", "workspace.node.color", ["node"], "●", "Change color"),
-        ActionDefinition("entity.resize", "Size", "workspace.node.resize", ["node"], "↕", "Change text size"),
+        ActionDefinition("entity.edit", "Edit", "workspace.node.edit", ["node"], "edit", "Edit note"),
+        ActionDefinition("entity.color", "Color", "workspace.node.color", ["node"], "dot", "Change color"),
+        ActionDefinition("entity.resize", "Size", "workspace.node.resize", ["node"], "resize", "Change text size"),
         ActionDefinition("entity.change_type", "Type", "workspace.node.change_type", ["node"], "T", "Change node type"),
-        ActionDefinition("entity.connect", "Connect", "workspace.node.connect", ["node"], "⛓", "Connect to another node"),
-        ActionDefinition("entity.toggle_children", "Children", "workspace.node.toggle_children", ["node"], "▾", "Collapse or expand child nodes"),
+        ActionDefinition("entity.connect", "Connect", "workspace.node.connect", ["node"], "link", "Connect to another node"),
+        ActionDefinition("entity.toggle_children", "Children", "workspace.node.toggle_children", ["node"], "expanded", "Collapse or expand child nodes"),
         ActionDefinition("entity.generate_counterargument", "Generate Counter-Argument", "ontology.blueprint.generate_counterargument", ["node"], "!", "Ask the AI workflow engine for a counter-argument"),
-        ActionDefinition("entity.jump_source", "Source", "workspace.node.jump_source", ["node"], "↗", "Jump to source"),
+        ActionDefinition("entity.jump_source", "Source", "workspace.node.jump_source", ["node"], "external", "Jump to source"),
         ActionDefinition("entity.copy_citation", "Cite", "workspace.node.copy_citation", ["node"], "C", "Copy citation"),
         ActionDefinition("entity.verify", "Verify", "workspace.node.verify", ["node"], "!", "Verify entity"),
-        ActionDefinition("entity.make_claim", "Make Claim", "workspace.node.make_claim", ["node"], "⚖",
+        ActionDefinition("entity.make_claim", "Make Claim", "workspace.node.make_claim", ["node"], "balance",
                          "Create a claim from this quote, linked to it by Supports"),
     ]:
         registry.register_action(action)
@@ -141,7 +141,7 @@ def register_core_entities(registry):
     source_blocks = [
         RenderBlockDefinition("header", "header", "properties.title", "Title"),
         RenderBlockDefinition("body", "text", "properties.text", "Text"),
-        RenderBlockDefinition("score", "metric_badge", "properties.source_score", "Score"),
+        RenderBlockDefinition("score", "metric_badge", "properties.source_score", "Checks"),
         RenderBlockDefinition("highlights", "metric_badge", "properties.highlights_count", "Highlights"),
         RenderBlockDefinition("citations", "metric_badge", "properties.citations_count", "Refs"),
         RenderBlockDefinition("verify", "verify_badge", "state.is_verified", "Verify"),

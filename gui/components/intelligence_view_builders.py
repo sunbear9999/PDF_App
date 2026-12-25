@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QTreeWidgetItem
 
 from core.models.entity_categories import type_label
+from gui.icons import icon
 
 
 def artifact_columns(row):
@@ -216,10 +217,11 @@ def _entity_item(row, loose_mentions, source_title, subgroup=False):
     if groups:
         counts += f" · {plural(len(groups), 'subgroup')} ({sum(int(g.get('mention_count') or 0) for g in groups)} more)"
     kind = type_label(metadata.get("entity_type")) + (" + citation" if metadata.get("cited_entry") else "")
-    star = "★ " if metadata.get("research_focus") else ""
     item = QTreeWidgetItem([("subgroup · " if subgroup else "") + kind,
-                            star + (metadata.get("canonical_label") or row.get("exact_text") or ""), counts,
+                            metadata.get("canonical_label") or row.get("exact_text") or "", counts,
                             row.get("review_state") or ""])
+    if metadata.get("research_focus"):
+        item.setIcon(1, icon("focus"))
     item.setToolTip(1, _entity_tip(row))
     item.setData(0, Qt.ItemDataRole.UserRole, row)
     for group in groups:
@@ -239,7 +241,7 @@ def _entity_tip(row):
     aliases = [a for a in meta.get("aliases") or [] if a != row.get("exact_text")][:6]
     lines = [f"{row.get('exact_text') or ''} — {type_label(meta.get('entity_type'))}"]
     if meta.get("research_focus"):
-        lines.append("★ One of your research focuses (its type is unchanged).")
+        lines.append("One of your research focuses (its type is unchanged).")
     if meta.get("parent_entity"):
         lines.append("Part of: " + meta["parent_entity"]["exact_text"])
     if aliases:

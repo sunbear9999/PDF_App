@@ -82,19 +82,19 @@ SCOPE_LABELS: Dict[str, str] = {
 }
 
 SCOPE_ICONS: Dict[str, str] = {
-    "global":     "🌐",
-    "pdf_viewer": "📄",
+    "global":     "globe",
+    "pdf_viewer": "document",
     "video_player": "Video",
-    "workspace":  "🕸️",
-    "research":   "🔬",
-    "notes":      "📝",
-    "citations":  "📚",
-    "writing":    "✍️",
-    "dictionary": "📖",
-    "ocr":        "👁️",
-    "data_dock":  "▦",
-    "tts":        "🔊",
-    "plugins":    "🔌",
+    "workspace":  "network",
+    "research":   "microscope",
+    "notes":      "note",
+    "citations":  "books",
+    "writing":    "write",
+    "dictionary": "book",
+    "ocr":        "eye",
+    "data_dock":  "data",
+    "tts":        "speaker",
+    "plugins":    "plug",
 }
 
 
@@ -118,7 +118,7 @@ class KeySpec:
 
     @property
     def scope_icon(self) -> str:
-        return SCOPE_ICONS.get(self.scope, "🔧")
+        return SCOPE_ICONS.get(self.scope, "tools")
 
 
 # ------------------------------------------------------------------
@@ -404,6 +404,8 @@ def build_builtin_key_specs() -> List[KeySpec]:
                 "Enter or exit full-screen mode",                 "F11"),
         KeySpec("app.add_pdf",         "Add PDF",             "global",
                 "Add a PDF file to the current project",          "Ctrl+I"),
+        KeySpec("app.locate_missing",  "Locate Missing Files", "global",
+                "Reconnect documents that were moved, renamed or are on another drive", ""),
         KeySpec("app.tag_manager",     "Tag Manager",         "global",
                 "Open the tag management dialog",                 ""),
         KeySpec("document_explorer.toggle_tag_folders", "Toggle Tag Folders", "global",
@@ -418,6 +420,10 @@ def build_builtin_key_specs() -> List[KeySpec]:
                 "Unload every model Papyrus has loaded to free memory", ""),
         KeySpec("memory.free_caches",  "Free Memory Caches",  "global",
                 "Drop rebuildable caches (viewer pages, extraction cache, open PDFs)", ""),
+        KeySpec("app.about",           "About Papyrus",       "global",
+                "Version, licence and third-party notices",       ""),
+        KeySpec("app.export_diagnostics", "Export Diagnostics", "global",
+                "Read and save a report for a bug report; it holds none of your work", ""),
         KeySpec("app.help",            "Show Help",           "global",
                 "Open the help / getting-started guide",          ""),
         KeySpec("app.help_f1",         "Context Help (F1)",   "global",
@@ -795,7 +801,12 @@ def build_builtin_key_specs() -> List[KeySpec]:
         # ── Audio / TTS ───────────────────────────────────────────────────────
         KeySpec("tts.extract", "Extract Text to Audio", "tts",
                 "Extract page text and prepare for text-to-speech", ""),
-    ] + _todo_specs() + _workspace_notes_specs()
+    ] + _todo_specs() + _workspace_notes_specs() + _methodology_specs()
+
+
+def _methodology_specs() -> List[KeySpec]:
+    from gui.managers.methodology_key_specs import methodology_key_specs
+    return methodology_key_specs(KeySpec)
 
 
 def _todo_specs() -> List[KeySpec]:

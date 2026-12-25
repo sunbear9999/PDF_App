@@ -3,6 +3,7 @@ import re
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QPushButton, QLabel, QFrame, QTextEdit
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCursor
+from gui.icons import with_icon
 
 class InteractiveListButton(QPushButton):
     """A beautiful button styled like a tag that triggers RAG searches when clicked."""
@@ -59,7 +60,7 @@ class UniversalOutlineWidget(QWidget):
             parsed_dict = json_data
 
         # The Toggle Button
-        self.btn_toggle = QPushButton(f"▼ {title}" if is_expanded else f"▶ {title}")
+        self.btn_toggle = with_icon(QPushButton(title), "expanded" if is_expanded else "collapsed")
         self.btn_toggle.setCheckable(True)
         self.btn_toggle.setChecked(not is_expanded)
         self.btn_toggle.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
@@ -98,7 +99,7 @@ class UniversalOutlineWidget(QWidget):
                     
                 elif isinstance(value, list) and all(isinstance(i, str) for i in value):
                     for term in value:
-                        btn = InteractiveListButton(f"🔍 {term}", theme)
+                        btn = with_icon(InteractiveListButton(f"{term}", theme), "search")
                         if annot_manager: btn.clicked.connect(lambda _, t=term: annot_manager.trigger_similar_context(t))
                         cf_layout.addWidget(btn)
                     
@@ -107,7 +108,7 @@ class UniversalOutlineWidget(QWidget):
                         keys = list(item_dict.keys())
                         if not keys: continue
                         main_val = item_dict[keys[0]]
-                        btn = InteractiveListButton(f"📌 {main_val}", theme)
+                        btn = with_icon(InteractiveListButton(f"{main_val}", theme), "pin")
                         if annot_manager: btn.clicked.connect(lambda _, t=main_val: annot_manager.trigger_similar_context(str(t)))
                         cf_layout.addWidget(btn)
                         
@@ -118,7 +119,7 @@ class UniversalOutlineWidget(QWidget):
                             cf_layout.addWidget(sub_lbl)
         else:
             # FALLBACK: Display the raw text beautifully if JSON is totally broken
-            err_lbl = QLabel("⚠️ <b>AI Output Formatting Error. Displaying raw data:</b>")
+            err_lbl = with_icon(QLabel("<b>AI Output Formatting Error. Displaying raw data:</b>"), "warning")
             err_lbl.setStyleSheet(f"color: {theme.get('warning', '#ffaa00')}; margin-bottom: 4px;")
             cf_layout.addWidget(err_lbl)
             
@@ -135,4 +136,4 @@ class UniversalOutlineWidget(QWidget):
     def _toggle(self):
         is_collapsed = self.btn_toggle.isChecked()
         self.content_frame.setVisible(not is_collapsed)
-        self.btn_toggle.setText(self.btn_toggle.text().replace("▼" if is_collapsed else "▶", "▶" if is_collapsed else "▼"))
+        with_icon(self.btn_toggle, "collapsed" if is_collapsed else "expanded")

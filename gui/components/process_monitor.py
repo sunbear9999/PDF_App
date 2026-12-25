@@ -7,6 +7,7 @@ from collections import Counter
 from core.engine.process_manager import WAITING_FOR_MEMORY
 from core.events.domains.memory_events import MemoryEvent, MemoryIntent
 from gui.components.dialogs.memory_tab import open_memory_panel, request_memory
+from gui.icons import with_icon
 
 PRESSURE_COLORS = {"normal": "success", "elevated": "warning", "critical": "error"}
 # Hundreds of queued jobs (a bulk import) must not mean hundreds of widgets rebuilt per change.
@@ -199,12 +200,12 @@ class ProcessMonitorPopup(QFrame):
         lyt.addLayout(info_lyt, 1)
         
         if not is_active and not is_recent:
-            btn_up = QPushButton("▲")
+            btn_up = with_icon(QPushButton(""), "up")
             btn_up.setFixedSize(24, 24)
             btn_up.setEnabled(idx > 0)
             btn_up.clicked.connect(lambda _, j=job.id: self.registry.move_job_up(j))
             
-            btn_down = QPushButton("▼")
+            btn_down = with_icon(QPushButton(""), "move_down")
             btn_down.setFixedSize(24, 24)
             btn_down.setEnabled(idx < total - 1)
             btn_down.clicked.connect(lambda _, j=job.id: self.registry.move_job_down(j))
@@ -231,7 +232,7 @@ class ProcessMonitorPopup(QFrame):
             lyt.addWidget(btn_run)
 
         if not is_recent:
-            btn_stop = QPushButton("✖")
+            btn_stop = with_icon(QPushButton(""), "close")
             btn_stop.setFixedSize(24, 24)
             btn_stop.setToolTip("Cancel Action")
             if self.theme: btn_stop.setStyleSheet(f"background-color: {self.theme.get('error', '#ff4444')}; color: white; border: none; border-radius: 4px; font-weight:bold;")
@@ -283,7 +284,7 @@ class ProcessMonitorWidget(QPushButton):
         snapshot = self._snapshot
         if not snapshot or not snapshot.total:
             return ""
-        marker = {"elevated": " ⚠", "critical": " ⛔"}.get(snapshot.pressure, "")
+        marker = {"elevated": " (high)", "critical": " (very high)"}.get(snapshot.pressure, "")
         return f" · {int(snapshot.used_fraction * 100)}% RAM{marker}"
 
     def _update_ui(self):
@@ -297,7 +298,7 @@ class ProcessMonitorWidget(QPushButton):
         restyle = busy != self._styled_busy       # restyling re-polishes the widget: only on a change
         self._styled_busy = busy
         if total == 0:
-            self.setText("🟢 Idle" + self._memory_suffix())
+            with_icon(self, "dot_ok", "Idle" + self._memory_suffix())
             if restyle: self.setStyleSheet(f"""
                 QPushButton#ProcessTrackerDropdown {{
                     background-color: transparent;
@@ -310,9 +311,9 @@ class ProcessMonitorWidget(QPushButton):
             """)
         else:
             running = active + express
-            txt = f"🔴 {running} Running"
+            txt = f"{running} Running"
             if queued > 0: txt += f" ({queued} Queued)"
-            self.setText(txt + self._memory_suffix())
+            with_icon(self, "play", txt + self._memory_suffix())
             if restyle: self.setStyleSheet(f"""
                 QPushButton#ProcessTrackerDropdown {{
                     background-color: {self.theme.get('error', '#ff4444') if self.theme else '#ff4444'};

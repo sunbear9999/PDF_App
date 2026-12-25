@@ -21,9 +21,10 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from gui.icons import with_icon
 
 
-_COLUMNS = ["Title", "Author(s)", "Year", "Type", "📎"]
+_COLUMNS = ["Title", "Author(s)", "Year", "Type", "PDF"]
 _COL_TITLE = 0
 _COL_AUTHORS = 1
 _COL_YEAR = 2
@@ -54,12 +55,12 @@ class ItemTable(QWidget):
 
         # Search bar
         search_row = QHBoxLayout()
-        search_row.addWidget(QLabel("🔍"))
+        search_row.addWidget(with_icon(QLabel(""), "search"))
         self.search_edit = QLineEdit()
         self.search_edit.setPlaceholderText("Search title, author, year…")
         self.search_edit.textChanged.connect(self._apply_filter)
         search_row.addWidget(self.search_edit)
-        self.clear_btn = QPushButton("✕")
+        self.clear_btn = with_icon(QPushButton(""), "close")
         self.clear_btn.setFixedWidth(28)
         self.clear_btn.clicked.connect(self.search_edit.clear)
         search_row.addWidget(self.clear_btn)
@@ -127,7 +128,7 @@ class ItemTable(QWidget):
             self.table.setItem(row, _COL_TYPE, QTableWidgetItem(type_label))
 
             has_pdf = item.get("item_id") in self._attachment_ids
-            attach_item = QTableWidgetItem("📄" if has_pdf else "")
+            attach_item = with_icon(QTableWidgetItem("Yes"), "attachment") if has_pdf else QTableWidgetItem("")
             attach_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.table.setItem(row, _COL_ATTACH, attach_item)
 

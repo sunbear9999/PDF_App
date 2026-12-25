@@ -1,0 +1,21 @@
+{
+  "pagination": {"total": 1, "current": 1},
+  "results": [
+    {
+      "id": "https://www.loc.gov/resource/sn83045462/1903-06-15/ed-1/?sp=4",
+      "title": "Evening star. [volume], June 15, 1903, Image 4",
+      "date": "1903-06-15",
+      "partof_title": "Evening star",
+      "number_lccn": ["sn83045462"],
+      "number_edition": ["1"],
+      "number_page": ["4"],
+      "location": ["Washington, D.C."],
+      "language": ["English"],
+      "description": ["... the railroad wreck near Marble was reported ..."],
+      "image_url": [
+        "https://tile.loc.gov/image-services/iiif/service:ndnp:batch:page/full/800,/0/default.jpg"
+      ],
+      "word_coordinates_url": "https://www.loc.gov/resource/sn83045462/1903-06-15/ed-1/?sp=4&fo=json"
+    }
+  ]
+}

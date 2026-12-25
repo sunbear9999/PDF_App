@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt, QTimer
 from core.events.event_bus import EventBus
 from core.events.domains.document_events import AnnotationIntent, AnnotationPayload, DocumentIntent, DocumentPayload
 from gui.utils.document_helpers import active_pdf_paths
+from gui.icons import with_icon
 
 class AIResultsDialog(QDialog):
     def __init__(self, window_title, matches, app_context, parent=None):
@@ -54,7 +55,7 @@ class AIResultsDialog(QDialog):
         """)
         b_layout = QVBoxLayout(bubble)
 
-        header = QLabel(f"📄 <b>{escape(str(match['doc_name']))}</b> (Page {match['page'] + 1})")
+        header = with_icon(QLabel(f"<b>{escape(str(match['doc_name']))}</b> (Page {match['page'] + 1})"), "document")
         header.setStyleSheet("border: none; background: transparent;")
         b_layout.addWidget(header)
 
@@ -68,7 +69,7 @@ class AIResultsDialog(QDialog):
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
 
-        btn_jump = QPushButton("🔗 Jump to Page")
+        btn_jump = with_icon(QPushButton("Jump to Page"), "link")
         btn_jump.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_jump.setStyleSheet("background-color: #444; color: white; border: none; padding: 6px 12px; border-radius: 4px;")
         btn_jump.clicked.connect(lambda _, m=match: self._jump_to_match(m))

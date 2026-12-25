@@ -1,12 +1,13 @@
 # gui/components/main_toolbar.py
 from PySide6.QtWidgets import QToolBar, QPushButton, QMenu, QWidget, QHBoxLayout, QLabel, QComboBox, QSizePolicy, QMessageBox, QInputDialog, QFileDialog
-from PySide6.QtCore import Qt, QEvent
+from PySide6.QtCore import Qt
 from gui.managers.dialog_manager import exec_as_modal, get_for_widget
 import webbrowser
 from core.events.event_bus import EventBus
 from core.events.domains.document_events import DocumentIntent, DocumentPayload
 from core.events.domains.project_events import ProjectIntent, ProjectPayload
 from core.events.domains.help_events import HelpIntent, HelpPayload
+from gui.icons import split_symbol, with_icon, with_label, with_spec
 
 class MainToolbar(QToolBar):
     def __init__(self, main_window):
@@ -17,7 +18,8 @@ class MainToolbar(QToolBar):
         self.setObjectName("MainToolbar")
         self.setMovable(False)
         self.setFloatable(False)
-        
+        self._named_buttons, self._theme_action = [], None
+
         self._build_ui()
 
     def _add_artifact_guide(self, menu):
@@ -35,25 +37,26 @@ class MainToolbar(QToolBar):
         
         # 1. Feedback
         self.btn_feedback = QPushButton()
-        self._configure_hover_expand(self.btn_feedback, "💬", "Feedback", expanded_width=110, collapsed_width=60)
+        self._icon_button(self.btn_feedback, "chat", "Feedback")
         self.btn_feedback.clicked.connect(lambda: webbrowser.open("https://docs.google.com/forms/d/e/1FAIpQLSfm3W0Z-79jSJ1uuUgiUoi2CXMkyxLM3S3jyEw931aIDNDFag/viewform?usp=publish-editor"))
         self.addWidget(self.btn_feedback)
 
         # 2. Project Menu
         self.btn_project = QPushButton()
-        self._configure_hover_expand(self.btn_project, "📁", "Project", expanded_width=100, collapsed_width=60)
+        self._icon_button(self.btn_project, "folder", "Project")
         project_menu = QMenu(self)
-        project_menu.addAction("📄 New Project...", self._trigger_new_project)
-        project_menu.addAction("📂 Open Project...", self._trigger_open_project)
-        project_menu.addAction("💾 Save Project As...", self._trigger_save_as)
+        with_icon(project_menu.addAction("New Project...", self._trigger_new_project), "document")
+        with_icon(project_menu.addAction("Open Project...", self._trigger_open_project), "folder_open")
+        with_icon(project_menu.addAction("Save Project As...", self._trigger_save_as), "save")
         project_menu.addSeparator()
-        project_menu.addAction("➕ Add PDF to Project...", self._trigger_add_pdf)
-        project_menu.addAction("🛡️ Export LLM Log...").triggered.connect(self._trigger_export_log)
+        with_icon(project_menu.addAction("Add PDF to Project...", self._trigger_add_pdf), "add")
+        project_menu.addAction("Locate Missing Files...", self._open_missing_files)
+        with_icon(project_menu.addAction("Export LLM Log..."), "shield").triggered.connect(self._trigger_export_log)
         self.btn_project.setMenu(project_menu)
         self.addWidget(self.btn_project)
 
         # 3. Save Button
-        mw.btn_save = QPushButton("💾")
+        mw.btn_save = with_icon(QPushButton(""), "save")
         mw.btn_save.setToolTip("Save Project")
         # Fixed the lambda so it actually executes the save method
         mw.btn_save.clicked.connect(lambda: self.bus.project_action_requested.emit(ProjectIntent.SAVE, ProjectPayload()))
@@ -65,28 +68,31 @@ class MainToolbar(QToolBar):
         self.addWidget(spacer1)
 
         # 4. Core Spawners
-        self.btn_workspaces = self._make_spawner("➕ Workspace", "workspaces")
+        self.btn_workspaces = self._make_spawner("Workspace", "board", "workspaces")
         self.addWidget(self.btn_workspaces)
-        self.addWidget(self._make_spawner("▦ Data Dock", "data_dock"))
-        self.btn_research = self._make_spawner("🔬 Research Assistant", "research")
+        self.addWidget(self._make_spawner("Data Dock", "data", "data_dock"))
+        self.btn_research = self._make_spawner("Research Assistant", "microscope", "research")
         self.addWidget(self.btn_research)
-        self.btn_essays = self._make_spawner("📝 Writing", "essays")
+        self.btn_essays = self._make_spawner("Writing", "write", "essays")
         self.addWidget(self.btn_essays)
-        self.addWidget(self._make_spawner("📊 Slideshow Maker", "slides"))
+        self.addWidget(self._make_spawner("Slideshow Maker", "chart", "slides"))
 
         # 5. Dropdown Spawner
-        self.btn_other_tools = QPushButton("➕ Other Tools")
+        self.btn_other_tools = with_icon(QPushButton("Other Tools"), "add")
+        self.btn_other_tools.setAccessibleName("Other Tools")
+        self.btn_other_tools.setToolTip("Notes, Intelligence, To-do, Citations and more")
+        self._named_buttons.append(self.btn_other_tools)
         other_menu = QMenu(self)
-        other_menu.addAction("📄 Source Viewer").triggered.connect(lambda c=False: mw.show_source_viewer())
+        with_icon(other_menu.addAction("Source Viewer"), "document").triggered.connect(lambda c=False: mw.show_source_viewer())
         other_menu.addSeparator()
-        other_menu.addAction("📝 Notes List").triggered.connect(lambda c=False: self._spawn_dock("notes"))
-        other_menu.addAction("🧠 Intelligence").triggered.connect(lambda c=False: self._spawn_dock("intelligence"))
-        other_menu.addAction("☑ To-do").triggered.connect(lambda c=False: self._spawn_dock("todo"))
-        other_menu.addAction("✍️ Scratchpad").triggered.connect(lambda c=False: self._spawn_dock("scratchpads"))
-        other_menu.addAction("📖 Dictionary").triggered.connect(lambda c=False: self._spawn_dock("dicts"))
-        other_menu.addAction("📚 Citations").triggered.connect(lambda c=False: self._spawn_dock("citations"))
-        other_menu.addAction("👁️ OCR Scanner").triggered.connect(lambda c=False: self._spawn_dock("ocrs"))
-        other_menu.addAction("🔊 Audio (TTS)").triggered.connect(lambda c=False: self._spawn_dock("audios"))
+        with_icon(other_menu.addAction("Notes List"), "note").triggered.connect(lambda c=False: self._spawn_dock("notes"))
+        with_icon(other_menu.addAction("Intelligence"), "brain").triggered.connect(lambda c=False: self._spawn_dock("intelligence"))
+        with_icon(other_menu.addAction("To-do"), "todo_done").triggered.connect(lambda c=False: self._spawn_dock("todo"))
+        with_icon(other_menu.addAction("Scratchpad"), "write").triggered.connect(lambda c=False: self._spawn_dock("scratchpads"))
+        with_icon(other_menu.addAction("Dictionary"), "book").triggered.connect(lambda c=False: self._spawn_dock("dicts"))
+        with_icon(other_menu.addAction("Citations"), "books").triggered.connect(lambda c=False: self._spawn_dock("citations"))
+        with_icon(other_menu.addAction("OCR Scanner"), "eye").triggered.connect(lambda c=False: self._spawn_dock("ocrs"))
+        with_icon(other_menu.addAction("Audio (TTS)"), "speaker").triggered.connect(lambda c=False: self._spawn_dock("audios"))
 
         # Plugin-contributed docks
         registry = getattr(self._ctx, "plugin_extension_registry", None) if self._ctx else None
@@ -96,7 +102,8 @@ class MainToolbar(QToolBar):
                 other_menu.addSeparator()
                 for spec in plugin_docks:
                     did = spec.id
-                    other_menu.addAction(spec.menu_name).triggered.connect(
+                    with_icon(with_label(other_menu.addAction(""), spec.menu_name),
+                              spec.icon or split_symbol(spec.menu_name)[0]).triggered.connect(
                         lambda c=False, d=did: self._spawn_dock(d)
                     )
 
@@ -114,60 +121,64 @@ class MainToolbar(QToolBar):
             self.addWidget(mw.process_monitor)
 
         self.btn_tag_manager = QPushButton()
-        self._configure_hover_expand(self.btn_tag_manager, "🏷️", "Tag Manager", expanded_width=130, collapsed_width=60)
+        self._icon_button(self.btn_tag_manager, "tag", "Tag Manager")
         self.btn_tag_manager.clicked.connect(mw._open_tag_manager)
         self.addWidget(self.btn_tag_manager)
 
         self.btn_prompt_editor = QPushButton()
-        self._configure_hover_expand(self.btn_prompt_editor, "🧠", "Prompt Editor", expanded_width=140)
+        self._icon_button(self.btn_prompt_editor, "brain", "Prompt Editor")
         self.btn_prompt_editor.clicked.connect(mw._open_prompt_editor)
         self.addWidget(self.btn_prompt_editor)
 
         self.btn_settings = QPushButton()
-        self._configure_hover_expand(self.btn_settings, "⚙️", "Settings", expanded_width=120)
+        self._icon_button(self.btn_settings, "settings", "Settings")
         self.btn_settings.clicked.connect(mw._open_settings)
         self.addWidget(self.btn_settings)
 
         # Help Menu
         self.btn_help = QPushButton()
-        self._configure_hover_expand(self.btn_help, "?", "Help", expanded_width=90, collapsed_width=44)
+        self._icon_button(self.btn_help, "help", "Help")
         self.btn_help.setToolTip("Research Walkthrough, Help Center, tutorials, and What's This? mode")
         _bus = mw.bus
         help_menu = QMenu(self)
-        wt_action = help_menu.addAction(
-            "🧭  Research Walkthrough (Recommended)",
+        wt_action = with_icon(help_menu.addAction(
+            "Research Walkthrough (Recommended)",
             lambda: _bus.help_action_requested.emit(HelpIntent.SHOW_WALKTHROUGH, HelpPayload()),
-        )
+        ), "compass")
         font = wt_action.font()
         font.setBold(True)
         wt_action.setFont(font)
         help_menu.addSeparator()
-        help_menu.addAction("📖  Help Center", lambda: _bus.help_action_requested.emit(HelpIntent.SHOW_CENTER, HelpPayload()))
+        with_icon(help_menu.addAction("Help Center", lambda: _bus.help_action_requested.emit(HelpIntent.SHOW_CENTER, HelpPayload())), "book")
         self._add_artifact_guide(help_menu)
-        help_menu.addAction(
-            "🎓  Interactive Tutorials",
+        with_icon(help_menu.addAction(
+            "Interactive Tutorials",
             lambda: _bus.help_action_requested.emit(
                 HelpIntent.SHOW_CENTER, HelpPayload(data={"tab": "tutorials"})
             ),
-        )
+        ), "graduation")
         help_menu.addSeparator()
-        help_menu.addAction("❓  What's This?  (Shift+F1)", lambda: _bus.help_action_requested.emit(HelpIntent.SHOW_WHATS_THIS, HelpPayload()))
+        with_icon(help_menu.addAction("What's This?  (Shift+F1)", lambda: _bus.help_action_requested.emit(HelpIntent.SHOW_WHATS_THIS, HelpPayload())), "help")
         help_menu.addSeparator()
-        help_menu.addAction("🔄  Reset Tutorial Progress", lambda: _bus.help_action_requested.emit(HelpIntent.RESET_PROGRESS, HelpPayload()))
+        with_icon(help_menu.addAction("Reset Tutorial Progress", lambda: _bus.help_action_requested.emit(HelpIntent.RESET_PROGRESS, HelpPayload())), "refresh")
+        help_menu.addSeparator()
+        from gui.components.dialogs.about_dialog import open_about, open_diagnostics
+        with_icon(help_menu.addAction("Export Diagnostics…", lambda: open_diagnostics(mw.app_context, mw)), "download")
+        with_icon(help_menu.addAction("About Papyrus", lambda: open_about(mw.app_context, mw)), "info")
         self.btn_help.setMenu(help_menu)
         self.addWidget(self.btn_help)
 
         # Layouts Menu
         self.btn_layouts = QPushButton()
-        self._configure_hover_expand(self.btn_layouts, "🗔", "Window Layouts", expanded_width=160, collapsed_width=65)
+        self._icon_button(self.btn_layouts, "window", "Window Layouts")
         layout_menu = QMenu(self)
-        layout_menu.addAction("⭐ Set Current as Default Layout", self._prompt_save_default)
-        layout_menu.addAction("💾 Save as Custom Template...", self._prompt_save_template)
+        with_icon(layout_menu.addAction("Set Current as Default Layout", self._prompt_save_default), "focus")
+        with_icon(layout_menu.addAction("Save as Custom Template...", self._prompt_save_template), "save")
         
         # Switched these to self instead of mw so the local helpers can rebuild them
-        self.custom_layouts_menu = layout_menu.addMenu("📁 Load Custom Template")
-        self.delete_layouts_menu = layout_menu.addMenu("🗑️ Delete Custom Template")
-        layout_menu.addAction("🔄 Reset to Default Sane Layout", mw.layout_manager.apply_startup_layout)
+        self.custom_layouts_menu = with_icon(layout_menu.addMenu("Load Custom Template"), "folder")
+        self.delete_layouts_menu = with_icon(layout_menu.addMenu("Delete Custom Template"), "delete")
+        with_icon(layout_menu.addAction("Reset to Default Sane Layout", mw.layout_manager.apply_startup_layout), "refresh")
         
         self.btn_layouts.setMenu(layout_menu)
         self.addWidget(self.btn_layouts)
@@ -187,13 +198,13 @@ class MainToolbar(QToolBar):
         self.theme_selector.currentTextChanged.connect(mw._on_theme_changed)
         theme_layout.addWidget(self.theme_selector)
 
-        self.btn_manage_themes = QPushButton("🎨")
+        self.btn_manage_themes = with_icon(QPushButton(""), "palette")
         self.btn_manage_themes.setToolTip("Manage Themes — create, edit, delete custom themes")
         self.btn_manage_themes.setFixedWidth(36)
         self.btn_manage_themes.clicked.connect(mw.open_theme_manager)
         theme_layout.addWidget(self.btn_manage_themes)
 
-        self.addWidget(theme_widget)
+        self._theme_action = self.addWidget(theme_widget)
 
         # Refresh selector when active theme switches OR when theme list changes
         mw.theme_manager.theme_changed.connect(self._on_theme_manager_changed)
@@ -201,7 +212,7 @@ class MainToolbar(QToolBar):
 
         # Full Screen
         mw.btn_fullscreen = QPushButton()
-        self._configure_hover_expand(mw.btn_fullscreen, "⛶", "Full Screen", expanded_width=120)
+        self._icon_button(mw.btn_fullscreen, "fullscreen", "Full Screen")
         mw.btn_fullscreen.clicked.connect(mw.toggle_full_screen)
         self.addWidget(mw.btn_fullscreen)
 
@@ -221,11 +232,11 @@ class MainToolbar(QToolBar):
         settings_plugins = [(p, api) for p, api in loaded if getattr(p, "settings_schema", None)]
 
         self.btn_plugins = QPushButton()
-        self._configure_hover_expand(self.btn_plugins, "🔌", "Plugins", expanded_width=110, collapsed_width=60)
+        self._icon_button(self.btn_plugins, "plug", "Plugins")
         plugin_menu = QMenu(self)
 
         # Always show Plugin Manager even when no plugins are loaded
-        plugin_menu.addAction("🔌 Plugin Manager…").triggered.connect(self._open_plugin_manager)
+        with_icon(plugin_menu.addAction("Plugin Manager…"), "plug").triggered.connect(self._open_plugin_manager)
         plugin_menu.addSeparator()
 
         if not loaded:
@@ -242,7 +253,7 @@ class MainToolbar(QToolBar):
             plugin_menu.addSeparator()
             for plugin, api in settings_plugins:
                 name = getattr(plugin, "name", plugin.plugin_id)
-                plugin_menu.addAction(f"⚙️ Settings: {name}").triggered.connect(
+                with_icon(plugin_menu.addAction(f"Settings: {name}"), "settings").triggered.connect(
                     lambda checked=False, p=plugin, a=api: self._open_plugin_settings(p, a)
                 )
 
@@ -251,7 +262,7 @@ class MainToolbar(QToolBar):
             for spec in plugin_menu_items:
                 if spec.separator_before:
                     plugin_menu.addSeparator()
-                action = plugin_menu.addAction(f"{spec.icon} {spec.label}".strip() if spec.icon else spec.label)
+                action = with_spec(plugin_menu.addAction(""), spec)
                 if spec.callback:
                     action.triggered.connect(spec.callback)
 
@@ -380,8 +391,7 @@ class MainToolbar(QToolBar):
             return
         for position in ("left", "center", "right"):
             for spec in sorted(registry.get_main_toolbar_buttons(position), key=lambda s: s.priority):
-                label = f"{spec.icon} {spec.label}".strip() if spec.icon else spec.label
-                btn = QPushButton(label)
+                btn = with_spec(QPushButton(), spec)
                 btn.setToolTip(spec.tooltip)
                 if spec.callback:
                     btn.clicked.connect(spec.callback)
@@ -426,6 +436,10 @@ class MainToolbar(QToolBar):
                     DocumentIntent.ADD_FILES,
                     DocumentPayload(paths=paths, context={"processing_selection": dialog.selection()}),
                 )
+
+    def _open_missing_files(self):
+        from gui.components.dialogs.missing_files_dialog import open_missing_files
+        open_missing_files(self._ctx, self.main_window)
 
     def _trigger_export_log(self):
         path, _ = QFileDialog.getSaveFileName(self, "Export LLM Log", "LLM_Log.pdf", "PDF Documents (*.pdf)")
@@ -481,44 +495,43 @@ class MainToolbar(QToolBar):
         if dm:
             dm.spawn(dock_id)
 
-    def _make_spawner(self, text, dock_id):
-        btn = QPushButton(text)
+    def _make_spawner(self, text, icon_name, dock_id):
+        btn = with_icon(QPushButton(text), icon_name)
+        btn.setAccessibleName(text)
+        btn.setToolTip(f"Open {text}")
+        self._named_buttons.append(btn)
         btn.clicked.connect(lambda checked=False: self._spawn_dock(dock_id))
         return btn
 
-    def _configure_hover_expand(self, button, icon, label, expanded_width=170, collapsed_width=44):
-        button.setText(icon)
+    @staticmethod
+    def _icon_button(button, icon, label):
+        """An icon with its name in the tooltip and for screen readers. It never changes size."""
+        with_icon(button, icon, "")
+        button.setAccessibleName(label)
         button.setToolTip(label)
-        button.setProperty("compact_icon", icon)
-        button.setProperty("expanded_text", f"{icon} {label}")
-        button.setProperty("collapsed_width", collapsed_width)
-        button.setProperty("expanded_width", expanded_width)
-        button.setProperty("hover_expanded", False)
-        button.setMinimumWidth(collapsed_width)
-        button.setMaximumWidth(collapsed_width)
-        button.installEventFilter(self)
 
-    def _set_button_hover_state(self, button, expanded):
-        icon = button.property("compact_icon")
-        expanded_text = button.property("expanded_text")
-        collapsed_width = int(button.property("collapsed_width") or 44)
-        expanded_width = int(button.property("expanded_width") or 170)
+    def _row_width(self) -> int:
+        margins, gap = self.layout().contentsMargins(), max(0, self.layout().spacing())
+        widgets = [w for w in (self.widgetForAction(a) for a in self.actions() if a.isVisible()) if w is not None]
+        return margins.left() + margins.right() + sum(w.sizeHint().width() + gap for w in widgets)
 
-        if expanded:
-            button.setText(expanded_text or icon)
-            button.setMinimumWidth(expanded_width)
-            button.setMaximumWidth(expanded_width)
-            button.setProperty("hover_expanded", True)
-        else:
-            button.setText(icon)
-            button.setMinimumWidth(collapsed_width)
-            button.setMaximumWidth(collapsed_width)
-            button.setProperty("hover_expanded", False)
+    def fit_width(self) -> None:
+        """Names give way to icons, then the theme list hides, so no button leaves a narrow window.
 
-    def eventFilter(self, watched, event):
-        if isinstance(watched, QPushButton) and watched.property("compact_icon"):
-            if event.type() == QEvent.Type.Enter:
-                self._set_button_hover_state(watched, True)
-            elif event.type() == QEvent.Type.Leave:
-                self._set_button_hover_state(watched, False)
-        return super().eventFilter(watched, event)
+        Themes stay reachable in Settings. Below that Qt shows its own "more" arrow.
+        """
+        self._set_compact(names=True, theme=True)
+        if self._row_width() > self.width():
+            self._set_compact(names=False, theme=True)
+        if self._row_width() > self.width():
+            self._set_compact(names=False, theme=False)
+
+    def _set_compact(self, *, names: bool, theme: bool) -> None:
+        for button in self._named_buttons:
+            button.setText(button.accessibleName() if names else "")
+        self._theme_action.setVisible(theme)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self._theme_action is not None:
+            self.fit_width()

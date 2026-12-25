@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QPushButton
                                QVBoxLayout, QWidget)
 
 from core.models.ontology_model import EntityType as E
+from gui.icons import with_icon
 
 RERANKER_NOTE = {
     "cross-encoder": "Ranked by the cross-encoder reranker.",
@@ -107,7 +108,7 @@ class EvidenceCandidatesDialog(QDialog):
         elif item.get("timestamp") is not None:
             seconds = int(item["timestamp"])
             where += f" · {seconds // 60}:{seconds % 60:02d}"
-        header = QLabel(f"📄 <b>{where}</b>" + ("  <i>(already on the board)</i>" if item.get("on_board") else ""))
+        header = with_icon(QLabel(f"<b>{where}</b>" + ("  <i>(already on the board)</i>" if item.get("on_board") else "")), "document")
         header.setTextFormat(Qt.TextFormat.RichText)
         header.setToolTip(f"Score {item.get('score')}: {', '.join(item.get('signals') or [])}\n{item.get('reason', '')}")
         box.addWidget(header)
@@ -117,17 +118,17 @@ class EvidenceCandidatesDialog(QDialog):
         text.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         box.addWidget(text)
         actions = QHBoxLayout()
-        jump = QPushButton("📍 Jump to Source", frame)
+        jump = with_icon(QPushButton("Jump to Source", frame), "location")
         jump.clicked.connect(lambda _=False, i=item: self.jump(i))
         actions.addWidget(jump)
         actions.addStretch()
         from gui.workspace.evidence_finder import LINKS
         for label, relation in LINKS.get(self.target_type, ()):
-            button = QPushButton(f"➕ {label}", frame)
+            button = with_icon(QPushButton(f"{label}", frame), "add")
             button.setToolTip(f"Add as a Quote beside the card, connected with “{label}”.")
             button.clicked.connect(lambda _=False, i=item, r=relation: self.add(i, r))
             actions.addWidget(button)
-        plain = QPushButton("➕ Add", frame)
+        plain = with_icon(QPushButton("Add", frame), "add")
         plain.setToolTip("Add as a Quote beside the card without a connection.")
         plain.clicked.connect(lambda _=False, i=item: self.add(i, None))
         actions.addWidget(plain)

@@ -62,6 +62,10 @@ class LayoutManager:
 
     def _finish_restore(self):
         self._restoring_layout = False
+        if self._share_width_after_restore:        # by now the window is on screen and has its real width
+            self._share_width_after_restore = False
+            self._share_first_width()
+
     def reset_default_layout(self):
         """Clears the saved session layout and restores the hardcoded startup layout."""
         self.settings.remove("last_session_layout")
@@ -69,8 +73,28 @@ class LayoutManager:
         self.settings.sync()
         if hasattr(self, 'apply_startup_layout'):
             self.apply_startup_layout()
+    _share_width_after_restore = False
+    STACKING_HEIGHT = 900          # three docks above each other need about this much height
+
     def apply_factory_default(self):
+        self._share_width_after_restore = True
         self._apply_state("", self.FACTORY_COUNTS)
+        if self.window.height() >= self.STACKING_HEIGHT:
+            return
+        docks = self._factory_docks()
+        for dock in docks[1:]:
+            self.window.tabifyDockWidget(docks[0], dock)
+        if docks:
+            docks[-1].raise_()
+
+    def _factory_docks(self):
+        return [d for dock_id in self.FACTORY_COUNTS for d in self.window.dock_manager.get_instances(dock_id)]
+
+    def _share_first_width(self):
+        """The Source Viewer and the docks beside it start equally wide."""
+        viewer, docks = getattr(self.window, "pdf_dock", None), self._factory_docks()
+        if viewer is not None and docks:
+            self.window.dock_manager.placement.share_width([viewer, docks[-1]])
 
     def apply_startup_layout(self):
         if self.settings.value("layout_version", "") != self.LAYOUT_VERSION:

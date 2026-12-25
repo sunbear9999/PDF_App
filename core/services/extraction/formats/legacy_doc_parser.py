@@ -10,8 +10,8 @@ clear unavailable_reason — the format registers but never silently fails.
 from __future__ import annotations
 
 import os
-import shutil
-import subprocess
+from core.utils import subprocess_utils as subprocess
+from core.utils.program_download import find_program
 import tempfile
 from typing import List
 
@@ -19,12 +19,12 @@ from core.models.extraction_models import DocumentBlock
 from core.services.extraction.formats.plaintext_parser import PlainTextParser
 
 _PARSER_PROVIDER = "legacy_doc_parser"
-UNAVAILABLE_REASON = "Legacy .doc support requires LibreOffice (soffice) installed on PATH"
+UNAVAILABLE_REASON = "Legacy .doc support requires LibreOffice (soffice) to be installed (free, from libreoffice.org)"
 _CONVERT_TIMEOUT_SECONDS = 60
 
 
 def _find_soffice() -> str:
-    return shutil.which("soffice") or shutil.which("libreoffice") or ""
+    return find_program("soffice", (r"LibreOffice\program",)) or find_program("libreoffice")
 
 
 class LegacyDocParser:

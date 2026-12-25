@@ -171,7 +171,7 @@ def _outline(nodes: List[Dict[str, Any]], depth: int = 0, limit: int = 40) -> st
         for node in items:
             if len(lines) >= limit:
                 return
-            lines.append(f"{'  ' * level}☐ {node['title']}")
+            lines.append(f"{'  ' * level}- {node['title']}")
             walk(node.get("children") or [], level + 1)
     walk(nodes, depth)
     return "\n".join(lines)

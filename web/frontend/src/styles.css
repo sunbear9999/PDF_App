@@ -93,3 +93,4 @@ blockquote { margin:12px 0; padding-left:12px; border-left:3px solid var(--accen
 @media print { header,aside,nav,.subnav,.innerList,.slideEditor>label,.slideEditor>.toolActions { display:none!important }.app,.content,.panel,.slidesPage,.slideEditor { display:block;height:auto }.slideCanvas { width:100vw;height:56.25vw;box-shadow:none;page-break-after:always } }
 @media(prefers-reduced-motion:reduce) { * { scroll-behavior:auto!important; transition:none!important } }
 :focus-visible { outline:3px solid #d29bff; outline-offset:2px }
+.icon { display:inline-flex; vertical-align:-0.15em } .icon svg { width:1.15em; height:1.15em }

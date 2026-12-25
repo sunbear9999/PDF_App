@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import (QCheckBox, QDockWidget, QWidget, QHBoxLayout, QVBoxLayout,
-                             QStackedWidget, QDialog, QPushButton, QLabel, QFrame, QButtonGroup, QMenu, QTextEdit, QScrollArea, QLineEdit)
-from PySide6.QtCore import Qt, Signal, QTimer
+                             QDialog, QPushButton, QLabel, QFrame, QButtonGroup, QMenu, QTextEdit, QScrollArea, QLineEdit)
+from PySide6.QtCore import QSize, Qt, Signal, QTimer
 from PySide6.QtGui import QCursor, QAction
 from gui.managers.dialog_manager import exec_as_modal, get_for_widget
 
@@ -13,6 +13,9 @@ from .tabs.brainstorm_tab import BrainstormTab
 from .tabs.search_tab import SearchTab
 from .tabs.analysis_tab import AnalysisTab
 from gui.components.process_monitor import ProcessMonitorWidget
+from gui.components.flow_layout import FlowLayout
+from gui.utils.layout_helpers import make_shrinkable
+from gui.utils.window_fit import CurrentPageStack, FitScrollArea
 import json
 from gui.docks.unified_research.components.manifest_bubble import ProjectBriefDialog
 from gui.docks.unified_research.components.history_renderer import ChatHistoryRenderer
@@ -20,6 +23,7 @@ from core.events.domains.document_events import DocumentEvent, DocumentEventPayl
 from core.events.domains.workspace_events import WorkspaceEvent, WorkspaceEventPayload
 from core.events.domains.project_events import ProjectEvent
 from gui.utils.document_helpers import active_pdf_paths, prune_doc_names
+from gui.icons import resolve, split_symbol, with_icon
 
 
 # Indexing is the Intelligence "Embeddings" stage (run at import, from Intelligence, or from
@@ -32,7 +36,7 @@ class UnifiedResearchDock(QDockWidget):
     global_context_changed = Signal(list, list)
 
     def __init__(self, app_context, parent=None):
-        super().__init__("🔬 Research Workspace", parent)
+        super().__init__("Research Workspace", parent)
         self.setObjectName("UnifiedResearchDock")
         self.app_context = app_context
         self.project_manager = app_context.project_manager
@@ -40,7 +44,6 @@ class UnifiedResearchDock(QDockWidget):
         self.bus = app_context.bus
 
         self.central_widget = QWidget()
-        self.central_widget.setMinimumSize(320, 320)
         self.setWidget(self.central_widget)
         self.main_layout = QHBoxLayout(self.central_widget)
         self.main_layout.setContentsMargins(0, 0, 0, 0)
@@ -127,7 +130,7 @@ class UnifiedResearchDock(QDockWidget):
             except Exception:
                 pass
         if hasattr(self, "btn_filter"):
-            self.btn_filter.setText(f"⚙️ Filter Context ({len(self.active_docs)} Docs, {len(self.active_tags)} Tags)")
+            with_icon(self.btn_filter, "settings", f"Filter Context ({len(self.active_docs)} Docs, {len(self.active_tags)} Tags)")
 
     def _on_bus_theme_changed(self, event, theme):
         if isinstance(theme, dict):
@@ -153,19 +156,25 @@ class UnifiedResearchDock(QDockWidget):
         self.nav_group = QButtonGroup(self)
         self.nav_group.setExclusive(True)
 
-        nav_items = [("💬", 0), ("🧭", 1), ("💡", 2), ("🔍", 3), ("📊", 4), ("🧰", 5), ("🛠️", 6)]
+        nav_items = [("chat", "Chat"), ("compass", "Research Agent"), ("idea", "Brainstorm"), ("search", "Search"),
+                     ("chart", "Analysis"), ("toolbox", "Custom Tools"), ("tools", "Blueprint Editor")]
 
-        for icon, index in nav_items:
-            btn = QPushButton(f"{icon}")
+        for index, (name, label) in enumerate(nav_items):
+            btn = with_icon(QPushButton(), name)
+            btn.setToolTip(label)
+            btn.setAccessibleName(label)
             btn.setCheckable(True)
-            btn.setFixedSize(40, 60)
-            btn.setStyleSheet("QPushButton { border: none; background: transparent; font-size: 10px; font-weight: bold; color: #888; } QPushButton:checked { color: #b366ff; }")
+            btn.setFixedSize(40, 44)
+            btn.setStyleSheet("QPushButton { border: none; background: transparent; font-size: 11px; font-weight: bold; color: #888; } QPushButton:checked { color: #b366ff; }")
             btn.clicked.connect(lambda checked, idx=index: self.select_tab(idx))
             self.nav_group.addButton(btn, index)
             sidebar_layout.addWidget(btn)
         sidebar_layout.addStretch()
         self.nav_group.button(0).setChecked(True)
-        self.main_layout.addWidget(self.sidebar)
+        rail = FitScrollArea(self.sidebar, smallest=QSize(50, 120))        # more tabs than height: scroll
+        rail.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        rail.setFixedWidth(58)
+        self.main_layout.addWidget(rail)
 
     def _build_core_area(self):
         core_widget = QWidget()
@@ -180,7 +189,7 @@ class UnifiedResearchDock(QDockWidget):
         # Row 1: index status + centralized model defaults
         row1 = QHBoxLayout()
         row1.setSpacing(6)
-        self.lbl_status = QLabel("🔴 Unindexed")
+        self.lbl_status = with_icon(QLabel("Unindexed"), "dot_error")
         row1.addWidget(self.lbl_status)
 
         self.lbl_model_default = QLabel(f"Model: {self.app_context.get_active_ai_model() or 'Not set'}")
@@ -189,30 +198,29 @@ class UnifiedResearchDock(QDockWidget):
         self.btn_default_models = QPushButton("Default Models")
         self.btn_default_models.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_default_models.clicked.connect(self._open_ai_setup)
-        row1.addWidget(self.btn_default_models)
-
         header_layout.addLayout(row1)
+        make_shrinkable(self.lbl_model_default)
 
         # Row 2: action buttons
-        row2 = QHBoxLayout()
-        row2.setSpacing(4)
+        row2 = FlowLayout()
+        row2.addWidget(self.btn_default_models)
 
-        self.btn_brief = QPushButton("📝 Manifest")
+        self.btn_brief = with_icon(QPushButton("Manifest"), "note")
         self.btn_brief.clicked.connect(self._open_project_brief)
         row2.addWidget(self.btn_brief)
 
-        self.btn_bias = QPushButton("⚖️ Bias Lab")
+        self.btn_bias = with_icon(QPushButton("Bias Lab"), "balance")
         self.btn_bias.clicked.connect(self._open_bias_lab)
         row2.addWidget(self.btn_bias)
 
-        self.btn_filter = QPushButton("⚙️ Filter Context")
+        self.btn_filter = with_icon(QPushButton("Filter Context"), "settings")
         self.btn_filter.clicked.connect(self._open_filter_dialog)
-        row2.addWidget(self.btn_filter, 1)
+        row2.addWidget(self.btn_filter)
         header_layout.addLayout(row2)
 
         core_layout.addWidget(self.header)
 
-        self.stacked_widget = QStackedWidget()
+        self.stacked_widget = CurrentPageStack()
         self.tab_chat = ChatTab(self.app_context, parent=self)
         self.tab_agent = ResearchAgentTab(self.app_context, parent=self)
         self.tab_plan = BrainstormTab(self.app_context, parent=self)
@@ -226,7 +234,7 @@ class UnifiedResearchDock(QDockWidget):
         core_layout.addWidget(self.stacked_widget)
 
         # Wrap core_widget + no-AI overlay in a QStackedWidget for graceful degradation
-        self._content_stack = QStackedWidget()
+        self._content_stack = CurrentPageStack()
         self._content_stack.addWidget(core_widget)       # index 0 — normal view
         self._content_stack.addWidget(self._build_no_ai_overlay())  # index 1 — setup prompt
 
@@ -261,7 +269,7 @@ class UnifiedResearchDock(QDockWidget):
         lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.setSpacing(12)
 
-        icon = QLabel("🤖")
+        icon = with_icon(QLabel(""), "ai")
         icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         icon.setStyleSheet("font-size: 48px;")
 
@@ -346,13 +354,18 @@ class UnifiedResearchDock(QDockWidget):
                 )
 
                 # Sidebar nav button — use setCurrentWidget so indices don't matter
-                icon_text = spec.icon if spec.icon else spec.label.split()[0]
-                btn = QPushButton(icon_text)
+                btn = QPushButton()
+                name = resolve(spec.icon) or split_symbol(spec.label)[0]
+                if name:
+                    with_icon(btn, name)
+                else:
+                    btn.setText(spec.icon or spec.label.split()[0])
+                btn.setAccessibleName(spec.label)
                 btn.setCheckable(True)
-                btn.setFixedSize(40, 60)
+                btn.setFixedSize(40, 44)
                 btn.setToolTip(spec.label)
                 btn.setStyleSheet(
-                    "QPushButton { border: none; background: transparent; font-size: 10px;"
+                    "QPushButton { border: none; background: transparent; font-size: 11px;"
                     " font-weight: bold; color: #888; }"
                     " QPushButton:checked { color: #b366ff; }"
                 )
@@ -446,15 +459,15 @@ class UnifiedResearchDock(QDockWidget):
             menu.addSeparator()
             send_menu = QMenu("Send to Tab...", menu)
 
-            chat_action = QAction("💬 Chat", menu)
+            chat_action = with_icon(QAction("Chat", menu), "chat")
             chat_action.triggered.connect(lambda: self.route_text_to_tab(selected_text, 0))
             send_menu.addAction(chat_action)
 
-            plan_action = QAction("💡 Plan", menu)
+            plan_action = with_icon(QAction("Plan", menu), "idea")
             plan_action.triggered.connect(lambda: self.route_text_to_tab(selected_text, 2))
             send_menu.addAction(plan_action)
 
-            search_action = QAction("🔍 Search", menu)
+            search_action = with_icon(QAction("Search", menu), "search")
             search_action.triggered.connect(lambda: self.route_text_to_tab(selected_text, 3))
             send_menu.addAction(search_action)
 
@@ -560,7 +573,7 @@ class UnifiedResearchDock(QDockWidget):
                 self.project_manager.set_metadata("active_rag_tag_logic", self.tag_logic)
                 doc_count = len(self.active_docs)
                 tag_count = len(self.active_tags)
-                self.btn_filter.setText(f"⚙️ Filter Context ({doc_count} Docs, {tag_count} Tags)")
+                with_icon(self.btn_filter, "settings", f"Filter Context ({doc_count} Docs, {tag_count} Tags)")
             except RuntimeError:
                 pass
 
@@ -583,8 +596,7 @@ class UnifiedResearchDock(QDockWidget):
                     if service else None
                 )
                 if status and status.get("is_indexed"):
-                    self.lbl_status.setText(
-                        f"🟢 Indexed ({status['indexed_sources']}/{status['total_sources']})"
+                    with_icon(self.lbl_status, "dot_ok", f"Indexed ({status['indexed_sources']}/{status['total_sources']})"
                     )
                     self.lbl_status.setToolTip(INDEX_STATUS_TIP)
                     color = self.theme['success'] if self.theme and 'success' in self.theme else "#00cc66"
@@ -593,12 +605,11 @@ class UnifiedResearchDock(QDockWidget):
                     indexed = int((status or {}).get("indexed_sources") or 0)
                     total = int((status or {}).get("total_sources") or 0)
                     # Indexed sources are searchable even while others wait.
-                    self.lbl_status.setText(
-                        f"🟡 Partly indexed ({indexed}/{total})" if indexed
-                        else f"🔴 Unindexed (0/{total})" if total else "🔴 Unindexed"
-                    )
+                    with_icon(self.lbl_status, "dot_warning" if indexed else "dot_error",
+                              f"Partly indexed ({indexed}/{total})" if indexed
+                              else f"Unindexed (0/{total})" if total else "Unindexed")
                     self.lbl_status.setToolTip(INDEX_STATUS_TIP)
                     color = self.theme['warning'] if self.theme and 'warning' in self.theme else "#ffaa00"
                     self.lbl_status.setStyleSheet(f"font-weight: bold; margin-right: 15px; color: {color};")
             except Exception:
-                self.lbl_status.setText("🔴 Unindexed")
+                with_icon(self.lbl_status, "dot_error", "Unindexed")

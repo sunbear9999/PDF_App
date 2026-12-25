@@ -53,38 +53,11 @@ from typing import Callable, Optional, Set, Type, TypeVar
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtWidgets import QApplication, QDialog, QMainWindow, QWidget
 
+from gui.utils.window_fit import fit_to_screen, secondary_window_flags
+
 log = logging.getLogger(__name__)
 
 T = TypeVar("T", bound=QDialog)
-
-# ---------------------------------------------------------------------------
-# Window flags applied to every modeless dialog.
-#
-# Qt.WindowType.Tool
-#   - Marks the window as a utility/tool window (_NET_WM_WINDOW_TYPE_UTILITY
-#     on X11).  Most Linux window managers skip utility windows in the taskbar
-#     and do not reveal the desktop panel when one appears over a fullscreen
-#     window.
-#   - The window stays in front of its transient parent without being
-#     system-wide always-on-top.
-#   - On Windows and macOS the window also gets no taskbar button.
-#
-# The explicit title-bar / close-button hints are added because Qt.Tool on
-# some platforms uses a reduced decoration by default; spelling them out
-# preserves the full title bar users expect.
-# ---------------------------------------------------------------------------
-_MODELESS_FLAGS: Qt.WindowType = (
-    Qt.WindowType.Tool
-    | Qt.WindowType.WindowTitleHint
-    | Qt.WindowType.WindowSystemMenuHint
-    | Qt.WindowType.WindowCloseButtonHint
-)
-
-# Flags applied to modeless dialogs that were also resizable as QDialog
-_MODELESS_FLAGS_RESIZABLE: Qt.WindowType = (
-    _MODELESS_FLAGS | Qt.WindowType.WindowMaximizeButtonHint
-)
-
 
 def exec_as_modal(dialog: QDialog) -> int:
     """
@@ -93,7 +66,8 @@ def exec_as_modal(dialog: QDialog) -> int:
     This is a drop-in replacement for ``dialog.exec()`` at call sites that
     need the return value synchronously.  It applies:
 
-    * ``Qt.Tool`` flag — no separate taskbar entry, no desktop-panel reveal.
+    * the shared window flags — no separate taskbar entry, no desktop-panel reveal;
+    * a size cap: the dialog never exceeds the screen (gui/utils/window_fit.py).
     * ``Qt.WindowModality.WindowModal`` — blocks only the Papyrus main
       window, not the entire application.
 
@@ -104,12 +78,7 @@ def exec_as_modal(dialog: QDialog) -> int:
         if exec_as_modal(dialog) == QDialog.DialogCode.Accepted:
             apply(dialog.result)
     """
-    flags = (
-        Qt.WindowType.Tool
-        | Qt.WindowType.WindowTitleHint
-        | Qt.WindowType.WindowSystemMenuHint
-        | Qt.WindowType.WindowCloseButtonHint
-    )
+    flags = secondary_window_flags()
     parent = dialog.parent()
     if not isinstance(parent, QMainWindow):
         parent = resolve_main_window(dialog)
@@ -121,7 +90,7 @@ def exec_as_modal(dialog: QDialog) -> int:
     else:
         dialog.setWindowFlags(flags)
     dialog.setWindowModality(Qt.WindowModality.WindowModal)
-    return dialog.exec()
+    return fit_to_screen(dialog).exec()
 
 
 def resolve_main_window(hint: QWidget | None = None) -> QWidget | None:
@@ -288,7 +257,7 @@ class DialogManager(QObject):
             "DialogManager.show_instance: opened %s modelessly (key=%r)",
             type(dialog).__name__, key,
         )
-        dialog.show()
+        fit_to_screen(dialog).show()
         dialog.raise_()
         # Do NOT call activateWindow() here — on Linux (GNOME Shell / Ubuntu Dock)
         # activating a new window while in fullscreen causes the desktop panel to
@@ -323,12 +292,7 @@ class DialogManager(QObject):
                        window or one of its children.
         :returns: QDialog.DialogCode (Accepted=1, Rejected=0).
         """
-        flags = (
-            Qt.WindowType.Tool
-            | Qt.WindowType.WindowTitleHint
-            | Qt.WindowType.WindowSystemMenuHint
-            | Qt.WindowType.WindowCloseButtonHint
-        )
+        flags = secondary_window_flags()
         # Combined setParent+flags: establishes the Wayland XDG transient
         # parent atomically, preventing the desktop panel from surfacing.
         dialog.setParent(self._main_window, flags)  # type: ignore[arg-type]
@@ -338,7 +302,7 @@ class DialogManager(QObject):
             "DialogManager.exec_modal: executing %s as window-modal",
             type(dialog).__name__,
         )
-        return dialog.exec()
+        return fit_to_screen(dialog).exec()
 
     # ------------------------------------------------------------------ #
     # Application shutdown
@@ -375,7 +339,9 @@ class DialogManager(QObject):
         """Apply standard modeless presentation to *dialog* before showing."""
         old_flags = dialog.windowFlags()
         resizable = bool(old_flags & Qt.WindowType.WindowMaximizeButtonHint)
-        flags = _MODELESS_FLAGS_RESIZABLE if resizable else _MODELESS_FLAGS
+        flags = secondary_window_flags(resizable)
+        if resizable:
+            flags |= Qt.WindowType.WindowMaximizeButtonHint
         # Use the combined setParent(parent, flags) overload so Qt establishes
         # the native Wayland XDG / X11 WM_TRANSIENT_FOR parent link atomically.
         # Calling setParent() and setWindowFlags() as two separate steps can

@@ -13,11 +13,11 @@ from PySide6.QtWidgets import QApplication, QMenu
 
 from gui.components.artifact_actions import bind_artifact_action
 from gui.components.todo_links import can_open, open_item
+from gui.components.todo_quick_add import STATUS_LABELS
 from gui.docks.todo.todo_model import ROLE_DATA, ROLE_ID, ROLE_KIND
+from gui.icons import with_icon
 
 MOUNT = "toolbar:todo"
-STATUS_MENU = (("todo", "☐ To do"), ("ongoing", "▶ Ongoing"), ("waiting", "⏸ Waiting on…"),
-               ("done", "☑ Done"), ("dropped", "☒ Dropped"))
 PRIORITY_MENU = ((0, "No priority"), (1, "! Important"), (2, "!! Urgent"))
 
 
@@ -144,8 +144,8 @@ class TodoMenus:
     def _item_menu(self, menu: QMenu, rows: List[Dict[str, Any]]) -> None:
         dock, ids = self.dock, [r["item_id"] for r in rows]
         status = menu.addMenu("Status")
-        for key, label in STATUS_MENU:
-            status.addAction(label).triggered.connect(lambda _c=False, k=key: self._status(ids, k))
+        for key, (name, label) in STATUS_LABELS.items():
+            with_icon(status.addAction(label), name).triggered.connect(lambda _c=False, k=key: self._status(ids, k))
         priority = menu.addMenu("Priority")
         for value, label in PRIORITY_MENU:
             priority.addAction(label).triggered.connect(
@@ -156,7 +156,7 @@ class TodoMenus:
             menu.addAction("Split into steps…").triggered.connect(lambda: self.split(row))
             menu.addAction("Focus on this").triggered.connect(dock.focus_selected)
             if can_open(row):
-                menu.addAction("↗ Open").triggered.connect(lambda: open_item(dock.ctx, row, dock))
+                with_icon(menu.addAction("Open"), "external").triggered.connect(lambda: open_item(dock.ctx, row, dock))
         self._move_menu(menu.addMenu("Move to group"), ids)
         lists = [l for l in getattr(dock, "lists", []) if l["list_id"] != dock.list_id]
         if lists:
@@ -176,8 +176,7 @@ class TodoMenus:
         menu.addAction("Top of list (no group)").triggered.connect(
             lambda: [self.dock.write("move", item_id=i, group_id=None, parent_id=None) for i in ids])
         for group in self.dock.tree.get("groups") or []:
-            label = f"{group.get('icon') or ''} {group['title']}".strip()
-            menu.addAction(label).triggered.connect(
+            with_icon(menu.addAction(""), group.get("icon") or "", group["title"]).triggered.connect(
                 lambda _c=False, g=group["group_id"]: [self.dock.write("move", item_id=i, group_id=g, parent_id=None)
                                                        for i in ids])
 

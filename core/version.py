@@ -1,0 +1,5 @@
+"""The one place the application version is written (installer, exe details, packs, About)."""
+APP_NAME = "Papyrus"
+__version__ = "0.9.0"
+RELEASE_STAGE = "beta"
+SOURCE_URL = "https://github.com/sunbear9999/PDF_App"

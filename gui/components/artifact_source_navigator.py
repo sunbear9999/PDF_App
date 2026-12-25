@@ -69,6 +69,11 @@ class ArtifactSourceNavigator(QObject):
             return False
         return self._start(lambda: resolver.resolve_quote(hint, quote), fallback)
 
+    def navigate_with(self, resolve: Callable) -> bool:
+        """Go to the ``SourceNavigationTarget`` that ``resolve()`` returns (called off the Qt thread).
+        For documents outside the project, such as the Methodology Library's."""
+        return self._start(resolve, None)
+
     def _start(self, resolve, fallback) -> bool:
         if self._closing:
             return False

@@ -17,6 +17,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from gui.components.flow_layout import FlowLayout
+from gui.icons import with_icon
 
 Factory = Callable[[Any, Dict[str, Any], QWidget], QWidget]
 _FACTORIES: Dict[str, Factory] = {}
@@ -101,8 +102,8 @@ def entity_chip(app_context, item, parent) -> QWidget:
     spec = item.get("widget") or {}
     frame, layout = _frame(parent)
     row = QHBoxLayout()
-    row.addWidget(_label(f"👤 {spec.get('name', '')}" + (f" · {spec['type_label']}" if spec.get("type_label") else ""),
-                         frame, bold=True), 1)
+    row.addWidget(with_icon(_label(str(spec.get("name", "")) + (f" · {spec['type_label']}" if spec.get("type_label") else ""),
+                                   frame, bold=True), "user"), 1)
     row.addWidget(_button("Open in Intelligence", "Show this entity in People & Places.", frame,
                           lambda: open_entity(app_context, item, parent)))
     layout.addLayout(row)
@@ -113,16 +114,15 @@ def entity_chip(app_context, item, parent) -> QWidget:
 def merge_decision(app_context, item, parent) -> QWidget:
     spec = item.get("widget") or {}
     frame, layout = _frame(parent)
-    layout.addWidget(_label(f"“{spec.get('first', '')}”  ⇄  “{spec.get('second', '')}”", frame, bold=True))
+    layout.addWidget(_label(f"“{spec.get('first', '')}”  ↔  “{spec.get('second', '')}”", frame, bold=True))
     if spec.get("reason"):
         layout.addWidget(_label(spec["reason"], frame))
     row = FlowLayout()
-    for text, command, tip in (
-            ("⇉ Merge…", "entity_merge", "Open the merge with both sides and the sentence, ready to confirm."),
-            ("≠ Keep separate…", "entity_never_merge", "Open the decision set to keep these two apart."),
-            ("Review…", "entity_subgroup", "Open the decision to group one under the other or connect them.")):
-        row.addWidget(_button(text, tip, frame,
-                              lambda c=command: open_decision(app_context, spec, c)))
+    for name, text, command, tip in (
+            ("merge", "Merge…", "entity_merge", "Open the merge with both sides and the sentence, ready to confirm."),
+            ("not_equal", "Keep separate…", "entity_never_merge", "Open the decision set to keep these two apart."),
+            ("subgroup", "Review…", "entity_subgroup", "Open the decision to group one under the other or connect them.")):
+        row.addWidget(with_icon(_button(text, tip, frame, lambda c=command: open_decision(app_context, spec, c)), name))
     layout.addLayout(row)
     layout.addWidget(_label("Ticked automatically when you decide either way.", frame))
     frame.setAccessibleName("Merge decision")
@@ -130,7 +130,7 @@ def merge_decision(app_context, item, parent) -> QWidget:
 
 
 def term_card(app_context, item, parent) -> QWidget:
-    from gui.components.external_search import EXTERNAL_SEARCH_BUTTONS, open_external_search
+    from gui.components.external_search import EXTERNAL_SEARCH_BUTTONS, engine_button, open_external_search
     spec = item.get("widget") or {}
     term = str(spec.get("term") or "")
     frame, layout = _frame(parent)
@@ -139,8 +139,10 @@ def term_card(app_context, item, parent) -> QWidget:
         layout.addWidget(_label(spec["description"], frame))
     row = FlowLayout()
     for label, engine in [tuple(b) for b in spec.get("buttons") or []] or EXTERNAL_SEARCH_BUTTONS:
-        row.addWidget(_button(label, f"Search {label.split(' ', 1)[-1]} for this term.", frame,
-                              lambda e=engine: _search(app_context, item, e, term, open_external_search)))
+        button = engine_button(_button("", "", frame, lambda e=engine: _search(app_context, item, e, term, open_external_search)),
+                               label, engine)
+        button.setToolTip(f"Search {button.text()} for this term.")
+        row.addWidget(button)
     row.addWidget(_button("Copy", "Copy this search to the clipboard.", frame,
                           lambda: QApplication.clipboard().setText(term)))
     layout.addLayout(row)

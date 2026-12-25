@@ -12,7 +12,8 @@ from core.events.domains.document_events import (
     SourcePayload,
 )
 from core.events.domains.project_events import ProjectEvent, ProjectEventPayload
-from core.services.notifications import notify
+from core.services.notifications import NotificationAction, notify
+from core.utils.file_ops import canonical_source_path, display_name
 
 
 class ExtractPagesWorker(QThread):
@@ -122,7 +123,7 @@ class DocumentAppService(QObject):
         last_source_id = None
         last_path = None
         import_tags = self._import_tag_ids(context)
-        for path in paths:
+        for path in map(canonical_source_path, paths):
             source_type = self.pm.detect_source_type(path) if hasattr(self.pm, "detect_source_type") else "pdf"
             if self.pm.add_source(path, source_type):
                 added = True
@@ -167,7 +168,11 @@ class DocumentAppService(QObject):
             source = self.pm.get_source_entity_by_path(path)
             source_id = source.id if source else None
 
-        if not path or not os.path.exists(path): return
+        if not path:
+            return
+        if not os.path.exists(path):
+            self._report_missing(path)
+            return
         source_type = self.pm.get_source_type(path) if hasattr(self.pm, "get_source_type") else "pdf"
 
         self.pm.set_active_file(path)
@@ -207,6 +212,13 @@ class DocumentAppService(QObject):
         self.bus.source_opened.emit(SourceEvent.OPENED, payload)
         self.bus.source_switched.emit(SourceEvent.SWITCHED, payload)
         self.bus.document_opened.emit(DocumentEvent.DOCUMENT_OPENED, payload)
+
+    @staticmethod
+    def _report_missing(path: str) -> None:
+        from core.services.project.source_relink_service import LOCATE_ACTION
+        notify(f"“{display_name(path)}” is not where this project expects it. It may have been moved, renamed or be on "
+               "a drive that is not connected. Your notes and highlights are kept.", "warning", title="Document not found",
+               key=f"project.missing_source.{path}", action=NotificationAction("Locate files", LOCATE_ACTION))
 
     def _check_needs_ocr(self, doc) -> bool:
         """Determines if the document requires OCR without touching the UI."""

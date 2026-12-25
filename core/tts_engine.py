@@ -1,51 +1,36 @@
-import subprocess
+from core.utils import subprocess_utils as subprocess
 import os
-import shutil
-import sys
 
+from core.backends.tts_backend import find_voice, get_piper_binary
 from core.utils.text_utils import sanitize_extracted_text
 
 
-def _resolve_piper_command():
-    """Prefer interpreter-local Piper to avoid mixed venv/.venv PATH issues."""
-    candidates = []
+SPEECH_TIMEOUT_S = 60 * 60          # a long chapter on a slow laptop
 
-    exe_dir = os.path.dirname(sys.executable)
-    candidates.extend([
-        os.path.join(exe_dir, "piper.exe"),
-        os.path.join(exe_dir, "piper"),
-    ])
 
-    cwd = os.getcwd()
-    candidates.extend([
-        os.path.join(cwd, ".venv", "Scripts", "piper.exe"),
-        os.path.join(cwd, ".venv", "bin", "piper"),
-        os.path.join(cwd, "venv", "Scripts", "piper.exe"),
-        os.path.join(cwd, "venv", "bin", "piper"),
-    ])
+def _path_from(folder, path):
+    """Short relative path: Piper on Windows may not read a path with accented letters."""
+    try:
+        return os.path.relpath(path, folder)
+    except ValueError:                 # another drive
+        return path
 
-    for candidate in candidates:
-        if os.path.exists(candidate):
-            return candidate
-
-    return shutil.which("piper")
 
 def generate_audio(text, output_filepath, voice_file="voice1.onnx", speed=1.0, progress_callback=None):
     try:
         if progress_callback:
             progress_callback("Initializing Piper TTS engine...")
 
-        piper_cmd = _resolve_piper_command()
+        piper_cmd = get_piper_binary()
         if not piper_cmd:
-            return "CRITICAL ERROR: 'piper' not found.\nPlease run: pip install piper-tts"
+            return "The Piper speech program is not installed. Install it in Settings → AI Setup."
 
         # Setup absolute paths
         output_filepath = os.path.abspath(output_filepath)
         
-        model_path = os.path.abspath(os.path.join("models", voice_file))
-        
-        if not os.path.exists(model_path):
-            return f"PIPER MODEL MISSING: Please ensure '{voice_file}' and its .json file are inside the 'models/' folder."
+        model_path = find_voice(voice_file)
+        if not model_path:
+            return f"The voice “{os.path.basename(voice_file)}” is not installed. Download one in Settings → AI Setup."
 
         clean_text = sanitize_extracted_text(text, collapse_whitespace=True)
         if not clean_text:
@@ -62,7 +47,9 @@ def generate_audio(text, output_filepath, voice_file="voice1.onnx", speed=1.0, p
         if progress_callback:
             progress_callback(f"Generating audio...")
 
-        command = [piper_cmd, "--model", model_path, "--output_file", output_filepath]
+        work_dir = os.path.dirname(output_filepath)
+        command = [piper_cmd, "--model", _path_from(work_dir, model_path),
+                   "--output_file", os.path.basename(output_filepath)]
 
         # Adjust piper speed (Piper uses length_scale, where lower is faster. 1.0 is normal)
         if speed != 1.0:
@@ -80,6 +67,8 @@ def generate_audio(text, output_filepath, voice_file="voice1.onnx", speed=1.0, p
             capture_output=True,
             check=False,
             env=run_env,
+            cwd=work_dir,
+            timeout=SPEECH_TIMEOUT_S,
         )
 
         if result.returncode != 0:

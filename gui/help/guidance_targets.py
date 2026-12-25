@@ -2,7 +2,7 @@
 gui/help/guidance_targets.py
 
 Tells tutorials *how the user* opens a dock or picks a tab, so a step's
-``open_dock`` / ``select_tab`` action becomes "Click 🔬 Research Assistant"
+``open_dock`` / ``select_tab`` action becomes "Click Research Assistant"
 (spotlighted, continuing once the dock is open) instead of Papyrus opening it.
 See ``core/help/guidance.py``.
 
@@ -13,7 +13,7 @@ Registers, on the UITargetRegistry:
     ``dock_tab.<dock_id>`` (the tab bar holding a dock that sits behind another tab);
   * the guide provider that maps actions to those.
 Add a dock's toolbar opener to ``TOOLBAR_OPENERS`` when it gets its own button;
-docks without one are found through the ➕ Other Tools menu.
+docks without one are found through the Other Tools menu.
 """
 from __future__ import annotations
 
@@ -22,17 +22,18 @@ from typing import Optional
 from PySide6.QtWidgets import QDockWidget, QTabBar
 
 from core.help.ui_target_registry import is_showing
+from gui.icons import split_symbol
 
 TOOLBAR_OPENERS = {        # dock id → (target id, button text)
-    "research": ("toolbar.research_btn", "🔬 Research Assistant"),
-    "workspaces": ("toolbar.workspace_btn", "➕ Workspace"),
-    "essays": ("toolbar.essays_btn", "📝 Writing"),
-    "walkthrough": ("toolbar.help_btn", "Help ▸ 🧭 Research Walkthrough"),
+    "research": ("toolbar.research_btn", "Research Assistant"),
+    "workspaces": ("toolbar.workspace_btn", "Workspace"),
+    "essays": ("toolbar.essays_btn", "Writing"),
+    "walkthrough": ("toolbar.help_btn", "Help → Research Walkthrough"),
 }
-OTHER_TOOLS = ("toolbar.other_tools_btn", "➕ Other Tools")
+OTHER_TOOLS = ("toolbar.other_tools_btn", "Other Tools")
 DOCK_ALIASES = {"workspace": "workspaces"}
-RESEARCH_TABS = {0: "💬 Chat", 1: "🧭 Research Agent", 2: "💡 Brainstorm", 3: "🔍 Search",
-                 4: "📊 Analysis", 5: "🧰 Custom Tools", 6: "🛠️ Blueprint Editor"}
+RESEARCH_TABS = {0: "Chat", 1: "Research Agent", 2: "Brainstorm", 3: "Search",
+                 4: "Analysis", 5: "Custom Tools", 6: "Blueprint Editor"}
 
 
 def install_guidance(registry, main_window, app_context) -> None:
@@ -98,11 +99,11 @@ def install_guidance(registry, main_window, app_context) -> None:
 
     def menu_name(dock_id: str) -> str:
         defn = dm.registry.get(dock_id)
-        return "📄 Source Viewer" if dock_id == "source_viewer" else (defn.menu_name if defn else dock_id)
+        return "Source Viewer" if dock_id == "source_viewer" else (split_symbol(defn.menu_name)[1] if defn else dock_id)
 
     def view_label(view_id: str) -> str:
         spec = views.get(view_id) if views is not None else None
-        return f"{getattr(spec, 'icon', '')} {spec.label}".strip() if spec is not None else view_id
+        return spec.label if spec is not None else view_id
 
     def provider(action: dict) -> Optional[dict]:
         """Conditions are registered as guides are asked for, so plugin docks and views work too."""
@@ -118,7 +119,7 @@ def install_guidance(registry, main_window, app_context) -> None:
                     lambda d=dock_id: next((tab_bar_of(x) for x in docks(d) if tab_bar_of(x)), None))
                 return {"target_id": f"dock_tab.{dock_id}", "done": f"dock_open.{dock_id}",
                         "text": f"**{menu_name(dock_id)}** is already open, behind another tab. Click its "
-                                f"**{hidden.windowTitle()}** tab here to bring it to the front."}
+                                f"**{hidden.windowTitle().replace('&&', '&')}** tab here to bring it to the front."}
             return _open_dock_guide(dock_id, menu_name(dock_id))
         if action.get("type") == "select_tab" and dock_id == "research":
             index = int(action.get("tab_index", 0) or 0)

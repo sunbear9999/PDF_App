@@ -131,6 +131,7 @@ class DockSpec:
     closable: bool = True
     is_singleton: bool = True            # True = at most one instance; False = multi-spawnable
     plugin_id: str = ""
+    icon: str = ""                       # icon name (docs: gui/icons/registry.py) or an emoji
 
 
 @dataclass

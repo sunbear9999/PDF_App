@@ -12,6 +12,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
+from core.utils import app_paths
+
 if TYPE_CHECKING:
     from core.papyrus_core import PapyrusCore
     from core.events.event_bus import EventBus
@@ -325,9 +327,10 @@ class _PluginNetworkNamespace:
 
 
 class _PluginStorageNamespace:
-    """Safe plugin-private cache and temporary paths outside project files."""
+    """Safe plugin-private cache, permanent data and temporary paths outside project files."""
 
     def __init__(self, core, plugin_id: str) -> None:
+        self._data_root = (str(core.user_data_dir), plugin_id)
         self._root = Path(core.user_data_dir) / "plugin_cache" / plugin_id
         self._root.mkdir(parents=True, exist_ok=True)
 
@@ -337,6 +340,12 @@ class _PluginStorageNamespace:
             raise ValueError("Unsafe plugin cache path.")
         candidate.mkdir(parents=True, exist_ok=True)
         return str(candidate)
+
+    def data_dir(self) -> str:
+        """Folder for downloads and databases the user expects to keep. Never store them in
+        the plugin's own folder: it is read-only once installed and replaced by an upgrade."""
+        base, plugin_id = self._data_root
+        return app_paths.plugin_data_dir(self._safe_part(plugin_id), base)
 
     def temp_path(self, suffix: str = "") -> str:
         handle = tempfile.NamedTemporaryFile(
@@ -1196,6 +1205,7 @@ class PapyrusAPI:
         self._intelligence_ns: Optional["_PluginIntelligenceNamespace"] = None
         self._tags_ns: Optional["_PluginTagNamespace"] = None
         self._widgets_ns: Optional["_PluginWidgetNamespace"] = None
+        self._methodology_ns = None                # api.methodology (core/plugins/methodology_api.py)
         self._todo_ns = None                       # api.todo (core/plugins/todo_api.py)
         # Per-plugin persistent config (lazy import to avoid circular at module level)
         from core.plugins.plugin_config import PluginConfig
@@ -1528,6 +1538,16 @@ class PapyrusAPI:
         return self._todo_ns
 
     @property
+    def methodology(self):
+        """The Methodology Library: add research stages, read profiles and documents, search passages.
+
+        See ``core/plugins/methodology_api.py``. Registrations are removed when the plugin unloads."""
+        if self._methodology_ns is None:
+            from core.plugins.methodology_api import MethodologyPluginApi
+            self._methodology_ns = MethodologyPluginApi(self._core, self._plugin_id)
+        return self._methodology_ns
+
+    @property
     def widgets(self) -> "_PluginWidgetNamespace":
         """AI output widget registry helpers.
 
@@ -1731,7 +1751,7 @@ class PapyrusAPI:
         """
         Persistent per-plugin key-value store.
 
-        Values are saved to ~/.papyrus/plugin_configs/<plugin_id>.json.
+        Values are saved to <user data>/plugin_configs/<plugin_id>.json.
 
         Example::
 
@@ -2093,6 +2113,8 @@ class PapyrusAPI:
         # Unregister plugin-contributed widget types
         if self._widgets_ns is not None:
             self._widgets_ns._cleanup()
+        if self._methodology_ns is not None:
+            self._methodology_ns._cleanup()
         if self._todo_ns is not None:
             self._todo_ns._cleanup()
         self._registered_step_types.clear()

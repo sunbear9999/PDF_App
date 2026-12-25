@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog
 from gui.registry.action_spec import ActionSpec
 from gui.registry.context_menu_registry import ContextMenuContext
 from core.services.notifications import notify
+from gui.utils.window_fit import fit_to_screen
 
 ACTION_ID = "video.export_transcript"
 ACTION_LABEL = "Save with Transcript…"
@@ -179,7 +180,7 @@ class MediaExportActions(QObject):
         if manager:
             manager.show_instance(dialog)
         else:
-            dialog.open()
+            fit_to_screen(dialog).open()
 
     def _select_format(self, dialog, extension):
         selected = dialog.selectedFiles()

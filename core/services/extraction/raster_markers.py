@@ -12,12 +12,13 @@ candidate is reported as unreadable for review.
 """
 from __future__ import annotations
 
+import os
 import re
-import subprocess
 from dataclasses import dataclass, field
 from typing import Callable, List, Optional, Tuple
 
 from core.services.extraction.block_roles import content_text, is_ocr_text
+from core.utils import subprocess_utils as subprocess
 
 MARK_GLYPHS = "’”°*!?'\"¹²³⁴⁵⁶⁷⁸⁹⁰"
 _CANDIDATE = re.compile(r"(?<=[^\W\d_]|[.,;:)\]?!])([" + re.escape(MARK_GLYPHS) + r"0-9]{1,3})(?=\s|$)")
@@ -76,24 +77,24 @@ def read_digits(images, tesseract: str) -> List[Tuple[Optional[int], List[str]]]
         return []
     readings: List[List[str]] = [[] for _ in images]
     with tempfile.TemporaryDirectory(prefix="papyrus-markers-") as folder:
-        paths = []
-        for index, image in enumerate(images):
-            paths.append(os.path.join(folder, f"{index}.png"))
-            image.save(paths[-1])
+        # Names relative to the folder: Tesseract on Windows may not read accented paths from a list.
+        paths = [f"{index}.png" for index in range(len(images))]
+        for name, image in zip(paths, images):
+            image.save(os.path.join(folder, name))
         listing = os.path.join(folder, "images.txt")
         with open(listing, "w", encoding="utf-8") as stream:
             stream.write("\n".join(paths) + "\n")
         for psm in PSM_MODES:
-            pages = _run(tesseract, listing, psm, len(images))
+            pages = _run(tesseract, listing, psm, len(images), folder)
             for index, text in enumerate(pages):
                 readings[index].append(text)
     return [(_vote(r), r) for r in readings]
 
 
-def _run(tesseract: str, listing: str, psm: str, count: int) -> List[str]:
+def _run(tesseract: str, listing: str, psm: str, count: int, folder: str) -> List[str]:
     try:
-        result = subprocess.run([tesseract, listing, "stdout", "--psm", psm, "-c",
-                                 "tessedit_char_whitelist=0123456789"], capture_output=True,
+        result = subprocess.run([tesseract, os.path.basename(listing), "stdout", "--psm", psm, "-c",
+                                 "tessedit_char_whitelist=0123456789"], capture_output=True, cwd=folder,
                                 timeout=TESSERACT_TIMEOUT_S + count)
         pages = result.stdout.decode("utf-8", "replace").split("\f")
     except (OSError, subprocess.SubprocessError):

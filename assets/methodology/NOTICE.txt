@@ -1,0 +1,23 @@
+Methodology books included with Papyrus
+
+Choosing & Using Sources: A Guide to Academic Research
+By Teaching & Learning, Ohio State University Libraries. The Ohio State University, 2015; Version 4.0, updated 2025-05-30.
+Source: https://ohiostate.pressbooks.pub/choosingsources/
+Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Changes: Images, audio, video, fonts and scripts removed (text-only edition for offline reading and search in Papyrus). The wording of the retained text is unchanged.
+Third-party material: Images and icons in the original carry their own licences (Noun Project, Canva, "The Outernet" CC BY-NC-ND) and are not included.
+
+Introduction to Qualitative Research Methods
+By Allison Hurst. Oregon State University, 2023-03-21; updated 2026-03-26 (ISBN 978-1-955101-36-3).
+Source: https://open.oregonstate.education/qualresearchmethods/
+Licence: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+This adapted copy is shared under the same licence (ShareAlike).
+Changes: Images, audio, video, fonts and scripts removed (text-only edition for offline reading and search in Papyrus). The wording of the retained text is unchanged.
+Third-party material: Figure 3.1 (CC BY-NC-SA) and the images marked "Used with permission" (Figure 8.1 and a chapter 16 photograph) are not included.
+
+Literature Reviews for Education and Nursing Graduate Students
+By Linda Frederiksen, Sue F. Phelps. Rebus Community, 2020.
+Source: https://press.rebus.community/literaturereviewsedunursing/
+Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Changes: Images, audio, video, fonts and scripts removed (text-only edition for offline reading and search in Papyrus). The wording of the retained text is unchanged. The appendix is omitted.
+Third-party material: The appendix is left out because it presents sample articles licensed CC BY-NC and CC BY-NC-ND. Images, including Figure 8.3 ("Used with permission"), are not included.

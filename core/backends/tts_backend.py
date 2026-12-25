@@ -11,12 +11,12 @@ from __future__ import annotations
 import os
 import platform
 import shutil
-import subprocess
 import sys
 from dataclasses import dataclass
 from typing import Callable, List, Optional
 
-import requests
+from core.utils import app_paths, subprocess_utils as subprocess
+from core.utils.program_download import download_file, executable_name, extract_program
 
 # ---------------------------------------------------------------------------
 # Voice catalog
@@ -109,31 +109,23 @@ VOICE_CATALOG: List[VoiceInfo] = [
 # Piper binary detection
 # ---------------------------------------------------------------------------
 
+def _piper_dir(user_data_dir: str = "") -> str:
+    """Piper needs its libraries and speech data beside the program, so it has its own folder."""
+    return os.path.join(user_data_dir or app_paths.user_data_dir(), "bin", "piper")
+
+
 def _piper_binary_candidates(user_data_dir: str = "") -> List[str]:
-    candidates = []
-    exe_dir = os.path.dirname(sys.executable)
-    candidates += [
-        os.path.join(exe_dir, "piper.exe"),
-        os.path.join(exe_dir, "piper"),
-    ]
-    cwd = os.getcwd()
-    candidates += [
-        os.path.join(cwd, ".venv", "Scripts", "piper.exe"),
-        os.path.join(cwd, ".venv", "bin", "piper"),
-        os.path.join(cwd, "venv", "Scripts", "piper.exe"),
-        os.path.join(cwd, "venv", "bin", "piper"),
-    ]
-    if user_data_dir:
-        candidates += [
-            os.path.join(user_data_dir, "bin", "piper.exe"),
-            os.path.join(user_data_dir, "bin", "piper"),
-        ]
-    return candidates
+    name = executable_name("piper")
+    folders = [_piper_dir(user_data_dir), os.path.dirname(sys.executable)]
+    if not app_paths.is_frozen():
+        for environment in (".venv", "venv"):
+            folders += [app_paths.resource(environment, "Scripts"), app_paths.resource(environment, "bin")]
+    return [os.path.join(folder, name) for folder in folders]
 
 
 def get_piper_binary(user_data_dir: str = "") -> Optional[str]:
     for c in _piper_binary_candidates(user_data_dir):
-        if os.path.exists(c):
+        if os.path.isfile(c):
             return c
     return shutil.which("piper")
 
@@ -157,68 +149,50 @@ def get_piper_version(user_data_dir: str = "") -> Optional[str]:
 # Piper installation
 # ---------------------------------------------------------------------------
 
-def _piper_release_url() -> str:
-    sys_platform = platform.system()
+PIPER_RELEASE = "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/"
+# (system, ARM processor) -> (file, SHA-256 of the tested download)
+PIPER_BUILDS = {
+    ("Linux", False): ("piper_linux_x86_64.tar.gz", "a50cb45f355b7af1f6d758c1b360717877ba0a398cc8cbe6d2a7a3a26e225992"),
+    ("Linux", True): ("piper_linux_aarch64.tar.gz", "fea0fd2d87c54dbc7078d0f878289f404bd4d6eea6e7444a77835d1537ab88eb"),
+    ("Darwin", False): ("piper_macos_x64.tar.gz", "ced85c0a3df13945b1e623b878a48fdc2854d5c485b4b67f62857cf551deaf8b"),
+    ("Darwin", True): ("piper_macos_aarch64.tar.gz", "6b1eb03b3735946cb35216e063e7eebcc33a6bbf5dd96ec0217959bf1cdcb0cc"),
+    ("Windows", False): ("piper_windows_amd64.zip", "f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea"),
+}
+PIPER_BUILDS["Windows", True] = PIPER_BUILDS["Windows", False]      # Windows on ARM runs x64 programs
+
+
+def _piper_build():
     machine = platform.machine().lower()
-    base = "https://github.com/rhasspy/piper/releases/latest/download/"
-    if sys_platform == "Linux":
-        if "arm" in machine or "aarch" in machine:
-            return base + "piper_linux_aarch64.tar.gz"
-        return base + "piper_linux_x86_64.tar.gz"
-    elif sys_platform == "Darwin":
-        return base + "piper_macos_x64.tar.gz"
-    elif sys_platform == "Windows":
-        return base + "piper_windows_amd64.zip"
-    raise RuntimeError(f"Unsupported platform: {sys_platform}")
+    build = PIPER_BUILDS.get((platform.system(), "arm" in machine or "aarch" in machine))
+    if build is None:
+        raise RuntimeError(f"Unsupported platform: {platform.system()}")
+    return build
 
 
 def install_piper(progress_cb: Callable[[str, int], None], user_data_dir: str = "") -> None:
-    import tarfile
-    import zipfile
-
-    bin_dir = os.path.join(user_data_dir or os.path.expanduser("~/.papyrus"), "bin")
-    os.makedirs(bin_dir, exist_ok=True)
-
-    url = _piper_release_url()
-    archive_path = os.path.join(bin_dir, "piper_archive")
+    filename, sha256 = _piper_build()
+    target = _piper_dir(user_data_dir)
+    archive_path = os.path.join(os.path.dirname(target), filename)
 
     progress_cb("Downloading Piper TTS...", 5)
-    _download_file(url, archive_path, lambda msg, pct: progress_cb(msg, 5 + int(pct * 0.8)))
-
-    progress_cb("Extracting Piper...", 85)
-    if url.endswith(".zip"):
-        with zipfile.ZipFile(archive_path, "r") as zf:
-            for member in zf.namelist():
-                fname = os.path.basename(member)
-                if fname in ("piper", "piper.exe"):
-                    dest = os.path.join(bin_dir, fname)
-                    with zf.open(member) as src, open(dest, "wb") as out:
-                        out.write(src.read())
-                    if platform.system() != "Windows":
-                        os.chmod(dest, 0o755)
-                    break
-    else:
-        with tarfile.open(archive_path, "r:gz") as tf:
-            for member in tf.getmembers():
-                fname = os.path.basename(member.name)
-                if fname in ("piper", "piper.exe"):
-                    extracted = tf.extractfile(member)
-                    if extracted:
-                        dest = os.path.join(bin_dir, fname)
-                        with open(dest, "wb") as out:
-                            out.write(extracted.read())
-                        if platform.system() != "Windows":
-                            os.chmod(dest, 0o755)
-                    break
-
-    os.remove(archive_path)
+    download_file(PIPER_RELEASE + filename, archive_path,
+                  lambda msg, pct: progress_cb(msg, 5 + int(pct * 0.8)), sha256=sha256)
+    try:
+        progress_cb("Extracting Piper...", 85)
+        extract_program(archive_path, target)
+    finally:
+        os.remove(archive_path)
+    program = os.path.join(target, executable_name("piper"))
+    if not os.path.isfile(program):
+        raise RuntimeError("The Piper download does not contain the program.")
+    if platform.system() != "Windows":
+        os.chmod(program, 0o755)
     progress_cb("Piper TTS installed.", 100)
 
 
 def uninstall_piper(progress_cb: Callable[[str, int], None], user_data_dir: str = "") -> None:
-    cmd = get_piper_binary(user_data_dir)
-    if cmd and os.path.exists(cmd):
-        os.remove(cmd)
+    """Remove the copy Papyrus installed. A Piper installed another way is left alone."""
+    shutil.rmtree(_piper_dir(user_data_dir), ignore_errors=True)
     progress_cb("Piper removed.", 100)
 
 
@@ -227,24 +201,31 @@ def uninstall_piper(progress_cb: Callable[[str, int], None], user_data_dir: str 
 # ---------------------------------------------------------------------------
 
 def _voices_dir(user_data_dir: str = "") -> str:
-    base = user_data_dir or os.path.expanduser("~/.papyrus")
-    return os.path.join(base, "tts")
+    return os.path.join(user_data_dir or app_paths.user_data_dir(), "tts")
 
 
-def _all_voice_search_dirs(user_data_dir: str = "") -> List[str]:
-    """Return all directories to scan for installed .onnx voice files."""
-    dirs = [_voices_dir(user_data_dir)]
-    # Legacy: models/ directory next to the running app (original location)
-    legacy = os.path.join(os.getcwd(), "models")
-    if os.path.isdir(legacy) and legacy not in dirs:
-        dirs.append(legacy)
-    return dirs
+def voice_search_dirs(user_data_dir: str = "") -> List[str]:
+    """Every folder that may hold voices: where they are saved now, then earlier locations."""
+    dirs = [_voices_dir(user_data_dir), os.path.join(os.path.expanduser("~"), ".papyrus", "tts"),
+            app_paths.resource("models"), os.path.join(os.getcwd(), "models")]
+    unique = {os.path.normcase(os.path.abspath(d)): d for d in reversed(dirs) if os.path.isdir(d)}
+    return [d for d in dirs if unique.get(os.path.normcase(os.path.abspath(d))) is d]
+
+
+def find_voice(voice_file: str, user_data_dir: str = "") -> str:
+    """Full path of a voice given its path or file name; "" when it is not installed."""
+    if os.path.isabs(voice_file):
+        return voice_file if os.path.isfile(voice_file) else ""
+    for folder in voice_search_dirs(user_data_dir):
+        if os.path.isfile(os.path.join(folder, voice_file)):
+            return os.path.join(folder, voice_file)
+    return ""
 
 
 def list_installed_voices(user_data_dir: str = "") -> List[VoiceInfo]:
     seen: set = set()
     results: List[VoiceInfo] = []
-    for directory in _all_voice_search_dirs(user_data_dir):
+    for directory in voice_search_dirs(user_data_dir):
         if not os.path.isdir(directory):
             continue
         for fname in os.listdir(directory):
@@ -284,7 +265,7 @@ def pull_voice(voice_id: str, progress_cb: Callable[[str, int], None], user_data
         dest = os.path.join(vd, fname)
         if not os.path.exists(dest):
             progress_cb(f"Downloading {fname}...", i * 50)
-            _download_file(url, dest, lambda msg, pct: progress_cb(msg, i * 50 + pct // 2))
+            download_file(url, dest, lambda msg, pct: progress_cb(msg, i * 50 + pct // 2))
 
     progress_cb(f"{voice.name} ready.", 100)
 
@@ -295,21 +276,3 @@ def remove_voice(voice_id: str, user_data_dir: str = "") -> None:
         path = os.path.join(vd, fname)
         if os.path.exists(path):
             os.remove(path)
-
-
-# ---------------------------------------------------------------------------
-# Shared download helper
-# ---------------------------------------------------------------------------
-
-def _download_file(url: str, dest: str, progress_cb: Callable[[str, int], None]) -> None:
-    os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
-    with requests.get(url, stream=True, timeout=(30, 3600)) as r:
-        r.raise_for_status()
-        total = int(r.headers.get("content-length", 0))
-        downloaded = 0
-        with open(dest, "wb") as f:
-            for chunk in r.iter_content(chunk_size=65536):
-                f.write(chunk)
-                downloaded += len(chunk)
-                pct = int((downloaded / total) * 100) if total else 0
-                progress_cb(f"Downloading... {downloaded // (1024*1024)} MB", pct)

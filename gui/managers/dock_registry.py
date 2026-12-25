@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
     QDockWidget, QWidget, QVBoxLayout, QLabel, QPushButton,
 )
 from gui.managers.dock_manager import DockDefinition
+from gui.utils.window_fit import fit_dock
 
 
 def register_default_docks(dock_manager, window_ref):
@@ -15,37 +16,38 @@ def register_default_docks(dock_manager, window_ref):
         return UnifiedResearchDock(w.app_context, w)
 
     def make_workspace(w):
-        dock = QDockWidget("🧠 Workspace", w)
+        dock = QDockWidget("Workspace", w)
         from gui.workspace.workspace_view import WorkspaceView
         dock.setWidget(WorkspaceView(w.app_context))
         return dock
 
     def make_notes(w):
-        dock = QDockWidget("📝 Notes List", w)
+        dock = QDockWidget("Notes List", w)
         from gui.docks.notes_dock import NotesTab
         dock.setWidget(NotesTab(w.app_context))
         return dock
 
     def make_intelligence(w):
-        dock = QDockWidget("🧠 Intelligence", w)
+        dock = QDockWidget("Intelligence", w)
         from gui.docks.intelligence_dock import IntelligenceDockWidget
         dock.setWidget(IntelligenceDockWidget(w.app_context, dock))
         return dock
 
     def make_dict(w):
-        dock = QDockWidget("📖 Dictionary", w)
+        dock = QDockWidget("Dictionary", w)
         from gui.docks.dictionary_dock import DictionaryTab
         dock.setWidget(DictionaryTab(w.dictionary_manager, w))
         return dock
 
     def make_essay(w):
-        dock = QDockWidget("📝 Essay Writer", w)
+        dock = QDockWidget("Essay Writer", w)
         def build():
             from gui.docks.essay_dock import EssayTab
             from gui.components.todo_add_points import attach_essay_todo
             tab = EssayTab(w.project_manager)
             attach_essay_todo(tab, w.app_context)
             dock.setWidget(tab)
+            fit_dock(dock)
         if getattr(getattr(w, "layout_manager", None), "_restoring_layout", False):
             _defer_heavy_dock(dock, "Essay Writer", build)
         else:
@@ -53,25 +55,25 @@ def register_default_docks(dock_manager, window_ref):
         return dock
 
     def make_citations(w):
-        dock = QDockWidget("📚 Citation Manager", w)
+        dock = QDockWidget("Citation Manager", w)
         from gui.docks.citation_dock import CitationDock
         dock.setWidget(CitationDock(getattr(w, "app_context", None)))
         return dock
 
     def make_ocr(w):
-        dock = QDockWidget("👁️ OCR Scanner", w)
+        dock = QDockWidget("OCR Scanner", w)
         from gui.docks.ocr_dock import OCRTab
         dock.setWidget(OCRTab(w.app_context))
         return dock
 
     def make_audio(w):
-        dock = QDockWidget("🔊 Audio (TTS)", w)
+        dock = QDockWidget("Audio (TTS)", w)
         from gui.docks.tts_dock import TTSTab
         dock.setWidget(TTSTab())
         return dock
 
     def make_slides(w):
-        dock = QDockWidget("📊 Slideshow Maker", w)
+        dock = QDockWidget("Slideshow Maker", w)
         from gui.docks.slideshow_dock import SlideshowTab
         dock.setWidget(SlideshowTab(w.project_manager))
         return dock
@@ -83,19 +85,19 @@ def register_default_docks(dock_manager, window_ref):
         return dock
 
     def make_scratchpad(w):
-        dock = QDockWidget("✍️ Scratchpad", w)
+        dock = QDockWidget("Scratchpad", w)
         from gui.docks.scratchpad_dock import ScratchpadWidget
         dock.setWidget(ScratchpadWidget(w.app_context, dock))
         return dock
 
     def make_todo(w):
-        dock = QDockWidget("☑ To-do", w)
+        dock = QDockWidget("To-do", w)
         from gui.docks.todo.todo_dock import TodoWidget
         dock.setWidget(TodoWidget(w.app_context, dock))
         return dock
 
     def make_walkthrough(w):
-        dock = QDockWidget("🧭 Research Walkthrough", w)
+        dock = QDockWidget("Research Walkthrough", w)
         from gui.help.walkthrough_panel import ResearchWalkthroughPanel
         from gui.components.todo_add_points import attach_walkthrough_plan
         panel = ResearchWalkthroughPanel(w.app_context, dock)

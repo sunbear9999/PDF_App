@@ -1,3 +1,7 @@
+// Part of OpenDeck 2.1.3 by Chris Glaske (https://github.com/chrisglaske/opendeck), AGPL-3.0.
+// Changed for Papyrus: 2026-12-24 (exported files carry their fonts, icons and styles).
+// See MODIFICATIONS.md.
+
 // ==========================================
 // 8. EXPORT ENGINES (HTML, PDF) & PRESENTER VIEW
 // ==========================================
@@ -273,17 +277,7 @@ function getCompiledHTML(isPDF = false) {
         }
     ` : '';
 
-    let fontImport = "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap";
-
-    if (globalSettings.font.includes('Roboto')) fontImport = "https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap";
-    else if (globalSettings.font.includes('Space Grotesk')) fontImport = "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&display=swap";
-    else if (globalSettings.font.includes('Playfair')) fontImport = "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&display=swap";
-
-    // Inject custom font URL if it exists in the saved list
-    if (globalSettings.savedFonts) {
-        let match = globalSettings.savedFonts.find(f => f.family === globalSettings.font);
-        if (match) fontImport = match.url;
-    }
+    const embeddedAssets = offlineHead(globalSettings.font, slidePayload + notesData + (globalSettings.headerText || ''));
 
     // The output string utilizes BroadcastChannel for pristine cross-tab communication
     return `<!DOCTYPE html>
@@ -292,10 +286,7 @@ function getCompiledHTML(isPDF = false) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${escapeHtml(globalSettings.headerText)}</title>
-<script src="https://cdn.tailwindcss.com"><\/script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link href="${fontImport}" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+${embeddedAssets}
 <style>
 :root { --bg-dark: #000000; --accent-color: ${globalSettings.theme}; --global-font: ${globalSettings.font}; }
 * { box-sizing: border-box; }
@@ -1408,7 +1399,7 @@ function exportPresentation() {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 // Explicitly expose to window

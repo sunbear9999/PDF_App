@@ -7,6 +7,7 @@ import uuid
 from typing import Dict, Iterable, List, Optional
 
 from core.db.base_db import BaseDB
+from core.utils.file_ops import display_name
 from core.models.ontology_model import (
     EntityModel,
     EntityType,
@@ -92,7 +93,7 @@ class GraphDB(BaseDB):
         })
         props.update(properties)
         entity = EntityModel(
-            id=existing.id if existing else self._source_entity_id(pdf_path),
+            id=existing.id if existing else self._new_source_entity_id(pdf_path),
             entity_type=EntityType.SOURCE.value,
             origin_id=pdf_path,
             properties=props,
@@ -717,11 +718,16 @@ class GraphDB(BaseDB):
         view = self.get_view(view_id)
         return view.name if view else ("Main Board" if str(view_id) == "1" else f"Board {view_id}")
 
+    def _new_source_entity_id(self, pdf_path: str) -> str:
+        """Usually derived from the path; random when a renamed or moved source already owns that id."""
+        entity_id = self._source_entity_id(pdf_path)
+        return f"source:{uuid.uuid4()}" if self.get_entity(entity_id) else entity_id
+
     def _source_entity_id(self, pdf_path: str) -> str:
         return f"source:{uuid.uuid5(uuid.NAMESPACE_URL, pdf_path or '')}"
 
     def _basename(self, path: str) -> str:
-        return path.rstrip("/").split("/")[-1] if path else ""
+        return display_name(path)
 
     def _rewrite_source_path_references(self, old_path: str, new_path: str, source_id: str):
         cursor = self._conn.cursor()

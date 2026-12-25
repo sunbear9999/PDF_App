@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable
+from typing import Callable, Optional
 
 
 @dataclass(frozen=True)
@@ -14,3 +14,5 @@ class PackCategoryHandler:
     write: Callable
     preview: Callable
     apply: Callable
+    # items -> ids of those that would overwrite something different; None when nothing can clash
+    conflicts: Optional[Callable] = None

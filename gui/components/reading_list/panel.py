@@ -23,6 +23,7 @@ from gui.components.reading_list.concept_boxes import ConceptBoxes
 from gui.components.reading_list.filters import ReadingListFilters
 from gui.components.reading_list.todo_requests import (list_todo_request, range_todo_request,  # noqa: F401
                                                        source_todo_request)
+from gui.icons import with_icon
 
 MOUNT = "toolbar:intelligence:reading_list"
 NO_MODEL = "Set up the embedding model in AI Setup to match any passage by meaning."
@@ -83,7 +84,7 @@ class ReadingListPanel(QWidget):
         row = FlowLayout()                     # button rows wrap in a narrow dock
         for attr, identity, label, method in (
                 ("add_button", "add_concept", "+ Concept", self.add_concept),
-                ("focus_button", "load_focuses", "Load ★ focuses", self.load_focuses)):
+                ("focus_button", "load_focuses", "Load focuses", self.load_focuses)):
             row.addWidget(self._button(attr, identity, label, method))
         layout.addLayout(row)
         self.filters = ReadingListFilters(self)
@@ -93,7 +94,7 @@ class ReadingListPanel(QWidget):
                 ("run_button", "run", "Build list", self.run), ("cancel_button", "cancel", "Cancel", self.cancel),
                 ("save_button", "save", "Save…", self.save), ("open_button", "open", "Open saved…", self.open_saved),
                 ("clear_button", "clear", "Clear", self.clear),
-                ("todo_list_button", "add_list", "☐ List to To-do", self.add_list_to_todo)):
+                ("todo_list_button", "add_list", "List to To-do", self.add_list_to_todo)):
             actions.addWidget(self._button(attr, identity, label, method))
         bind_artifact_action(self.ctx, self, "intelligence.reading_list.add_to_find", "Add Source to To-do",
                              self.add_focused_to_find, MOUNT)
@@ -144,7 +145,7 @@ class ReadingListPanel(QWidget):
     # ------------------------------------------------------------- commands
     def add_concept(self) -> None:
         if self.boxes.add_row() is None:
-            self.status.setText("At most 12 concepts at once.")
+            with_icon(self.status, "", "At most 12 concepts at once.")
 
     def load_focuses(self) -> None:
         self._runners["store"].start("focus_terms")
@@ -157,11 +158,11 @@ class ReadingListPanel(QWidget):
     def run(self) -> None:
         request = self.request()
         if not request["terms"]:
-            self.status.setText("Add at least one concept first.")
+            with_icon(self.status, "", "Add at least one concept first.")
             return
         self._saved_meta = ("", "")
         self._runners["build"].start("build", request=request)
-        self.status.setText("Building the reading list…")
+        with_icon(self.status, "", "Building the reading list…")
         self.run_button.setEnabled(False)
         self.cancel_button.setEnabled(True)
 
@@ -177,7 +178,7 @@ class ReadingListPanel(QWidget):
         self.save_button.setEnabled(False)
         self.todo_list_button.setEnabled(False)
         self._saved_meta = ("", "")
-        self.status.setText("")
+        with_icon(self.status, "", "")
 
     def save(self) -> None:
         if not self.result:
@@ -211,12 +212,12 @@ class ReadingListPanel(QWidget):
         if isinstance(card, RangeCard):
             self._add_range(card.data)
         else:
-            self.status.setText("Select a reading range first.")
+            with_icon(self.status, "", "Select a reading range first.")
 
     def add_list_to_todo(self, interactive: bool = False) -> None:
         """The whole list as one to-do with its ranges and sources under it; adding it again offers the new ones."""
         if not self.result:
-            self.status.setText("Build a reading list first.")
+            with_icon(self.status, "", "Build a reading list first.")
             return
         from PySide6.QtWidgets import QApplication
         shift = bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier)
@@ -228,7 +229,7 @@ class ReadingListPanel(QWidget):
         if isinstance(card, SourceCard):
             self._add_to_find(card.data)
         else:
-            self.status.setText("Select a recommended source first.")
+            with_icon(self.status, "", "Select a recommended source first.")
 
     # -------------------------------------------------------------- results
     def _build_done(self, _operation: str) -> None:
@@ -283,24 +284,24 @@ class ReadingListPanel(QWidget):
         if operation == "focus_terms":
             if result:
                 self.boxes.set_terms(result)
-                self.status.setText(f"Loaded {len(result)} research focus(es).")
+                with_icon(self.status, "", f"Loaded {len(result)} research focus(es).")
             else:
-                self.status.setText("No research focuses yet: star entities in People & Places, or use ★ beside a concept.")
+                with_icon(self.status, "", "No research focuses yet: star entities in People & Places, or use ★ beside a concept.")
         elif operation == "list_saved":
             self._saved_token = (result or {}).get("token", "")
             self._show_saved_menu((result or {}).get("lists") or [])
         elif operation == "open_saved":
             self._show_saved(result or {})
         elif operation == "save_list":
-            self.status.setText(f"Saved “{(result or {}).get('name', '')}”.")
+            with_icon(self.status, "", f"Saved “{(result or {}).get('name', '')}”.")
             self._saved_meta = ((result or {}).get("id", ""), (result or {}).get("name", ""))
             self._saved_token = ""
         elif operation == "delete_saved":
-            self.status.setText("Deleted the saved list.")
+            with_icon(self.status, "", "Deleted the saved list.")
 
     def _show_saved_menu(self, lists) -> None:
         if not lists:
-            self.status.setText("No saved reading lists yet.")
+            with_icon(self.status, "", "No saved reading lists yet.")
             return
         menu = QMenu(self)
         for item in lists:
@@ -341,7 +342,7 @@ class ReadingListPanel(QWidget):
         self.save_button.setEnabled(True)
         self.todo_list_button.setEnabled(bool(result))
         self._saved_meta = (item.get("id", ""), item.get("name", ""))
-        self.status.setText(f"Opened “{item.get('name', '')}” (saved {item.get('saved_at', '')}).")
+        with_icon(self.status, "", f"Opened “{item.get('name', '')}” (saved {item.get('saved_at', '')}).")
 
     # ------------------------------------------------------- focus and pads
     def _star(self, text: str) -> None:
@@ -357,7 +358,7 @@ class ReadingListPanel(QWidget):
         result, self._runners["focus"].result = self._runners["focus"].result or {}, None
         extra = " It is now a Concept entity; its mentions appear once its sources are reprocessed." \
             if result.get("declared") else ""
-        self.status.setText(f"★ “{result.get('label', '')}” is now a research focus.{extra}")
+        with_icon(self.status, "focus", f"“{result.get('label', '')}” is now a research focus.{extra}")
 
     def _add_to_find(self, rec: Dict[str, Any], interactive: bool = False) -> None:
         """Add a recommended work to the To-do list (Sources to find); the toast says where."""
@@ -371,14 +372,14 @@ class ReadingListPanel(QWidget):
     def _send(self, request: Dict[str, Any], interactive: bool) -> None:
         from gui.components.todo_add import add_to_todo
         if not add_to_todo(self.ctx, request, interactive=interactive, parent=self):
-            self.status.setText("Open a project to keep a To-do list.")
+            with_icon(self.status, "", "Open a project to keep a To-do list.")
 
     # ------------------------------------------------------------- plumbing
     def _failed(self, error: str) -> None:
         self._idle("Cancelled." if "cancelled" in str(error).lower() else f"Could not finish: {error}")
 
     def _idle(self, message: str) -> None:
-        self.status.setText(message)
+        with_icon(self.status, "", message)
         self.run_button.setEnabled(True)
         self.cancel_button.setEnabled(False)
 

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QPushButton
 
 from gui.workspace import argument_focus
 from gui.workspace.connect_tool import ConnectTool
+from gui.icons import with_icon
 
 
 class BoardTools:
@@ -49,7 +50,7 @@ def install(view, layout, button_style: str) -> BoardTools:
     from gui.components.artifact_actions import bind_artifact_action
     tools = BoardTools.for_view(view)
     ctx = getattr(view, "_ctx", None)
-    connect = QPushButton("🔗 Connect")
+    connect = with_icon(QPushButton("Connect"), "link")
     connect.setCheckable(True)
     connect.setStyleSheet(button_style)
     connect.clicked.connect(lambda _=False: tools.connect.set_enabled(connect.isChecked()))
@@ -57,7 +58,7 @@ def install(view, layout, button_style: str) -> BoardTools:
                          "toolbar:workspace", widget=connect)
     tools.connect.button = connect
     layout.addWidget(connect)
-    health = QPushButton("🩺 Health")
+    health = with_icon(QPushButton("Health"), "health")
     health.setStyleSheet(button_style)
     health.clicked.connect(lambda _=False: tools.open_health())
     bind_artifact_action(ctx, view, "workspace.board_health", "Board Health", tools.open_health,

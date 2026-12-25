@@ -1,7 +1,6 @@
 # core/papyrus_core.py
 import json
 import os
-import sys
 from core.events.event_bus import EventBus
 from core.engine.process_manager import ProcessRegistry
 from core.project_manager import ProjectManager
@@ -54,6 +53,7 @@ from core.backends.llamacpp_backend import make_llamacpp_backend_spec
 from core.services.data.data_dock_service import DataDockService
 from core.services.document.video_transcription_service import VideoTranscriptionService
 from core.services.content.deterministic_extractor_service import DeterministicExtractorService
+from core.evaluation.journal_data import FOLDER as JOURNAL_FOLDER, JournalData
 from core.services.document.source_evaluation_service import SourceEvaluationService
 from core.services.ai.ai_setup_service import AISetupService
 from core.services.project.media_asset_service import MediaAssetService
@@ -88,12 +88,10 @@ from core.services.intelligence.intelligence_scheduler import IntelligenceSchedu
 from core.services.intelligence.model_role_service import ModelRoleService
 from core.services.intelligence.processing_policy_service import ProcessingPolicyService
 from core.services.intelligence.source_intelligence_service import SourceIntelligenceService
+from core.utils import app_paths
 
 def get_resource_path(relative_path):
-    if hasattr(sys, '_MEIPASS'):
-        return os.path.join(sys._MEIPASS, relative_path)
-    root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-    return os.path.join(root_dir, relative_path)
+    return app_paths.resource(relative_path)
 
 class PapyrusCore:
     """The headless engine of the application. Plugins interact with this, not the GUI."""
@@ -117,7 +115,7 @@ class PapyrusCore:
         self.source_format_registry.register(SourceFormatSpec(
             source_type="pdf", label="PDF Document", category="document",
             extensions=[".pdf"], mime_types=["application/pdf"],
-            parser_provider_id="pymupdf_layout", icon="📄", priority=10,
+            parser_provider_id="pymupdf_layout", icon="document", priority=10,
         ))
         self.source_format_registry.register(SourceFormatSpec(
             source_type="video", label="Video", category="video",
@@ -125,12 +123,12 @@ class PapyrusCore:
                 ".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v",
                 ".wmv", ".flv", ".mpg", ".mpeg", ".3gp", ".ogv", ".ts",
             ],
-            icon="🎬", priority=10,
+            icon="video", priority=10,
         ))
         self.source_format_registry.register(SourceFormatSpec(
             source_type="audio", label="Audio", category="audio",
             extensions=[".mp3", ".wav", ".m4a", ".flac", ".ogg", ".aac", ".wma", ".opus"],
-            icon="🎧", priority=10,
+            icon="audio", priority=10,
         ))
 
         self.project_manager = ProjectManager()
@@ -163,7 +161,6 @@ class PapyrusCore:
         register_builtin_widgets(self.widget_registry, self.prompt_manager)
 
         self.dictionary_manager = DictionaryManager(user_data_dir)
-        self._ensure_default_dictionary()
         self.citation_manager = CitationManager(self.project_manager)
 
         # 2. Registries
@@ -220,41 +217,41 @@ class PapyrusCore:
             extensions=[".docx"],
             mime_types=["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
             parser_provider_id=DocxParser.provider_id, is_available=DocxParser.is_available,
-            icon="📝",
+            icon="note",
         ))
         self.source_format_registry.register(SourceFormatSpec(
             source_type="epub", label="EPUB Book", category="document",
             extensions=[".epub"], mime_types=["application/epub+zip"],
             parser_provider_id=EpubParser.provider_id, is_available=EpubParser.is_available,
-            icon="📚",
+            icon="books",
         ))
         self.source_format_registry.register(SourceFormatSpec(
             source_type="txt", label="Text File", category="document",
             extensions=[".txt"], mime_types=["text/plain"],
-            parser_provider_id=_plaintext_parser.provider_id, icon="📄",
+            parser_provider_id=_plaintext_parser.provider_id, icon="document",
         ))
         self.source_format_registry.register(SourceFormatSpec(
             source_type="md", label="Markdown", category="document",
             extensions=[".md", ".markdown"], mime_types=["text/markdown"],
-            parser_provider_id=_plaintext_parser.provider_id, icon="📄",
+            parser_provider_id=_plaintext_parser.provider_id, icon="document",
         ))
         self.source_format_registry.register(SourceFormatSpec(
             source_type="html", label="HTML Document", category="document",
             extensions=[".html", ".htm"], mime_types=["text/html"],
             parser_provider_id=HtmlParser.provider_id, is_available=HtmlParser.is_available,
-            icon="🌐",
+            icon="globe",
         ))
         self.source_format_registry.register(SourceFormatSpec(
             source_type="rtf", label="Rich Text Document", category="document",
             extensions=[".rtf"], mime_types=["application/rtf"],
             parser_provider_id=RtfParser.provider_id, is_available=RtfParser.is_available,
-            icon="📄",
+            icon="document",
         ))
         self.source_format_registry.register(SourceFormatSpec(
             source_type="doc", label="Legacy Word Document (.doc)", category="document",
             extensions=[".doc"], mime_types=["application/msword"],
             parser_provider_id=LegacyDocParser.provider_id, is_available=LegacyDocParser.is_available,
-            unavailable_reason=LegacyDocParser.unavailable_reason, icon="📄",
+            unavailable_reason=LegacyDocParser.unavailable_reason, icon="document",
         ))
 
         # CSV/TSV/XLSX — data formats. Loaded via DataProviderRegistry's
@@ -280,19 +277,19 @@ class PapyrusCore:
         self.source_format_registry.register(SourceFormatSpec(
             source_type="csv", label="CSV File", category="data",
             extensions=[".csv"], mime_types=["text/csv"],
-            data_loader_id=_csv_loader.loader_id, icon="📊",
+            data_loader_id=_csv_loader.loader_id, icon="chart",
         ))
         self.source_format_registry.register(SourceFormatSpec(
             source_type="tsv", label="TSV File", category="data",
             extensions=[".tsv"], mime_types=["text/tab-separated-values"],
-            data_loader_id=_csv_loader.loader_id, icon="📊",
+            data_loader_id=_csv_loader.loader_id, icon="chart",
         ))
         self.source_format_registry.register(SourceFormatSpec(
             source_type="xlsx", label="Excel Workbook", category="data",
             extensions=[".xlsx"],
             mime_types=["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
             data_loader_id=_xlsx_loader.loader_id, is_available=XlsxLoaderService.is_available,
-            icon="📊",
+            icon="chart",
         ))
 
         # Images — OCR-backed (Tesseract), word-level bboxes so highlights
@@ -309,7 +306,7 @@ class PapyrusCore:
             mime_types=["image/png", "image/jpeg", "image/tiff", "image/bmp", "image/webp"],
             parser_provider_id=_image_ocr_parser.provider_id, is_available=ImageOcrParser.is_available,
             unavailable_reason="Image OCR requires pytesseract and the Tesseract binary installed",
-            icon="🖼️",
+            icon="image",
         ))
 
         # Phase 2: language + entity + date services
@@ -360,6 +357,8 @@ class PapyrusCore:
         # 3. Headless App Services
         self.embedding_service = EmbeddingService(self.llm_manager, self.project_manager)
         self.project_app_service = ProjectAppService(self.project_manager, self.llm_manager)
+        from core.services.project.source_relink_service import SourceRelinkService
+        self.source_relink_service = SourceRelinkService(self.project_manager, self.bus)
         self.document_app_service = DocumentAppService(self.project_manager)
         self.source_import_service = SourceImportService(
             self.project_manager,
@@ -371,6 +370,8 @@ class PapyrusCore:
             self.project_manager, memory_manager=self.memory_manager_service,
             process_registry=self.process_registry)
         self.dictionary_app_service = DictionaryAppService(self.dictionary_manager)
+        self.dictionary_app_service.install_default(
+            get_resource_path(os.path.join("assets", "dictionary", "english.json")), "English (Open English WordNet)")
         self.citation_app_service = CitationAppService(self.project_manager, self.citation_manager)
         self.notes_app_service = NotesAppService(self.project_manager)
         self.tag_app_service = TagAppService(self.project_manager)
@@ -460,6 +461,10 @@ class PapyrusCore:
         self.model_dependency_service.register_reload_callback(
             "cross_encoder", self.cross_encoder_reranker.reload
         )
+        # App-wide research-methods library (not project sources); None when it cannot be opened.
+        from core.services.methodology import factory as methodology
+        self.methodology_service, self.methodology_error = methodology.build(
+            self, _section_extractor, get_resource_path(os.path.join("assets", "methodology")))
         self.hybrid_retrieval_service = HybridRetrievalService(
             project_manager=self.project_manager,
             llm_manager=self.llm_manager,
@@ -604,9 +609,10 @@ class PapyrusCore:
         self.citation_app_service.set_document_extraction_service(
             self.document_extraction_service
         )
-        _metrics_db = get_resource_path(os.path.join("assets", "metrics.db"))
+        self.journal_data = JournalData(os.path.join(self.user_data_dir, JOURNAL_FOLDER),
+                                        get_resource_path(os.path.join("assets", JOURNAL_FOLDER)))
         self.source_evaluation_service = SourceEvaluationService(
-            self.project_manager, _metrics_db, self.citation_manager
+            self.project_manager, self.journal_data, self.citation_manager
         )
         self.video_transcription_service = VideoTranscriptionService(
             self.project_manager, self.llm_manager, memory_manager=self.memory_manager_service)
@@ -747,6 +753,7 @@ class PapyrusCore:
             context_packing_service=self.context_packing_service,
             model_role_service=self.model_role_service,
             source_intelligence_service=self.source_intelligence_service,
+            methodology_service=self.methodology_service,
             event_bus=self.bus,
         )
         self.research_agent_service = ResearchAgentService(
@@ -810,6 +817,9 @@ class PapyrusCore:
         self.pack_contributor_registry.register(ResearchFocusPack(self.research_focus_service), "papyrus.core")
         from core.services.todo.template_service import PACK_CATEGORY as TODO_TEMPLATES
         self.pack_service.register_category_handler(TODO_TEMPLATES, self.todo_template_service.pack_handler())
+        if self.methodology_service is not None:
+            from core.services.methodology.pack import PACK_CATEGORY as METHODOLOGY_PROFILES
+            self.pack_service.register_category_handler(METHODOLOGY_PROFILES, self.methodology_service.pack_handler())
 
         # Discover and register external plugins
         # Everything that holds memory is visible to (and releasable by) one owner.
@@ -871,11 +881,3 @@ class PapyrusCore:
             finally:
                 api._cleanup()
         self._loaded_plugins.clear()
-
-    def _ensure_default_dictionary(self):
-        """Silently provisions the default dictionary on first launch."""
-        if not self.dictionary_manager.get_available_dictionaries():
-            default_dict_path = get_resource_path(os.path.join("assets", "default_english.json"))
-            if os.path.exists(default_dict_path):
-                print("[System] First launch detected. Building default dictionary...")
-                self.dictionary_manager.import_json(default_dict_path, "Default English")

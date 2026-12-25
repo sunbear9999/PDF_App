@@ -17,6 +17,8 @@ from gui.components.document_source_tree import (
     DocumentSourceTree, DocumentTreeItem, tag_folder_icon,
 )
 from gui.components.tag_tree import build_tag_folders
+from gui.icons import with_icon, with_spec
+from gui.utils.window_fit import fit_to_screen
 
 
 class _SourceRemovalWorker(QThread):
@@ -139,7 +141,7 @@ class DocumentExplorer(QWidget):
     def _icon_for_source_type(self, source_type: str) -> str:
         registry = getattr(self._ctx, "source_format_registry", None)
         spec = registry.get(source_type) if registry else None
-        return spec.icon if spec else "📄"
+        return spec.icon if spec else "document"
 
     def _file_dialog_filter(self) -> str:
         """Build the Open Files filter string from every registered source
@@ -267,7 +269,7 @@ class DocumentExplorer(QWidget):
 
     def _add_source_item(self, parent, source):
         icon = self._icon_for_source_type(source["source_type"])
-        item = DocumentTreeItem(parent, [f"{icon} {source['title']}"])
+        item = with_icon(DocumentTreeItem(parent, [source["title"]]), icon)
         tag_names = [tag.get("name", "") for tag in source.get("tags", []) if tag.get("name")]
         if tag_names:
             item.setToolTip(0, "Tags: " + ", ".join(tag_names))
@@ -338,7 +340,7 @@ class DocumentExplorer(QWidget):
 
         # BATCH MODE
         if len(selected_items) > 1:
-            mass_tag_menu = menu.addMenu(f"🏷️ Mass Assign Tag to {len(selected_items)} Docs")
+            mass_tag_menu = with_icon(menu.addMenu(f"Mass Assign Tag to {len(selected_items)} Docs"), "tag")
             tags = self.pm.get_all_tags()
             if not tags: mass_tag_menu.addAction("No tags created yet").setEnabled(False)
             else:
@@ -354,15 +356,15 @@ class DocumentExplorer(QWidget):
         else:
             doc_path = item_at_pos.data(self.PATH_ROLE)
             source_type = item_at_pos.data(self.SOURCE_TYPE_ROLE) or "pdf"
-            manage_tags_action = menu.addAction("🏷️ Manage Tags for This Document")
+            manage_tags_action = with_icon(menu.addAction("Manage Tags for This Document"), "tag")
             menu.addSeparator()
             intelligence_actions = self._add_intelligence_menu(menu, doc_path)
-            metrics_action = menu.addAction("📊 View Source Metrics")
-            workspace_action = menu.addAction("📌 Add to Workspace")
+            metrics_action = with_icon(menu.addAction("View Source Metrics"), "chart")
+            workspace_action = with_icon(menu.addAction("Add to Workspace"), "pin")
             menu.addSeparator()
-            rename_action = menu.addAction("✏️ Rename Source")
-            remove_action = menu.addAction("🗑️ Remove Source from Project")
-            extract_action = menu.addAction("✂️ Extract Pages to New PDF") if source_type == "pdf" else None
+            rename_action = with_icon(menu.addAction("Rename Source"), "edit")
+            remove_action = with_icon(menu.addAction("Remove Source from Project"), "delete")
+            extract_action = with_icon(menu.addAction("Extract Pages to New PDF"), "cut") if source_type == "pdf" else None
             if source_type in {"video", "audio"}:
                 self.export_actions.append_to_menu(menu, (doc_path, item_at_pos.data(self.SOURCE_ID_ROLE), source_type))
             self._inject_plugin_doc_items(menu, [doc_path])
@@ -422,7 +424,7 @@ class DocumentExplorer(QWidget):
     def _add_intelligence_menu(self, menu: QMenu, doc_path: str) -> dict:
         svc = getattr(self._ctx, "source_intelligence_service", None)
         actions = {}
-        intel_menu = menu.addMenu("🧠 Intelligence")
+        intel_menu = with_icon(menu.addMenu("Intelligence"), "brain")
         if not svc:
             intel_menu.addAction("Intelligence service unavailable").setEnabled(False)
             return actions
@@ -518,8 +520,7 @@ class DocumentExplorer(QWidget):
         for spec in specs:
             if spec.separator_before:
                 menu.addSeparator()
-            label = f"{spec.icon} {spec.label}".strip() if spec.icon else spec.label
-            action = menu.addAction(label)
+            action = with_spec(menu.addAction(""), spec)
             if spec.tooltip:
                 action.setToolTip(spec.tooltip)
             if spec.callback:
@@ -541,68 +542,9 @@ class DocumentExplorer(QWidget):
         )
 
     def _open_source_metrics(self, doc_path: str) -> None:
-        from core.events.domains.evaluation_events import SourceEvalEvent, SourceEvalIntent, SourceEvalPayload
-        eval_svc = getattr(self._ctx, "source_evaluation_service", None)
-        if not eval_svc:
-            return
-
-        score = eval_svc.get_score_for_path(doc_path)
-        ledger = eval_svc.get_ledger_for_path(doc_path)
-
-        if score is not None and ledger is not None:
-            self._show_metrics_dialog(doc_path, score, ledger)
-            return
-
-        # Not evaluated yet — request evaluation, then open dialog on completion
-        self.bus.source_eval_action_requested.emit(
-            SourceEvalIntent.RUN_EVALUATION,
-            SourceEvalPayload(pdf_path=doc_path),
-        )
-        self.bus.status_message_requested.emit("Evaluating source… please wait.", 4000)
-
-        def _on_complete(event, payload):
-            if event == SourceEvalEvent.EVALUATION_COMPLETE and getattr(payload, "pdf_path", "") == doc_path:
-                self.bus.source_eval_state_changed.disconnect(_on_complete)
-                if payload.score is not None:
-                    self._show_metrics_dialog(
-                        doc_path, payload.score, payload.ledger,
-                        payload.is_retracted, payload.needs_manual_review,
-                    )
-
-        self.bus.source_eval_state_changed.connect(_on_complete)
-
-    def _show_metrics_dialog(
-        self,
-        doc_path: str,
-        score: int,
-        ledger: list,
-        is_retracted: bool = False,
-        needs_review: bool = False,
-    ) -> None:
-        from gui.components.dialogs.source_metrics_dialog import SourceMetricsDialog
-        theme = None
-        tm = getattr(self._ctx, "theme_manager", None)
-        if tm:
-            try:
-                theme = tm.get_theme()
-            except Exception:
-                pass
-        dlg = SourceMetricsDialog(
-            score=score,
-            ledger=ledger,
-            pdf_path=doc_path,
-            is_retracted=is_retracted,
-            needs_manual_review=needs_review,
-            theme=theme,
-            source_intelligence_service=getattr(self._ctx, "source_intelligence_service", None),
-            parent=self,
-        )
-        from gui.managers.dialog_manager import get_for_widget
-        dm = get_for_widget(self)
-        if dm:
-            dm.show_instance(dlg)
-        else:
-            dlg.show()
+        from gui.components.dialogs.source_metrics_dialog import open_source_metrics
+        open_source_metrics(self._ctx, doc_path, self,
+                            source_intelligence_service=getattr(self._ctx, "source_intelligence_service", None))
 
     def _add_to_workspace(self, doc_path: str) -> None:
         """Add a project document to the workspace as a source node.
@@ -826,14 +768,3 @@ class DocumentExplorer(QWidget):
             properties={"path": path, "title": os.path.basename(path)},
             state={"is_verified": True, "ai_generated": False},
         )
-
-
-def _stage_icon(status: str) -> str:
-    return {
-        "complete": "✓",
-        "running": "…",
-        "queued": "◷",
-        "stale": "!",
-        "failed": "×",
-        "disabled": "-",
-    }.get(str(status or ""), "○")

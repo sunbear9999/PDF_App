@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional, Sequence
 from core.services.reference.citation_sync import CitationSyncResult
 
 
-DEFAULT_ZOTERO_LOCAL_API_BASE_URL = "http://localhost:23119/api/"
+DEFAULT_ZOTERO_LOCAL_API_BASE_URL = "http://127.0.0.1:23119/api/"
 PYZOTERO_DOCS_URL = "https://pyzotero.readthedocs.io/en/latest/"
 ZOTERO_API_KEYS_URL = "https://www.zotero.org/settings/keys"
 

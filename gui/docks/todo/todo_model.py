@@ -222,7 +222,7 @@ def _tooltip(row: Dict[str, Any]) -> str:
         lines.append(str(row["note"])[:300])
     suggestion = row.get("suggestion") or {}
     if suggestion.get("reason"):
-        lines.append(f"✓ Looks done: {suggestion['reason']}")
+        lines.append(f"Looks done: {suggestion['reason']}")
     origin = row.get("origin") or {}
     if origin.get("label"):
         lines.append(origin["label"])

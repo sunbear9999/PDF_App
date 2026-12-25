@@ -43,7 +43,7 @@ _SPECS = (
     ("todo.copy_markdown", "Copy To-do List as Markdown", SCOPE,
      "Copy the current list as Markdown checkboxes, sub-steps indented.", ""),
     ("todo.import_to_find", "Import the To find Scratchpad", SCOPE,
-     "Turn the ☐ lines of the old To find scratchpad into Sources to find (the pad is kept).", ""),
+     "Turn the tick-box lines of the old To find scratchpad into Sources to find (the pad is kept).", ""),
     # Add points elsewhere in the app (each also has a ☐ button or a menu entry)
     ("intelligence.reading_list.add_range", "Add Range to To-do", "intelligence",
      "Add the selected reading range to the To-do list under Passages to read.", ""),
@@ -92,10 +92,10 @@ TIPS: Dict[str, str] = {
     "viewer.selection_todo": "Add the selected passage to your To-do list under Passages to follow up, as a quote "
                              "that jumps back here.",
     "todo.start_plan": "Start from a plan instead of a blank list: pick the Research Walkthrough or a template, "
-                       "answer its blanks, and get steps with sub-steps, ▶ buttons and Show me guides.",
+                       "answer its blanks, and get steps with sub-steps, buttons that open the right tool and Show me guides.",
     "todo.save_template": "Save the selected to-dos as a template for any project. Links to sources and entities "
                           "are left out (the text stays); you see what is dropped before saving.",
-    "workspace.start_plan": "Start a research plan in the To-do list: steps with sub-steps, ▶ buttons that open "
+    "workspace.start_plan": "Start a research plan in the To-do list: steps with sub-steps, buttons that open "
                             "each tool, and Show me guides.",
     "walkthrough.make_plan": "Turn this walkthrough into a To-do checklist: every step with its sub-steps and the "
                              "same Show me guides. Tick steps off as you go.",
@@ -109,7 +109,7 @@ TIPS: Dict[str, str] = {
     "research.claim_todo": "Add the selected sentence to your To-do list under Claims to verify, as a quote.",
     "intelligence.reading_list.concept_todo": "Add this concept to your To-do list under Concepts to explore, "
                                               "with a button that runs the Reading List on it.",
-    "todo.add_selection": "Add the selected thing (entity, passage, card, review…) to your To-do list under its usual group. Shift+click any ☐ button to choose the group and add a note.",
+    "todo.add_selection": "Add the selected thing (entity, passage, card, review…) to your To-do list under its usual group. Shift+click any To-do button to choose the group and add a note.",
 }
 
 

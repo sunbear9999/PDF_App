@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from gui.icons import with_icon
 
 
 class CollectionTree(QWidget):
@@ -81,7 +82,7 @@ class CollectionTree(QWidget):
         self.tree.clear()
 
         # "All Items" root node
-        all_item = QTreeWidgetItem(self.tree, ["📚 All Items"])
+        all_item = with_icon(QTreeWidgetItem(self.tree, ["All Items"]), "books")
         all_item.setData(0, Qt.ItemDataRole.UserRole, None)
         self.tree.addTopLevelItem(all_item)
         self.tree.setCurrentItem(all_item)
@@ -90,7 +91,7 @@ class CollectionTree(QWidget):
         nodes: Dict[int, QTreeWidgetItem] = {}
         # First pass: create all nodes
         for col in sorted(collections, key=lambda c: (c.get("parent_id") or 0, c["name"])):
-            item = QTreeWidgetItem([f"▶ {col['name']}"])
+            item = with_icon(QTreeWidgetItem([f"{col['name']}"]), "play")
             item.setData(0, Qt.ItemDataRole.UserRole, col["id"])
             nodes[col["id"]] = item
 
@@ -112,7 +113,7 @@ class CollectionTree(QWidget):
         all_tags.setData(Qt.ItemDataRole.UserRole, None)
         self.tag_list.addItem(all_tags)
         for tag in tags:
-            item = QListWidgetItem(f"🏷 {tag}")
+            item = with_icon(QListWidgetItem(f"{tag}"), "tag")
             item.setData(Qt.ItemDataRole.UserRole, tag)
             self.tag_list.addItem(item)
 

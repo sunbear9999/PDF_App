@@ -1,4 +1,4 @@
-// opendeck/js/template_builder.js
+// Part of Papyrus, not of the original OpenDeck. Added 2026-05-08. AGPL-3.0, like OpenDeck.
 
 class AdvancedTemplateBuilder {
     constructor() {

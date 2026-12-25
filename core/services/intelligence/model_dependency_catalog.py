@@ -11,6 +11,9 @@ from typing import Callable, List
 from core.models.model_dependency_models import ModelDependencySpec
 
 
+WHISPER_FOLDER = "whisper_small"
+
+
 def builtin_model_specs(model_dir: Callable[[str], str]) -> List[ModelDependencySpec]:
     return [
         ModelDependencySpec(
@@ -295,6 +298,31 @@ def builtin_model_specs(model_dir: Callable[[str], str]) -> List[ModelDependency
             system_binary="tesseract",
             license="apache-2.0",
             hardware="CPU only; OCR runs pages in parallel, roughly 1–3 s per page per core.",
+        ),
+        ModelDependencySpec(
+            id="whisper_small",
+            label="Speech-to-text (Whisper small)",
+            description="Transcribes audio and video on this computer. Needed before a recording can be read or searched.",
+            kind="onnx_hf",
+            role="speech_to_text",
+            size_hint="~465 MB",
+            hf_repo="Systran/faster-whisper-small",
+            hf_revision="536b0662742c02347bc0e980a01041f333bce120",
+            hf_files={name: [name] for name in ("model.bin", "config.json", "tokenizer.json", "vocabulary.txt")},
+            file_sha256={
+                "model.bin": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+                "config.json": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828",
+                "tokenizer.json": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+                "vocabulary.txt": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+            },
+            file_sizes={"model.bin": 483546902, "config.json": 2370, "tokenizer.json": 2203239,
+                        "vocabulary.txt": 459861},
+            dest_dir=model_dir(WHISPER_FOLDER),
+            license="mit",
+            runtime_modules=["faster_whisper"],
+            task="speech_to_text",
+            hardware="CPU; needs about 700 MB of memory while transcribing.",
+            validator="whisper",
         ),
         ModelDependencySpec(
             id="dateparser",

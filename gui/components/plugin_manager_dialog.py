@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QVBoxLayout,
 )
+from gui.icons import with_icon
 
 
 class PluginManagerDialog(QDialog):
@@ -103,8 +104,8 @@ class PluginManagerDialog(QDialog):
             self._table.setItem(row, 0, name_item)
             self._table.setItem(row, 1, QTableWidgetItem(meta["version"]))
 
-            status_text = "✅ Enabled" if is_loaded else ("⏸ Disabled" if is_disabled else "⚠ Not loaded")
-            status_item = QTableWidgetItem(status_text)
+            status = ("success", "Enabled") if is_loaded else (("pause", "Disabled") if is_disabled else ("warning", "Not loaded"))
+            status_item = with_icon(QTableWidgetItem(status[1]), status[0])
             self._table.setItem(row, 2, status_item)
 
             network_btn = self._network_button(meta)
@@ -134,9 +135,9 @@ class PluginManagerDialog(QDialog):
         try:
             disable_plugin(self._core, plugin_id)
             self._update_row(plugin_id, loaded=False)
-            self._status_lbl.setText(f"✓ '{plugin_id}' disabled.")
+            with_icon(self._status_lbl, "check", f"'{plugin_id}' disabled.")
         except Exception as exc:
-            self._status_lbl.setText(f"⚠ Could not disable '{plugin_id}': {exc}")
+            with_icon(self._status_lbl, "warning", f"Could not disable '{plugin_id}': {exc}")
 
     def _network_button(self, meta: Dict) -> QPushButton:
         button = QPushButton("Not used")
@@ -171,8 +172,7 @@ class PluginManagerDialog(QDialog):
             return
         button.setProperty("network_granted", not granted)
         button.setText("Revoke" if not granted else "Grant…")
-        self._status_lbl.setText(
-            f"Network access {'granted' if not granted else 'revoked'} for '{plugin_id}'."
+        with_icon(self._status_lbl, "", f"Network access {'granted' if not granted else 'revoked'} for '{plugin_id}'."
         )
 
     def _enable(self, plugin_id: str, btn: QPushButton):
@@ -181,17 +181,17 @@ class PluginManagerDialog(QDialog):
             ok = enable_plugin(self._core, plugin_id)
             if ok:
                 self._update_row(plugin_id, loaded=True)
-                self._status_lbl.setText(f"✓ '{plugin_id}' enabled.")
+                with_icon(self._status_lbl, "check", f"'{plugin_id}' enabled.")
             else:
-                self._status_lbl.setText(f"⚠ Could not enable '{plugin_id}' — check the console.")
+                with_icon(self._status_lbl, "warning", f"Could not enable '{plugin_id}' — check the console.")
         except Exception as exc:
-            self._status_lbl.setText(f"⚠ Could not enable '{plugin_id}': {exc}")
+            with_icon(self._status_lbl, "warning", f"Could not enable '{plugin_id}': {exc}")
 
     def _update_row(self, plugin_id: str, loaded: bool):
         for r in range(self._table.rowCount()):
             item = self._table.item(r, 0)
             if item and item.data(Qt.ItemDataRole.UserRole) == plugin_id:
-                self._table.item(r, 2).setText("✅ Enabled" if loaded else "⏸ Disabled")
+                with_icon(self._table.item(r, 2), "success" if loaded else "pause", "Enabled" if loaded else "Disabled")
                 btn = self._table.cellWidget(r, 4)
                 if isinstance(btn, QPushButton):
                     btn.setText("Disable" if loaded else "Enable")

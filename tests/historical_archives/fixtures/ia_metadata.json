@@ -1,0 +1,27 @@
+{
+  "metadata": {"identifier": "railroad-report-1903"},
+  "files": [
+    {
+      "name": "railroad-report-1903_text.pdf",
+      "format": "Text PDF",
+      "size": "12000",
+      "source": "derivative"
+    },
+    {
+      "name": "railroad-report-1903.pdf",
+      "format": "PDF",
+      "size": "9000",
+      "source": "original"
+    },
+    {
+      "name": "railroad-report-1903_djvu.txt",
+      "format": "DjVuTXT",
+      "size": "3000"
+    },
+    {
+      "name": "railroad-report-1903_jp2.zip",
+      "format": "Single Page Processed JP2 ZIP",
+      "size": "900000000"
+    }
+  ]
+}

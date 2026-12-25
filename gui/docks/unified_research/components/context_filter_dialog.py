@@ -9,13 +9,14 @@ from core.events.domains.project_events import ProjectEvent
 from core.events.event_bus import EventBus
 from gui.utils.document_helpers import active_pdf_paths, document_labels, prune_doc_names
 from core.engine.workflow_context import load_global_ai_settings
+from gui.icons import with_icon
 
 class ContextFilterDialog(QDialog):
     def __init__(self, project_manager, current_docs, current_tags, current_logic, theme, parent=None,
                  plugin_rag_sources=None):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.setWindowTitle("⚙️ Global AI Engine Settings")
+        self.setWindowTitle("Global AI Engine Settings")
         self.setMinimumSize(450, 700)
         self.pm = project_manager
         # plugin_rag_sources: list of dicts {id, label, description, enabled}
@@ -41,7 +42,7 @@ class ContextFilterDialog(QDialog):
         layout = QVBoxLayout(self)
         
         # --- NEW: MASTER AUTOPILOT ---
-        self.chk_autopilot = QCheckBox("🤖 Global Auto-Pilot (AI determines context & tools dynamically)")
+        self.chk_autopilot = with_icon(QCheckBox("Global Auto-Pilot (AI determines context & tools dynamically)"), "ai")
         self.chk_autopilot.setChecked(self.global_settings.get("autopilot_enabled", False))
         self.chk_autopilot.setStyleSheet(f"font-weight: bold; color: {theme.get('accent', '#b366ff') if theme else '#b366ff'}; padding: 4px;")
         self.chk_autopilot.toggled.connect(self._on_autopilot_toggled)
@@ -52,12 +53,14 @@ class ContextFilterDialog(QDialog):
         layout.addWidget(sep0)
 
         # --- UNIVERSAL ENGINE TOGGLES ---
-        layout.addWidget(QLabel("<b>🚀 Universal Engine Toggles:</b>"))
+        layout.addWidget(with_icon(QLabel("<b>Universal Engine Toggles:</b>"), "launch"))
         
         self.chk_rag = QCheckBox("Enable RAG (Search Documents before answering)")
         self.chk_rag.setChecked(self.global_settings.get("rag_enabled", True))
         
-        self.chk_workspace = QCheckBox("Output to Workspace Graph (AI builds nodes automatically)")
+        self.chk_workspace = QCheckBox("Suggest workspace cards from answers (you review them first)")
+        self.chk_workspace.setToolTip("After an answer, a second short AI step plans cards, quotes and connections, and changes to the "
+                                      "cards you selected. A Review button in the chat shows them; nothing is added until you approve it.")
         self.chk_workspace.setChecked(self.global_settings.get("output_workspace", False))
         
         self.chk_analyses = QCheckBox("Search Saved Document Analyses")
@@ -72,7 +75,7 @@ class ContextFilterDialog(QDialog):
         layout.addWidget(sep1)
 
         # --- UNIVERSAL VARIABLES & MANIFEST PERMISSIONS ---
-        layout.addWidget(QLabel("<b>🗂️ Universal Context & Permissions:</b>"))
+        layout.addWidget(with_icon(QLabel("<b>Universal Context & Permissions:</b>"), "folder_open"))
         
         self.chk_include_manifest = QCheckBox("Include Project Manifest in LLM Context")
         self.chk_include_manifest.setChecked(self.global_settings.get("include_manifest", True))
@@ -80,7 +83,9 @@ class ContextFilterDialog(QDialog):
         self.chk_allow_manifest_updates = QCheckBox("Allow Agent to Edit/Expand Project Manifest")
         self.chk_allow_manifest_updates.setChecked(self.global_settings.get("allow_manifest_updates", True))
         
-        self.chk_include_selected_nodes = QCheckBox("Pass Currently Selected Workspace Graph Nodes")
+        self.chk_include_selected_nodes = QCheckBox("Give the AI the workspace cards you have selected")
+        self.chk_include_selected_nodes.setToolTip("Select cards on the open board first. Their text, type, fields, sources and connections "
+                                                   "are sent with your question, shortened when there are many.")
         self.chk_include_selected_nodes.setChecked(self.global_settings.get("include_selected_nodes", False))
         
         layout.addWidget(self.chk_include_manifest)
@@ -92,7 +97,7 @@ class ContextFilterDialog(QDialog):
         layout.addWidget(sep_vars)
 
         # --- Documents Section ---
-        layout.addWidget(QLabel("<b>📄 Target Documents:</b> (Searches across ANY selected)"))
+        layout.addWidget(with_icon(QLabel("<b>Target Documents:</b> (Searches across ANY selected)"), "document"))
         self.list_docs = QListWidget()
         layout.addWidget(self.list_docs)
         self._populate_documents()
@@ -106,7 +111,7 @@ class ContextFilterDialog(QDialog):
         layout.addWidget(sep2)
 
         # --- Tags Section ---
-        layout.addWidget(QLabel("<b>🏷️ Target Tags:</b>"))
+        layout.addWidget(with_icon(QLabel("<b>Target Tags:</b>"), "tag"))
         
         logic_layout = QHBoxLayout()
         self.btn_and = QRadioButton("Match ALL selected tags (AND)")
@@ -137,7 +142,7 @@ class ContextFilterDialog(QDialog):
             sep_plugin = QFrame()
             sep_plugin.setFrameShape(QFrame.Shape.HLine)
             layout.addWidget(sep_plugin)
-            layout.addWidget(QLabel("<b>🔌 Plugin RAG Sources:</b>"))
+            layout.addWidget(with_icon(QLabel("<b>Plugin RAG Sources:</b>"), "plug"))
             for src in self._plugin_rag_sources:
                 chk = QCheckBox(src["label"])
                 chk.setChecked(src.get("enabled", True))

@@ -18,6 +18,7 @@ from typing import Dict, Iterable, List, Optional, Set
 
 from core.models.ontology_model import EntityType
 from core.ontology import rollup_contract as C
+from gui.icons import with_icon
 
 FADED = 0.15
 SUPERSEDED = 0.45
@@ -138,8 +139,8 @@ def apply_opacity(view) -> None:
 
 def add_menu_items(menu, view, node) -> None:
     if getattr(node, "entity_type", "") in TREE_TYPES:
-        action = menu.addAction("🌳 Show Argument Tree")
+        action = with_icon(menu.addAction("Show Argument Tree"), "tree")
         action.setToolTip("Fade everything except the cards whose evidence reaches this one. Esc clears.")
         action.triggered.connect(lambda _=False: show_tree(view, node))
     if active(view):
-        menu.addAction("◻ Show Whole Board").triggered.connect(lambda _=False: clear(view))
+        with_icon(menu.addAction("Show Whole Board"), "box").triggered.connect(lambda _=False: clear(view))

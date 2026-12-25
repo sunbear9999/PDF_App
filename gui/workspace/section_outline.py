@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional
 
 from core.models.ontology_model import EntityType
 from core.ontology import rollup_contract as C
+from gui.icons import with_icon
 
 EVIDENCE_PER_CLAIM = 2
 QUOTE_CHARS = 220
@@ -182,9 +183,9 @@ def _notify(text: str) -> None:
 def add_menu_items(menu, view, node) -> None:
     if getattr(node, "entity_type", "") != EntityType.SECTION.value:
         return
-    copy = menu.addAction("📋 Copy Outline with Citations")
+    copy = with_icon(menu.addAction("Copy Outline with Citations"), "clipboard")
     copy.setToolTip("Markdown of the synthesized claims in order, each with its strongest evidence.")
     copy.triggered.connect(lambda _=False: copy_outline(view, node))
-    essay = menu.addAction("📝 Send Outline to Essay Writer")
+    essay = with_icon(menu.addAction("Send Outline to Essay Writer"), "note")
     essay.setToolTip("Save the outline as a new essay you can write from.")
     essay.triggered.connect(lambda _=False: send_to_essay(view, node))

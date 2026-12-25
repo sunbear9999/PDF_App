@@ -8,6 +8,8 @@ from PySide6.QtCore import Qt
 from core.events.event_bus import EventBus
 from gui.components.base import BaseCard, BaseDialog
 from core.events.domains.tool_events import DictionaryEvent, DictionaryEventPayload, DictionaryIntent, DictionaryPayload
+from gui.icons import with_icon
+from gui.components.flow_layout import FlowLayout
 
 class AddWordDialog(BaseDialog):
     def __init__(self, theme=None, parent=None):
@@ -89,10 +91,10 @@ class DefinitionBubble(BaseCard):
 
         if self.is_expanded:
             self.btn_toggle.show()
-            self.btn_toggle.setText("Collapse ▴")
+            with_icon(self.btn_toggle, "up", "Collapse")
         elif len(self.definitions) > 0:
             self.btn_toggle.show()
-            self.btn_toggle.setText(f"Show {len(self.definitions)} definitions ▾")
+            with_icon(self.btn_toggle, "expanded", f"Show {len(self.definitions)} definitions")
         else:
             self.btn_toggle.hide()
 
@@ -124,14 +126,14 @@ class DictionaryTab(QWidget):
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(8)
 
-        top_layout = QHBoxLayout()
+        top_layout = FlowLayout()
         self.dict_combo = QComboBox()
         self.dict_combo.addItem("All Dictionaries", "ALL")
 
-        self.btn_add = QPushButton("➕ Add Word")
+        self.btn_add = with_icon(QPushButton("Add Word"), "add")
         self.btn_add.clicked.connect(self._trigger_add_word)
 
-        self.btn_import = QPushButton("➕ Import")
+        self.btn_import = with_icon(QPushButton("Import"), "add")
         self.btn_import.clicked.connect(self._trigger_import)
 
         top_layout.addWidget(self.dict_combo, 1)
@@ -150,7 +152,7 @@ class DictionaryTab(QWidget):
         layout.addLayout(search_layout)
 
         options_layout = QVBoxLayout()
-        self.chk_diacritics = QCheckBox("Ignore Accents & Capitalization (Fuzzy Match)")
+        self.chk_diacritics = QCheckBox("Ignore Accents && Capitalization (Fuzzy Match)")
         self.chk_diacritics.setChecked(True)
         options_layout.addWidget(self.chk_diacritics)
         layout.addLayout(options_layout)
@@ -202,7 +204,7 @@ class DictionaryTab(QWidget):
         if not filepath: return
 
         self._clear_output()
-        self.lbl_status.setText("Importing dictionary to local database...")
+        with_icon(self.lbl_status, "", "Importing dictionary to local database...")
         self.lbl_status.show()
 
         self.bus.dictionary_action_requested.emit(
@@ -248,13 +250,13 @@ class DictionaryTab(QWidget):
             self.dict_combo.blockSignals(False)
 
         elif status == DictionaryEvent.WORD_ADDED:
-            self.lbl_status.setText(f"🟢 Successfully added '{payload.get('word')}'!")
+            with_icon(self.lbl_status, "dot_ok", f"Successfully added '{payload.get('word')}'!")
             self.lbl_status.setStyleSheet("color: #00cc66; font-weight: bold;")
             self.lbl_status.show()
             self.public_search(payload.get("word"))
 
         elif status == DictionaryEvent.IMPORT_SUCCESS:
-            self.lbl_status.setText("🟢 Import successful!")
+            with_icon(self.lbl_status, "dot_ok", "Import successful!")
             self.lbl_status.setStyleSheet("color: #00cc66; font-weight: bold;")
 
         elif status == DictionaryEvent.PUBLIC_SEARCH:

@@ -3,7 +3,7 @@ core/backends/llamacpp_backend.py
 
 llama.cpp backend specification.
 
-Runs llama-server in OpenAI-compatible server mode on localhost:8080.
+Runs llama-server in OpenAI-compatible server mode on 127.0.0.1:8080, or a free port when 8080 is taken.
 The LlamaCppProvider implements LLMProvider by talking to that HTTP server.
 """
 from __future__ import annotations
@@ -13,7 +13,6 @@ import math
 import os
 import platform
 import shutil
-import subprocess
 import threading
 import time
 from typing import Callable, List, Optional
@@ -30,6 +29,9 @@ from core.llm_manager import (
     normalize_top_logprobs,
 )
 from core.registries.llm_backend_registry import BackendSpec, ModelInfo
+from core.utils import app_paths, subprocess_utils as subprocess
+from core.utils.local_services import LOOPBACK, free_port
+from core.utils.program_download import download_file, extract_program
 
 # ---------------------------------------------------------------------------
 # Catalog
@@ -85,14 +87,13 @@ LLAMACPP_CATALOG: List[ModelInfo] = [
 ]
 
 _LLAMA_PORT = 8080
-_LLAMA_API_BASE = f"http://localhost:{_LLAMA_PORT}"
 
 # ---------------------------------------------------------------------------
 # Binary management helpers
 # ---------------------------------------------------------------------------
 
 def _binary_dir(user_data_dir: str = "") -> str:
-    base = user_data_dir or os.path.expanduser("~/.papyrus")
+    base = user_data_dir or app_paths.user_data_dir()
     return os.path.join(base, "bin")
 
 
@@ -130,110 +131,46 @@ def _get_version(user_data_dir: str = "") -> Optional[str]:
         return None
 
 
-def _get_release_url() -> str:
-    """
-    Query GitHub API for the latest llama.cpp release and return the URL of the
-    plain CPU build for this platform.  Asset names are versioned at release time
-    (e.g. llama-b9761-bin-ubuntu-x64.tar.gz) so we resolve them at install time.
-    """
-    sys_platform = platform.system()
+LLAMA_BUILD = "b13703"
+LLAMA_RELEASE = f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_BUILD}/"
+# The project's "latest" release no longer holds programs, so a tested build is pinned.
+# (system, ARM processor) -> (file, SHA-256)
+LLAMA_BUILDS = {
+    ("Linux", False): ("ubuntu-x64.tar.gz", "fd331c785b2887ca67e22b43183e3d16ba1893113012b7af9b452358a198dfdc"),
+    ("Linux", True): ("ubuntu-arm64.tar.gz", "a4a969adc5ed9a3603ef0bcce7f2aa20dc1a8b89e7995e04353d88cf16375c65"),
+    ("Darwin", True): ("macos-arm64.tar.gz", "14b46cc5ee16b9c776e08ceb8aec194de3bd01716988c165e3c536d0276c181c"),
+    ("Windows", False): ("win-cpu-x64.zip", "f01b8624b1c1cf3d0d6a582195a87eb494559f4c0d3b819d6209e3648232ebdd"),
+    ("Windows", True): ("win-cpu-arm64.zip", "151e52b98ed2907d114eba65338b2d6dd91decceafd488b0a58115a0ba3da875"),
+}
+
+
+def _release() -> tuple:
+    """(address, SHA-256) of the plain processor build for this computer."""
     machine = platform.machine().lower()
-    is_arm = "arm" in machine or "aarch" in machine
-
-    # Keywords that must ALL be absent (we want the plain CPU build, not GPU variants)
-    _GPU_TAGS = ("rocm", "vulkan", "cuda", "openvino", "sycl", "hip")
-
-    if sys_platform == "Linux":
-        arch = "arm64" if is_arm else "x64"
-        # Linux builds are .tar.gz
-        must_contain = [f"bin-ubuntu-{arch}", ".tar.gz"]
-    elif sys_platform == "Darwin":
-        arch = "arm64" if is_arm else "x64"
-        must_contain = [f"bin-macos-{arch}", ".tar.gz"]
-    elif sys_platform == "Windows":
-        # Windows CPU build
-        must_contain = ["bin-win-cpu-x64", ".zip"]
-    else:
-        raise RuntimeError(f"Unsupported platform: {sys_platform}")
-
-    try:
-        api_resp = requests.get(
-            "https://api.github.com/repos/ggerganov/llama.cpp/releases/latest",
-            timeout=15,
-            headers={"Accept": "application/vnd.github+json", "User-Agent": "papyrus-app"},
-        )
-        api_resp.raise_for_status()
-        assets = api_resp.json().get("assets", [])
-        for asset in assets:
-            name: str = asset.get("name", "").lower()
-            if all(kw in name for kw in must_contain) and not any(t in name for t in _GPU_TAGS):
-                return asset["browser_download_url"]
-    except Exception as exc:
-        raise RuntimeError(f"Could not fetch llama.cpp release info from GitHub: {exc}") from exc
-
-    raise RuntimeError(
-        f"No plain-CPU llama.cpp asset found for platform '{sys_platform}/{arch}'. "
-        "Check https://github.com/ggerganov/llama.cpp/releases for available builds."
-    )
+    build = LLAMA_BUILDS.get((platform.system(), "arm" in machine or "aarch" in machine))
+    if build is None:
+        raise RuntimeError(f"There is no llama.cpp build for this computer ({platform.system()} {machine}).")
+    return f"{LLAMA_RELEASE}llama-{LLAMA_BUILD}-bin-{build[0]}", build[1]
 
 
 def _install(progress_cb: Callable[[str, int], None], user_data_dir: str = "") -> None:
-    """
-    Download the latest llama.cpp CPU release and extract it to
-    ~/.papyrus/bin/llamacpp/.  The archive includes shared libraries that must
-    live alongside the binary, so we extract everything (not just llama-server).
-    """
-    import tarfile
-    import zipfile
-
+    """Install the pinned llama.cpp build with the libraries that must stay beside it."""
     dest_dir = _install_dir(user_data_dir)
-    os.makedirs(dest_dir, exist_ok=True)
-
-    progress_cb("Fetching latest llama.cpp release info...", 2)
-    url = _get_release_url()
-    is_tar = url.endswith(".tar.gz")
-    archive_path = os.path.join(dest_dir, "llama_release.tar.gz" if is_tar else "llama_release.zip")
-
+    url, sha256 = _release()
+    archive_path = os.path.join(os.path.dirname(dest_dir), url.rsplit("/", 1)[-1])
     progress_cb("Downloading llama.cpp...", 5)
-    _download_file(url, archive_path, lambda msg, pct: progress_cb(msg, 5 + int(pct * 0.80)))
+    download_file(url, archive_path, lambda msg, pct: progress_cb(msg, 5 + int(pct * 0.80)), sha256=sha256)
+    try:
+        progress_cb("Extracting...", 86)
+        extract_program(archive_path, dest_dir)
+    finally:
+        os.remove(archive_path)
 
-    progress_cb("Extracting...", 86)
-    if is_tar:
-        with tarfile.open(archive_path, "r:gz") as tf:
-            for member in tf.getmembers():
-                # Strip the top-level versioned directory (e.g. "llama-b9761/")
-                parts = member.name.split("/", 1)
-                if len(parts) < 2 or not parts[1]:
-                    continue
-                member.name = parts[1]
-                # Avoid absolute paths / path traversal
-                if member.name.startswith(".."):
-                    continue
-                tf.extract(member, dest_dir)
-    else:
-        with zipfile.ZipFile(archive_path, "r") as zf:
-            for info in zf.infolist():
-                parts = info.filename.split("/", 1)
-                if len(parts) < 2 or not parts[1]:
-                    continue
-                info.filename = parts[1]
-                if info.filename.startswith(".."):
-                    continue
-                zf.extract(info, dest_dir)
-
-    os.remove(archive_path)
-
-    # Make the server binary executable on POSIX
     server = os.path.join(dest_dir, "llama-server")
     if platform.system() != "Windows" and os.path.exists(server):
         os.chmod(server, 0o755)
-
     if not _is_installed(user_data_dir):
-        raise RuntimeError(
-            "Extraction completed but llama-server binary not found. "
-            "The release archive may have changed structure."
-        )
-
+        raise RuntimeError("The llama.cpp download does not contain llama-server.")
     progress_cb("llama.cpp installed successfully.", 100)
 
 
@@ -256,7 +193,7 @@ def _uninstall(progress_cb: Callable[[str, int], None], user_data_dir: str = "")
 # ---------------------------------------------------------------------------
 
 def _model_dir(user_data_dir: str = "") -> str:
-    base = user_data_dir or os.path.expanduser("~/.papyrus")
+    base = user_data_dir or app_paths.user_data_dir()
     return os.path.join(base, "models", "gguf")
 
 
@@ -296,7 +233,7 @@ def _pull_model(model_id: str, progress_cb: Callable[[str, int], None], user_dat
     os.makedirs(_model_dir(user_data_dir), exist_ok=True)
     dest = os.path.join(_model_dir(user_data_dir), os.path.basename(filename))
     progress_cb(f"Downloading {os.path.basename(filename)}...", 0)
-    _download_file(url, dest, progress_cb)
+    download_file(url, dest, progress_cb)
     progress_cb(f"{os.path.basename(filename)} ready.", 100)
 
 
@@ -304,24 +241,6 @@ def _remove_model(model_id: str, user_data_dir: str = "") -> None:
     path = os.path.join(_model_dir(user_data_dir), os.path.basename(model_id))
     if os.path.exists(path):
         os.remove(path)
-
-
-# ---------------------------------------------------------------------------
-# Download helper
-# ---------------------------------------------------------------------------
-
-def _download_file(url: str, dest: str, progress_cb: Callable[[str, int], None]) -> None:
-    os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
-    with requests.get(url, stream=True, timeout=(30, 7200)) as r:
-        r.raise_for_status()
-        total = int(r.headers.get("content-length", 0))
-        downloaded = 0
-        with open(dest, "wb") as f:
-            for chunk in r.iter_content(chunk_size=65536):
-                f.write(chunk)
-                downloaded += len(chunk)
-                pct = int((downloaded / total) * 100) if total else 0
-                progress_cb(f"Downloading... {downloaded // (1024*1024)} MB", pct)
 
 
 # ---------------------------------------------------------------------------
@@ -340,7 +259,7 @@ class LlamaCppProvider:
         self._user_data_dir = user_data_dir
         self._model_dir = model_dir or _model_dir(user_data_dir)
         self._port = port
-        self._base_url = f"http://localhost:{port}"
+        self._base_url = f"http://{LOOPBACK}:{port}"
         self._server_proc: Optional[subprocess.Popen] = None
         self._current_model: Optional[str] = None
         self._ai_enabled = False
@@ -406,18 +325,21 @@ class LlamaCppProvider:
             self._ready_event.set()
             return
 
-        flags = {"creationflags": subprocess.CREATE_NO_WINDOW} if platform.system() == "Windows" else {}
+        self._port = free_port(self._port)         # another program may already use 8080
+        self._base_url = f"http://{LOOPBACK}:{self._port}"
         try:
-            self._server_proc = subprocess.Popen(
-                [cmd, "--model", model_path, "--port", str(self._port), "--ctx-size", "8192"],
+            self._server_proc = subprocess.popen(
+                [cmd, "--model", model_path, "--host", LOOPBACK, "--port", str(self._port), "--ctx-size", "8192"],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                **flags,
+                ends_with_app=True,
             )
             self._current_model = os.path.basename(model_path)
             # Poll until healthy — max 120s
             for _ in range(120):
                 time.sleep(1)
+                if self._server_proc.poll() is not None:
+                    raise RuntimeError(f"llama-server stopped with code {self._server_proc.returncode}")
                 if self._ping():
                     self._ai_enabled = True
                     break
@@ -773,7 +695,7 @@ def make_llamacpp_backend_spec(user_data_dir: str = "") -> BackendSpec:
         create_provider=lambda: LlamaCppProvider(user_data_dir=user_data_dir),
         sort_order=1,
         install_notes=(
-            "llama-server is installed to ~/.papyrus/bin/llamacpp/ — no PATH changes needed.\n"
+            "llama-server is installed to <user data>/bin/llamacpp/ — no PATH changes needed.\n"
             "Next: download at least one embedding model and one chat model below.\n"
             "GPU note: this installs the CPU build. For NVIDIA GPU acceleration, "
             "install CUDA and download the CUDA build from the llama.cpp releases page. "

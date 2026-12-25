@@ -33,6 +33,8 @@ from PySide6.QtWidgets import (
 from core.engine.action_model import ActionStep, AIActionBlueprint
 from core.engine.workflow_graph_service import GUI_COMPONENTS, NODE_TYPE_TO_STEP_TYPE, WorkflowGraphService
 from core.engine.workflow_model import WorkflowEdge, WorkflowGraph, WorkflowNode
+from gui.icons import add_item, with_icon
+from gui.utils.window_fit import fit_to_screen
 
 # Step types that use the LLM and need the dedicated LLM properties section
 _LLM_STEP_TYPES = {"LLM_QUERY", "LLM_SCHEMA_QUERY"}
@@ -42,6 +44,7 @@ _STEP_CATEGORIES = [
     ("LLM", ["LLM_QUERY", "LLM_SCHEMA_QUERY"]),
     ("Search", ["RAG_SEARCH"]),
     ("Intelligence", ["BUILD_RETRIEVAL_PLAN", "ARTIFACT_RETRIEVE", "PACK_ARTIFACT_CONTEXT", "SOURCE_STAGE"]),
+    ("Methodology", ["METHODOLOGY_PREPARE", "METHODOLOGY_RETRIEVE", "METHODOLOGY_CONTEXT", "METHODOLOGY_CITATIONS"]),
     ("Context", ["SOURCE_STATISTICS", "ONTOLOGY_CATALOG"]),
     ("Flow", ["BRANCH", "FOREACH", "USER_INPUT"]),
     ("Code / Data", ["PYTHON_SCRIPT", "DATABASE_WRITE"]),
@@ -50,11 +53,18 @@ _STEP_CATEGORIES = [
     ("Ontology", ["ONTOLOGY_UPSERT"]),
     ("Events", ["DISPATCH_EVENT", "AWAIT_EVENT"]),
     ("Data", ["READ_DOCUMENT_TEXT", "QUERY_DATABASE", "NOTES_READ"]),
-    ("Workspace", ["WORKSPACE_WRITE", "ADD_TODO"]),
+    ("Workspace", ["WORKSPACE_WRITE", "ADD_TODO", "BOARD_CHANGES_REQUEST", "BOARD_CHANGES_CHECK", "MANIFEST_REQUEST"]),
     ("Interaction", ["SHOW_ITEM_SELECTOR"]),
 ]
 
 _STEP_HINTS = {
+    "METHODOLOGY_PREPARE": "Picks the methodology profile (conversation, project, then app default) and lists its chapter headings in state['methodology_headings'].",
+    "METHODOLOGY_RETRIEVE": "Checks an LLM search plan (plan_state_key) and finds guidance in the chosen profile's books only. Sets methodology_status: grounded, insufficient, not_needed or unavailable.",
+    "METHODOLOGY_CONTEXT": "Packs whole passages, labelled M1… and P1…, into the answer request in state['methodology_request']. Use it as the next LLM Query's query_state_key.",
+    "BOARD_CHANGES_REQUEST": "Packs an answer, the selected cards, passages and card types into state['board_changes_request']. Use it as the next LLM Query's query_state_key, with the prompt 'Board Changes System'.",
+    "BOARD_CHANGES_CHECK": "Checks the cards, quotes, edits and links a model wrote (written_state_key) and shows them for review. Nothing is added to the board until you accept it.",
+    "MANIFEST_REQUEST": "Packs the project notes, sources and the last exchange into state['manifest_request']. Use it as the next LLM Query's query_state_key, with the prompt 'Manifest Changes System'.",
+    "METHODOLOGY_CITATIONS": "Removes citation ids Papyrus did not supply from the answer (answer_state_key) and shows the sources used.",
     "ADD_TODO": "Adds to the project's To-do list: a title with sub-steps, or items = a JSON list of to-dos (e.g. an earlier step's output). group_key picks the group (e.g. claims_to_verify). Re-adding the same link.ref appends a note.",
     "LLM_QUERY": "Calls the LLM with an optional system prompt and context. Set Prompt Key to use a saved prompt template, or write the system prompt directly. Query/Input passes context from state. ui_format on the connected GUI node controls how output is rendered.",
     "LLM_SCHEMA_QUERY": "Same as LLM Query but forces JSON mode. Output must match the output_schema you define.",
@@ -543,13 +553,13 @@ class VisualWorkflowEditor(QWidget):
         self._format_desc_label = QLabel("")
         self._format_desc_label.setWordWrap(True)
         self._format_desc_label.setStyleSheet("font-size: 11px; color: #aaa;")
-        self._format_prompt_btn = QPushButton("✏️ Edit Widget Prompt")
+        self._format_prompt_btn = with_icon(QPushButton("Edit Widget Prompt"), "edit")
         self._format_prompt_btn.setFlat(True)
         self._format_prompt_btn.setStyleSheet("font-size: 11px; color: #6ca8f0; border: none; text-align: left;")
         self._format_prompt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._format_prompt_btn.clicked.connect(self._open_format_prompt_editor)
         self._format_prompt_btn.setVisible(False)
-        self._format_rag_hint = QLabel("⚡ Citation bubbles are auto-enabled when RAG context is present.")
+        self._format_rag_hint = with_icon(QLabel("Citation bubbles are auto-enabled when RAG context is present."), "lightning")
         self._format_rag_hint.setWordWrap(True)
         self._format_rag_hint.setStyleSheet("font-size: 11px; color: #f0b96c;")
         self._format_rag_hint.setVisible(False)
@@ -632,19 +642,18 @@ class VisualWorkflowEditor(QWidget):
             idx = self.combo_ui_format.count() - 1
             self.combo_ui_format.model().item(idx).setEnabled(False)
             for defn in defns:
-                label = f"{defn.icon}  {defn.label}"
-                self.combo_ui_format.addItem(label, defn.widget_id)
+                add_item(self.combo_ui_format, defn.icon, defn.label, defn.widget_id)
 
         # Non-registry formats that the engine supports
         self.combo_ui_format.addItem("── Special ──")
         idx = self.combo_ui_format.count() - 1
         self.combo_ui_format.model().item(idx).setEnabled(False)
-        for wid, lbl in [
-            ("workspace_graph", "🗺️  Workspace Graph Import"),
-            ("results_dialog", "🪟  Results Dialog (popup)"),
-            ("status", "ℹ️  Status Only"),
+        for wid, name, lbl in [
+            ("workspace_graph", "mapping", "Workspace Graph Import"),
+            ("results_dialog", "window", "Results Dialog (popup)"),
+            ("status", "info", "Status Only"),
         ]:
-            self.combo_ui_format.addItem(lbl, wid)
+            add_item(self.combo_ui_format, name, lbl, wid)
         self.combo_ui_format.blockSignals(False)
 
     def _set_ui_format_combo(self, widget_id: str) -> None:
@@ -698,7 +707,7 @@ class VisualWorkflowEditor(QWidget):
             return
         key = defn.prompt_key
         dlg = PromptEditorDialog(pm, parent=self)
-        dlg.show()
+        fit_to_screen(dlg).show()
         dlg.raise_()
         from PySide6.QtCore import Qt
         items = dlg.tree.findItems(key, Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchRecursive)
@@ -718,7 +727,7 @@ class VisualWorkflowEditor(QWidget):
         vl.setSpacing(0)
 
         toggle = QToolButton()
-        toggle.setText("▶ State Variables Reference")
+        with_icon(toggle, "collapsed", "State Variables Reference")
         toggle.setCheckable(True)
         toggle.setChecked(False)
         toggle.setStyleSheet("font-size:11px; color:#aaa; border:none; background:transparent;")
@@ -737,7 +746,8 @@ class VisualWorkflowEditor(QWidget):
             ("{source_path}", "File path of the active/selected document"),
             ("{selected_model}", "Main-answer model configured in AI Setup"),
             ("{active_rag_docs}", "List of docs currently enabled for RAG"),
-            ("{project_manifest}", "JSON summary of all project documents"),
+            ("{project_manifest_text}", "The project manifest as short lines"),
+            ("{project_manifest}", "The project manifest as JSON"),
             ("{workspace_data}", "JSON of the active workspace graph"),
             ("{rag_context}", "Combined text from the latest RAG search step"),
             ("{item}", "Current loop item inside a FOREACH body"),
@@ -751,7 +761,7 @@ class VisualWorkflowEditor(QWidget):
         vl.addWidget(content)
 
         def _toggle(checked):
-            toggle.setText(("▼ " if checked else "▶ ") + "State Variables Reference")
+            with_icon(toggle, "expanded" if checked else "collapsed", "State Variables Reference")
             content.setVisible(checked)
         toggle.toggled.connect(_toggle)
         return container
@@ -769,7 +779,7 @@ class VisualWorkflowEditor(QWidget):
             if pm is None:
                 return
             dlg = PromptEditorDialog(pm, parent=self)
-            dlg.show()
+            fit_to_screen(dlg).show()
             dlg.raise_()
             if key:
                 from PySide6.QtCore import Qt
@@ -1459,7 +1469,7 @@ class VisualWorkflowEditor(QWidget):
             btn.setToolTip(f"{step.step_type} — click to add to canvas")
             btn.clicked.connect(lambda checked=False, ref=step_ref: self.add_library_step(ref))
             row.addWidget(btn)
-            del_btn = QPushButton("✕")
+            del_btn = with_icon(QPushButton(""), "close")
             del_btn.setFixedWidth(22)
             del_btn.setToolTip("Remove from library")
             del_btn.clicked.connect(lambda checked=False, ref=step_ref: self.delete_reusable_step(ref))

@@ -1,3 +1,7 @@
+// Part of OpenDeck 2.1.3 by Chris Glaske (https://github.com/chrisglaske/opendeck), AGPL-3.0.
+// Changed for Papyrus: 2026-05-08 to 2026-05-26 (link to Papyrus, own templates); 2026-12-24 (no online fonts, no analytics).
+// See MODIFICATIONS.md.
+
 // ==========================================
 // 4. DASHBOARD & UI LOGIC
 // ==========================================
@@ -148,25 +152,7 @@ function applyGlobalSettings() {
 
     document.documentElement.style.setProperty('--global-font', fontToUse);
 
-    // Inject custom Google Font link if selected from saved list
-    let fontUrl = '';
-    if (globalSettings.savedFonts) {
-        let match = globalSettings.savedFonts.find(f => f.family === fontToUse);
-        if (match) fontUrl = match.url;
-    }
-
-    let link = document.getElementById('dynamicCustomFont');
-    if (fontUrl) {
-        if (!link) {
-            link = document.createElement('link');
-            link.id = 'dynamicCustomFont';
-            link.rel = 'stylesheet';
-            document.head.appendChild(link);
-        }
-        link.href = fontUrl;
-    } else {
-        if (link) link.remove();
-    }
+    // Font links saved by earlier versions are kept in the deck but never loaded: Papyrus works offline.
 }
 
 function renderDashboard() {
@@ -517,11 +503,12 @@ function exportOdeck(id, event) {
     saveProjects(false);
     const p = projects.find(x => x.id === id);
     if (!p) return;
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(p));
+    const url = URL.createObjectURL(new Blob([JSON.stringify(p)], { type: 'application/json' }));
     const a = document.createElement('a');
-    a.href = dataStr;
+    a.href = url;
     a.download = p.name.replace(/[^a-z0-9]/gi, '_').toLowerCase() + '.odeck';
     a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 function importProject(event) {
@@ -607,44 +594,20 @@ function openSettingsModal() {
 }
 
 function addCustomFont() {
-    const url = document.getElementById('newFontUrl').value.trim();
+    const rawFontName = document.getElementById('newFontName').value.replace(/['"\\;{}<>]/g, '').trim();
+    if (!rawFontName) return alert("Type the name of a font that is installed on this computer.");
+    if (!fontIsInstalled(rawFontName)) return alert(`The font "${rawFontName}" is not installed on this computer.`);
 
-    if (!url) return alert("Please provide the Google Font URL.");
-    if (!url.includes('fonts.googleapis.com/css')) return alert("Please provide a valid Google Fonts CSS URL.");
-
-    try {
-        // Automatically parse the URL to extract the font name
-        const urlObj = new URL(url);
-        const familyParam = urlObj.searchParams.get('family');
-
-        if (!familyParam) throw new Error("No family parameter found in URL.");
-
-        // Google Fonts formats it like "Montserrat:ital,wght@0,100..900" or "Playfair+Display"
-        // We split by ':' to remove weights, and replace '+' with spaces
-        const rawFontName = familyParam.split(':')[0].replace(/\+/g, ' ');
-
-        const family = `'${rawFontName}', sans-serif`;
-        const name = `${rawFontName} (Custom)`;
-
-        if (!globalSettings.savedFonts) globalSettings.savedFonts = [];
-
-        // Prevent duplicates
-        if (!globalSettings.savedFonts.some(f => f.family === family)) {
-            globalSettings.savedFonts.push({ name, family, url });
-        }
-
-        // Auto-select the newly extracted font
-        globalSettings.font = family;
-        applyGlobalSettings();
-        saveProjects();
-
-        document.getElementById('newFontUrl').value = '';
-        openSettingsModal();
-
-    } catch (e) {
-        alert("Could not extract the font name. Please ensure you pasted the exact URL from the href=\"...\" attribute.");
-        console.error("Font extraction error:", e);
+    const family = `'${rawFontName}', sans-serif`;
+    if (!globalSettings.savedFonts) globalSettings.savedFonts = [];
+    if (!globalSettings.savedFonts.some(f => f.family === family)) {
+        globalSettings.savedFonts.push({ name: `${rawFontName} (Custom)`, family, url: '' });
     }
+    globalSettings.font = family;
+    applyGlobalSettings();
+    saveProjects();
+    document.getElementById('newFontName').value = '';
+    openSettingsModal();
 }
 
 function closeSettingsModal() { hideModal('settingsModal'); }
@@ -689,94 +652,6 @@ function openIconModal(callback) {
         grid.appendChild(btn);
     });
     showModal('iconModal');
-}
-
-// --- COOKIE & PRIVACY LOGIC ---
-function checkCookieConsent() {
-    const consent = localStorage.getItem('openDeck_cookieConsent');
-
-    // Landing Page Footer Elements
-    const statusBtn = document.getElementById('cookieStatusBtn');
-    const separator = document.getElementById('cookieSeparator');
-    const statusText = document.getElementById('cookieStatusText');
-
-    // Dashboard Footer Elements
-    const statusBtnDash = document.getElementById('cookieStatusBtnDash');
-    const separatorDash = document.getElementById('cookieSeparatorDash');
-    const statusTextDash = document.getElementById('cookieStatusTextDash');
-
-    if (!consent) {
-        document.getElementById('cookieBanner').style.display = 'flex';
-        if (statusBtn) statusBtn.style.display = 'none';
-        if (separator) separator.style.display = 'none';
-        if (statusBtnDash) statusBtnDash.style.display = 'none';
-        if (separatorDash) separatorDash.style.display = 'none';
-    } else {
-        document.getElementById('cookieBanner').style.display = 'none';
-        if (statusBtn) statusBtn.style.display = 'inline';
-        if (separator) separator.style.display = 'inline';
-        if (statusBtnDash) statusBtnDash.style.display = 'inline';
-        if (separatorDash) separatorDash.style.display = 'inline';
-
-        const isAccepted = consent === 'accepted';
-        const textToDisplay = isAccepted ? 'Accepted' : 'Declined';
-        const classToApply = isAccepted ? 'text-green-400 font-bold' : 'text-red-400 font-bold';
-
-        if (statusText) {
-            statusText.innerText = textToDisplay;
-            statusText.className = classToApply;
-        }
-        if (statusTextDash) {
-            statusTextDash.innerText = textToDisplay;
-            statusTextDash.className = classToApply;
-        }
-    }
-}
-
-function handleCookieConsent(accepted) {
-    // Save their preference so it doesn't pop up again
-    localStorage.setItem('openDeck_cookieConsent', accepted ? 'accepted' : 'declined');
-
-    // Re-run the check to instantly update the footer UI and hide the banner
-    checkCookieConsent();
-}
-
-function openCookieSettings() {
-    const consent = localStorage.getItem('openDeck_cookieConsent');
-    const settingsText = document.getElementById('cookieSettingsText');
-    const toggle = document.getElementById('cookieToggle');
-
-    // Set the initial state of the modal based on their past choice
-    const isAccepted = consent === 'accepted';
-    toggle.checked = isAccepted;
-    updateToggleVisuals(isAccepted);
-
-    // Show the modal
-    showModal('cookieSettingsModal');
-}
-
-function toggleCookieConsent(isAccepted) {
-    // 1. Save the new choice and update the footer instantly
-    handleCookieConsent(isAccepted);
-
-    // 2. Update the visuals in the modal dynamically
-    updateToggleVisuals(isAccepted);
-}
-
-function updateToggleVisuals(isAccepted) {
-    const settingsText = document.getElementById('cookieSettingsText');
-    const track = document.getElementById('toggleTrack');
-    const knob = document.getElementById('toggleKnob');
-
-    if (isAccepted) {
-        settingsText.innerHTML = `You have chosen to <strong class="text-green-400">Accept</strong> analytics. You can toggle this to change your decision at any time.`;
-        track.classList.replace('bg-slate-700', 'bg-blue-600');
-        knob.style.transform = 'translateX(24px)'; // Slide knob to the right
-    } else {
-        settingsText.innerHTML = `You have chosen to <strong class="text-red-400">Decline</strong> analytics. You can toggle this to change your decision at any time.`;
-        track.classList.replace('bg-blue-600', 'bg-slate-700');
-        knob.style.transform = 'translateX(0px)'; // Slide knob to the left
-    }
 }
 
 // --- FOLDER & TAG MANAGEMENT ---
@@ -866,7 +741,6 @@ function saveTags() {
 }
 
 // Run the check immediately
-checkCookieConsent();
 
 function closeIconModal() { hideModal('iconModal'); activeIconCallback = null; }
 
@@ -893,9 +767,6 @@ window.updateGlobalSetting = updateGlobalSetting;
 window.openIconModal = openIconModal;
 window.closeIconModal = closeIconModal;
 window.returnToLanding = returnToLanding;
-window.handleCookieConsent = handleCookieConsent;
-window.openCookieSettings = openCookieSettings;
-window.toggleCookieConsent = toggleCookieConsent;
 window.createDemoProject = createDemoProject;
 window.createFolder = createFolder;
 window.openFolder = openFolder;

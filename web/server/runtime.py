@@ -35,6 +35,7 @@ class ServerRuntime:
         config = uvicorn.Config(
             create_app(self), host=self.host, port=self.port, log_level="warning",
             access_log=False, server_header=False,
+            use_colors=False,          # a windowed app has no console to ask about colours
             ssl_certfile=self.tls.get("certfile"), ssl_keyfile=self.tls.get("keyfile"),
         )
         self._server = uvicorn.Server(config)

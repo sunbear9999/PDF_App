@@ -132,7 +132,7 @@ class _RagContextCard(QFrame):
         status = QLabel(badge)
         status.setStyleSheet(
             f"color: {badge_color}; border: 1px solid {badge_color}; "
-            "padding: 2px 6px; border-radius: 3px; font-size: 10px; font-weight: bold;"
+            "padding: 2px 6px; border-radius: 3px; font-size: 11px; font-weight: bold;"
         )
         header.addWidget(status)
         layout.addLayout(header)

@@ -1,8 +1,8 @@
-"""Workspace toolbar: same-size emoji buttons whose name appears on hover, and frame sizing.
+"""Workspace toolbar: same-size icon buttons whose name appears on hover, and frame sizing.
 
 Same rule as the Intelligence dock tabs (``gui/docks/intelligence_tab_strip.py``): each
-tool shows only its emoji, and the button under the pointer (or reached with Tab) shows
-"emoji + name". The name is drawn as a label laid over the window starting at the
+tool shows only its icon, and the button under the pointer (or reached with Tab) shows
+icon and name. The name is drawn as a label laid over the window starting at the
 button, not by resizing the button, so neighbours never get squeezed or cropped and a
 label near the right edge slides left to stay inside the window. The tooltip carries a
 description of what the tool does (``DESCRIPTIONS``), not just its name.
@@ -14,16 +14,17 @@ from __future__ import annotations
 
 from typing import Dict, Optional
 
-from PySide6.QtCore import QEvent, QObject, QPoint, Qt
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtWidgets import QLabel, QPushButton, QWidget
+
+from gui.icons import icon_name, with_icon
+from gui.utils.hover_label import hide_label, set_theme, show_label  # noqa: F401  (set_theme: used by the view)
 
 KEEP_FULL_PROPERTY = "workspace_toolbar_full"   # set True on a button that must keep its label
 BUTTON_W, BUTTON_H = 32, 28
 FRAME_MARGIN = 15                               # the frame floats this far from the canvas corner
-EDGE_GAP = 4
 BUTTON_STYLE = ("QPushButton { padding: 0px; border-radius: 4px; font-size: 14px; }"
                 "QPushButton:checked { border: 2px solid palette(highlighted-text); }")
-_PILL_STYLE = {"bg": "#268bd2", "fg": "#ffffff"}
 
 # attribute on the view -> (name shown on hover, what the tooltip explains)
 DESCRIPTIONS: Dict[str, tuple] = {
@@ -53,62 +54,22 @@ DESCRIPTIONS: Dict[str, tuple] = {
 }
 
 
-def split_label(text: str):
-    """``"🎯 Center"`` -> ``("🎯", "Center")``; a bare emoji -> ``(text, "")``."""
-    text = (text or "").strip()
-    head, _, rest = text.partition(" ")
-    if not rest or head.isalnum():
-        return text, ""
-    return head, rest.strip()
-
-
-def set_theme(theme: dict) -> None:
-    _PILL_STYLE["bg"] = theme.get("accent_hover") or theme.get("accent") or _PILL_STYLE["bg"]
-
-
-def _pill(window: QWidget) -> QLabel:
-    """One hover label per window, a child of it (never a stray top-level window)."""
-    pill = getattr(window, "_toolbar_hover_pill", None)
-    if pill is None:
-        pill = QLabel(window)
-        pill.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        pill.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
-        pill.setAccessibleName("Toolbar button name")
-        pill.hide()
-        window._toolbar_hover_pill = pill
-    pill.setStyleSheet(f"QLabel {{ background: {_PILL_STYLE['bg']}; color: {_PILL_STYLE['fg']}; border-radius: 4px; "
-                       f"padding: 0px 8px 0px 7px; font-weight: bold; font-size: 14px; }}")
-    return pill
-
-
 class _HoverExpand(QObject):
-    """Shows "emoji name" over the button while it is hovered or reached with Tab."""
+    """Shows icon and name over the button while it is hovered or reached with Tab."""
 
-    def __init__(self, button: QPushButton, emoji: str, name: str):
+    def __init__(self, button: QPushButton, icon: str, name: str):
         super().__init__(button)
-        self.button, self.emoji, self.name = button, emoji, name
+        self.button, self.icon, self.name = button, icon, name
         button.installEventFilter(self)
 
     def full_text(self) -> str:
-        return f"{self.emoji} {self.name}"
+        return self.name
 
     def show(self) -> QLabel:
-        window = self.button.window()
-        pill = _pill(window)
-        pill.setText(self.full_text())
-        pill.adjustSize()
-        width, height = max(pill.sizeHint().width(), self.button.width()), self.button.height()
-        corner = self.button.mapTo(window, QPoint(0, 0))
-        x = min(corner.x(), max(EDGE_GAP, window.width() - width - EDGE_GAP))
-        pill.setGeometry(x, corner.y(), width, height)
-        pill.raise_()
-        pill.show()
-        return pill
+        return show_label(self.button, self.full_text(), self.icon)
 
     def hide(self) -> None:
-        pill = getattr(self.button.window(), "_toolbar_hover_pill", None)
-        if pill is not None and pill.text() == self.full_text():
-            pill.hide()
+        hide_label(self.button)
 
     def eventFilter(self, obj, event):
         kind = event.type()
@@ -122,32 +83,31 @@ class _HoverExpand(QObject):
 
 
 def compact(button: QPushButton, name: Optional[str] = None, description: str = "") -> Optional[_HoverExpand]:
-    """Make ``button`` a same-size emoji button with a hover name; returns the controller (or None)."""
+    """Make ``button`` a same-size icon button with a hover name; returns the controller (or None)."""
     if getattr(button, "_hover_expand", None) is not None or button.property(KEEP_FULL_PROPERTY):
         return getattr(button, "_hover_expand", None)
-    emoji, label = split_label(button.text())
-    label = name or label
-    if not label:
+    icon, label = icon_name(button), name or button.text().strip()
+    if not label or not icon:
         return None
     detail = description or (button.toolTip() if label.lower() not in button.toolTip().lower() else "")
     button.setToolTip(f"<b>{label}</b><br>{detail}" if detail else label)
     button.setAccessibleName(label)
-    button.setText(emoji)
+    with_icon(button, icon, "")
     button.setMinimumSize(0, 0)
     button.setMaximumSize(16777215, 16777215)
     button.setFixedSize(BUTTON_W, BUTTON_H)
     button.setStyleSheet(BUTTON_STYLE)
-    controller = _HoverExpand(button, emoji, label)
+    controller = _HoverExpand(button, icon, label)
     button._hover_expand = controller
     return controller
 
 
-def set_emoji(button: QPushButton, emoji: str) -> None:
-    """Change the emoji of a compact button (e.g. a toggle) without losing its name."""
+def set_icon(button: QPushButton, icon: str) -> None:
+    """Change the icon of a compact button (e.g. a toggle) without losing its name."""
     controller = getattr(button, "_hover_expand", None)
-    button.setText(emoji)
+    with_icon(button, icon, "")
     if controller is not None:
-        controller.emoji = emoji
+        controller.icon = icon
 
 
 def compact_row(row: QWidget, names: Optional[Dict[QPushButton, str]] = None, keep=(),
@@ -187,7 +147,7 @@ def fit(view) -> None:
         return
     layout = frame.layout()
     margins = layout.contentsMargins()
-    natural = view.row1_widget.sizeHint().width()
+    natural = _line_width(view.row1_widget.layout())
     if view.row2_widget.isVisible() or not view.row2_widget.isHidden():
         natural = max(natural, _line_width(view.row2_widget.layout()))
     available = max(200, view.viewport().width() - 2 * FRAME_MARGIN)

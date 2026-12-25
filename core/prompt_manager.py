@@ -1,6 +1,9 @@
 import json
 import os
-import sys
+
+from core.utils.app_paths import shared_app_dir
+from core.services.knowledge import board_prompts
+from core.services.methodology import prompts as methodology_prompts
 
 class PromptManager:
     CATEGORIES = {
@@ -20,9 +23,10 @@ class PromptManager:
             "Research Agent Planner System",
             "Ontology Claim Extraction Schema", "Ontology Evidence Extraction Schema",
             "AI Group Worker", "Workspace Outline System", "Workspace Weakpoints System",
+            *board_prompts.SYSTEM_KEYS,
         ],
         "Tool & Feature Queries": [
-            "Brainstorm Query", "Search Terms Query", "Advanced RAG Optimize Query",
+            "Brainstorm Query", *methodology_prompts.QUERY_KEYS, *board_prompts.QUERY_KEYS, "Search Terms Query", "Advanced RAG Optimize Query",
             "Universal Citation Query", "Analyze Chunk Query",
             "Citation Coverage Query", "Manifest Update Query",
             "Manifest Structured Update Query",
@@ -42,7 +46,7 @@ class PromptManager:
         ],
         "Brainstorming Configurations": [
             "Brainstorm System - RAG Only", "Brainstorm System - RAG Enabled",
-            "Brainstorm System - Default"
+            "Brainstorm System - Default", *methodology_prompts.SYSTEM_KEYS
         ],
         "System & Engine Enforcers": [
             "Manifest Update Directive", "Manifest Structured Update Directive",
@@ -493,8 +497,11 @@ the documented field names and types. Plugin steps work identically to core step
         "Brainstorm System - RAG Enabled": "You are a creative brainstorming assistant. Synthesize the provided DOCUMENT CONTEXT with your general knowledge to generate expansive, helpful ideas.",
         "Brainstorm System - Default": "You are a highly creative brainstorming assistant. Provide expansive, helpful ideas based on your vast general knowledge. Align your ideas with the Project Manifest if provided.",
         
+        **methodology_prompts.PROMPTS,
+        **board_prompts.PROMPTS,
+
         # --- QUERIES ---
-        "Brainstorm Query": "USER BRAINSTORM PROMPT: {query}\n\nPROJECT MANIFEST DATA (JSON):\n{project_manifest}\n\nCURRENTLY SELECTED WORKSPACE NODES:\n{selected_nodes}\n\nINSTRUCTIONS:\n{manifest_permissions}",
+        "Brainstorm Query": "USER BRAINSTORM PROMPT: {query}",
         "Search Terms Query": "REQUESTED QUERY COUNT: {term_count}\nUSER GOAL: {goal}",
         "Advanced RAG Optimize Query": "USER QUERY: {user_query}\n\nINITIAL CONTEXT:\n{initial_context}\n\nWrite 3 highly specific boolean search terms to find the exact details required based on the initial context. Output ONLY a JSON array.",
         "Universal Citation Query": "Analyze the SOURCE TEXT and the AI ANSWER. You MUST extract 3 to 5 highly relevant, VERBATIM quotes from the text that directly support the claims made in the answer.\n\nSOURCE TEXT:\n{{{context_key}}}\n\nAI ANSWER:\n{{{answer_key}}}",
@@ -719,9 +726,9 @@ Keep the graph sparse but evidentiary. For master output, synthesize to roughly 
             "\"properties\":{\"source_quote_id\":\"qid_here\"}}. Return compact JSON only."
         ),
 
-        "Context Inject - Manifest": "\n\n--- PROJECT MANIFEST ---\n{project_manifest}",
+        "Context Inject - Manifest": "--- PROJECT NOTES ---\n{project_manifest_text}",
         "Context Inject - Workspace": "\n\n--- WORKSPACE GRAPH DATA ---\n{workspace_data}",
-        "Context Inject - Selected": "\n\n--- SELECTED WORKSPACE NODES ---\n{selected_nodes}",
+        "Context Inject - Selected": "--- CARDS THE USER SELECTED ON THEIR BOARD ---\nEach line is an id, a card type, any set fields and the text. Use them as context for this request and refer to a card by its text, not its id.\n{selected_nodes}",
         "Context Inject - Analyses": "\n\n--- RELEVANT SAVED ANALYSES ---\n{analysis_context}",
 
         # --- DISCOVERY & EXTRACTION ---
@@ -775,17 +782,7 @@ Return a JSON object with keys "entities" and "relations".\
     }
 
     def __init__(self):
-        app_name = "Papyrus Research"
-        
-        if sys.platform == "win32":
-            base_dir = os.getenv("LOCALAPPDATA", os.path.expanduser("~\\AppData\\Local"))
-            prompts_dir = os.path.join(base_dir, app_name)
-        elif sys.platform == "darwin":
-            prompts_dir = os.path.join(os.path.expanduser("~"), "Library", "Application Support", app_name)
-        else:
-            base_dir = os.getenv("XDG_DATA_HOME", os.path.expanduser("~/.local/share"))
-            prompts_dir = os.path.join(base_dir, app_name)
-
+        prompts_dir = shared_app_dir()
         os.makedirs(prompts_dir, exist_ok=True)
         self.prompts_path = os.path.join(prompts_dir, "prompts.json")
 

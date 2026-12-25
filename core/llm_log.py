@@ -4,7 +4,10 @@ from datetime import datetime
 import os
 import sys
 import tempfile
-import subprocess
+from core.utils import subprocess_utils as subprocess
+
+PDF_EXPORT_TIMEOUT_S = 300
+
 
 class LlmLogGenerator:
     def __init__(self, db_path, project_name):
@@ -165,15 +168,15 @@ class LlmLogGenerator:
                 snippet = (n['text'][:120] + '...') if n['text'] and len(n['text']) > 120 else (n['text'] or "No text")
                 
                 if n['origin'] == 'human':
-                    status = "<span class='tag-human'>👤 Human Authored</span>"
+                    status = "<span class='tag-human'>Human Authored</span>"
                 else:
                     if n['verified']:
-                        status = "<span class='tag-ai-v'>🛡️ AI (Verified)</span>"
+                        status = "<span class='tag-ai-v'>AI (Verified)</span>"
                     else:
-                        status = "<span class='tag-ai-u'>⚠️ AI (Unverified)</span>"
+                        status = "<span class='tag-ai-u'>AI (Unverified)</span>"
                     
                     if n['change_pct'] > 1.0:
-                        status += f"<br><span class='tag-edit'>✎ {n['change_pct']:.0f}% Modified</span>"
+                        status += f"<br><span class='tag-edit'>{n['change_pct']:.0f}% Modified</span>"
 
                 html += f"""
                     <tr>
@@ -226,8 +229,9 @@ class LlmLogGenerator:
                 # Execute the worker
                 result = subprocess.run(
                     cmd, 
-                    capture_output=True, 
-                    text=True
+                    capture_output=True,
+                    text=True,
+                    timeout=PDF_EXPORT_TIMEOUT_S,
                 )
                 
                 if result.returncode != 0:

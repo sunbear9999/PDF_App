@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..models import ArchiveQuery, ProviderSearchSchema, SearchOption
+from gui.icons import with_icon
 
 
 LANGUAGES = (
@@ -132,7 +133,7 @@ class ProviderSearchForm(QWidget):
         self.provider_help.setProperty("muted", True)
         root.addWidget(self.provider_help)
 
-        self.advanced_toggle = QPushButton("Show advanced search ▸")
+        self.advanced_toggle = with_icon(QPushButton("Show advanced search"), "collapsed")
         self.advanced_toggle.setCheckable(True)
         self.advanced_toggle.toggled.connect(self._toggle_advanced)
         root.addWidget(self.advanced_toggle)
@@ -330,9 +331,8 @@ class ProviderSearchForm(QWidget):
 
     def _toggle_advanced(self, visible):
         self.advanced.setVisible(visible)
-        self.advanced_toggle.setText(
-            "Hide advanced search ▾" if visible else "Show advanced search ▸"
-        )
+        with_icon(self.advanced_toggle, "expanded" if visible else "collapsed",
+                  "Hide advanced search" if visible else "Show advanced search")
 
     @staticmethod
     def _editable_combo(placeholder):

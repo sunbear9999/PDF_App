@@ -28,7 +28,7 @@ class WorkspaceSettingsTab(QWidget):
         self.ghost = self._spin("ghost_threshold", "%")
         self.ghost.setToolTip("How similar two cards must be for a ghost link to appear (the slider starts here).")
         self.evidence = self._spin("find_evidence_results", " passages")
-        self.evidence.setToolTip("How many passages 🔎 Find Evidence lists.")
+        self.evidence.setToolTip("How many passages Find Evidence lists.")
         form.addRow("Ghost link similarity:", self.ghost)
         form.addRow("Find Evidence results:", self.evidence)
         layout.addLayout(form)

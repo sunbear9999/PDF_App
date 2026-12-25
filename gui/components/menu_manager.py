@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QMenu
+from gui.icons import with_spec
 
 if TYPE_CHECKING:
     from gui.main_window import MainWindow
@@ -49,8 +50,7 @@ class MenuManager:
             menu = self._get_or_create_menu(spec.menu_name)
             if spec.separator_before:
                 menu.addSeparator()
-            label = f"{spec.icon} {spec.label}".strip() if spec.icon else spec.label
-            action = menu.addAction(label)
+            action = with_spec(menu.addAction(""), spec)
             if spec.shortcut:
                 action.setShortcut(QKeySequence(spec.shortcut))
             if spec.callback:

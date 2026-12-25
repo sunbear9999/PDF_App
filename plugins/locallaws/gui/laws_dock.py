@@ -40,6 +40,8 @@ from PySide6.QtWidgets import (
 )
 
 from .tag_panel import TagFilterWidget, TagManagerDialog, TagChip
+from gui.icons import add_item, with_icon
+from gui.utils.window_fit import fit_to_screen
 
 
 # Maximum records returned by a single local_search call.
@@ -263,7 +265,7 @@ class LocalLawsDock(QWidget):
         self.db_selector = QComboBox()
         self.db_selector.currentIndexChanged.connect(self._load_selected_db)
         db_row.addWidget(self.db_selector, 1)
-        browse_refresh_btn = QPushButton("⟳")
+        browse_refresh_btn = with_icon(QPushButton(""), "refresh")
         browse_refresh_btn.setToolTip("Refresh database list")
         browse_refresh_btn.setFixedWidth(30)
         browse_refresh_btn.clicked.connect(self.refresh_db_list)
@@ -326,7 +328,7 @@ class LocalLawsDock(QWidget):
         vl.addWidget(self.text_viewer)
 
         btn_row = QHBoxLayout()
-        self._export_sel_btn = QPushButton("📥  Export Selected to Project")
+        self._export_sel_btn = with_icon(QPushButton("Export Selected to Project"), "import")
         self._export_sel_btn.clicked.connect(self._export_selected)
         self._export_sel_btn.setEnabled(False)
         self._export_sel_btn.setToolTip(
@@ -363,7 +365,7 @@ class LocalLawsDock(QWidget):
         scroll_layout.setSpacing(8)
 
         # ── Municipal Codes group ──────────────────────────────────────────────
-        mun_group = QGroupBox("📄  Municipal Codes (LOCUS)")
+        mun_group = QGroupBox("Municipal Codes (LOCUS)")
         mun_layout = QVBoxLayout(mun_group)
         mun_layout.setSpacing(4)
 
@@ -421,13 +423,13 @@ class LocalLawsDock(QWidget):
         self._mun_subject_widget.setVisible(False)
         mun_layout.addWidget(self._mun_subject_widget)
 
-        self.download_mun_btn = QPushButton("⬇  Download & Index")
+        self.download_mun_btn = with_icon(QPushButton("Download & Index"), "download")
         self.download_mun_btn.clicked.connect(self._run_municipal_ingestion)
         mun_layout.addWidget(self.download_mun_btn)
         scroll_layout.addWidget(mun_group)
 
         # ── Case Law group ────────────────────────────────────────────────────
-        case_group = QGroupBox("🏛️  Federal / State Case Law (CourtListener)")
+        case_group = QGroupBox("Federal / State Case Law (CourtListener)")
         case_layout = QVBoxLayout(case_group)
         case_layout.setSpacing(4)
 
@@ -522,13 +524,13 @@ class LocalLawsDock(QWidget):
         limit_row.addStretch()
         case_layout.addLayout(limit_row)
 
-        self.download_case_btn = QPushButton("⬇  Build Targeted Database")
+        self.download_case_btn = with_icon(QPushButton("Build Targeted Database"), "download")
         self.download_case_btn.clicked.connect(self._run_caselaw_ingestion)
         case_layout.addWidget(self.download_case_btn)
         scroll_layout.addWidget(case_group)
 
         # ── AI Query Assistant group ──────────────────────────────────────────
-        ai_group = QGroupBox("🤖  AI Query Assistant")
+        ai_group = QGroupBox("AI Query Assistant")
         ai_layout = QVBoxLayout(ai_group)
         ai_layout.setSpacing(4)
 
@@ -557,7 +559,7 @@ class LocalLawsDock(QWidget):
         self.ai_target_combo.addItems(["Case Law fields", "Municipal fields", "Both"])
         ai_target_row.addWidget(self.ai_target_combo)
         ai_target_row.addStretch()
-        self.ai_suggest_btn = QPushButton("✨  Suggest Query")
+        self.ai_suggest_btn = with_icon(QPushButton("Suggest Query"), "sparkles")
         self.ai_suggest_btn.clicked.connect(self._run_ai_query_assist)
         ai_target_row.addWidget(self.ai_suggest_btn)
         ai_layout.addLayout(ai_target_row)
@@ -581,7 +583,7 @@ class LocalLawsDock(QWidget):
         self._ai_trace_btn.setVisible(False)
         ai_meta_row.addWidget(self._ai_trace_btn)
         ai_meta_row.addStretch()
-        self._ai_configure_btn = QPushButton("⚙ Configure AI Prompts")
+        self._ai_configure_btn = with_icon(QPushButton("Configure AI Prompts"), "settings")
         self._ai_configure_btn.setToolTip(
             "Open the Prompt Manager to view or edit the Legal Research Query Assist prompts."
         )
@@ -633,7 +635,7 @@ class LocalLawsDock(QWidget):
         hdr = QHBoxLayout()
         hdr.addWidget(QLabel("<b>Installed Databases</b>"))
         hdr.addStretch()
-        tag_mgr_btn = QPushButton("🏷  Manage Tags")
+        tag_mgr_btn = with_icon(QPushButton("Manage Tags"), "tag")
         tag_mgr_btn.setToolTip("Create, rename, recolor or delete law tags")
         tag_mgr_btn.clicked.connect(self._open_tag_manager)
         hdr.addWidget(tag_mgr_btn)
@@ -644,7 +646,7 @@ class LocalLawsDock(QWidget):
 
         layout.addWidget(QLabel(
             "Check a database to include it in RAG searches. "
-            "Use 🏷 to assign tags for per-tag RAG filtering."
+            "Use the tag button to assign tags for per-tag RAG filtering."
         ))
 
         scroll = QScrollArea()
@@ -661,7 +663,7 @@ class LocalLawsDock(QWidget):
         sel_all_btn.clicked.connect(lambda: self._set_all_manage_checks(True))
         desel_btn = QPushButton("Disable All")
         desel_btn.clicked.connect(lambda: self._set_all_manage_checks(False))
-        save_btn = QPushButton("💾  Save RAG Settings")
+        save_btn = with_icon(QPushButton("Save RAG Settings"), "save")
         save_btn.clicked.connect(self._save_manage_settings)
         btn_row.addWidget(sel_all_btn)
         btn_row.addWidget(desel_btn)
@@ -687,14 +689,15 @@ class LocalLawsDock(QWidget):
             self.db_selector.addItem("No sources installed yet — use Download tab", None)
         else:
             self.db_selector.addItem("— Select a source to browse —", None)
-            self.db_selector.addItem(
-                f"🔍  All Sources  ({len(dbs)} database{'s' if len(dbs) != 1 else ''})",
+            add_item(
+                self.db_selector, "search",
+                f"All Sources ({len(dbs)} database{'s' if len(dbs) != 1 else ''})",
                 self._ALL_SOURCES_KEY,
             )
             for db in dbs:
-                icon = "🏛️" if db["type"] == "caselaw" else "📄"
-                status = "" if db.get("index_complete", True) else "  ⚠"
-                self.db_selector.addItem(f"{icon}  {db['label']}{status}", db)
+                name = "court" if db["type"] == "caselaw" else "document"
+                status = "" if db.get("index_complete", True) else " (index incomplete)"
+                add_item(self.db_selector, name, f"{db['label']}{status}", db)
         self.db_selector.blockSignals(False)
 
         all_tags = self.law_manager.tag_db.get_all_tags()
@@ -894,11 +897,11 @@ class LocalLawsDock(QWidget):
         self._export_sel_btn.setEnabled(True)
         n = len(items)
         if n > 1:
-            self._export_sel_btn.setText(f"📥  Export {n} Selected to Project")
+            with_icon(self._export_sel_btn, "import", f"Export {n} Selected to Project")
             self.text_viewer.setPlainText(f"{n} items selected — click Export to generate PDFs.")
             return
 
-        self._export_sel_btn.setText("📥  Export Selected to Project")
+        with_icon(self._export_sel_btn, "import", "Export Selected to Project")
         law_data = items[0].data(Qt.ItemDataRole.UserRole)
         safe_label = html.escape(str(law_data["label"]))
         raw_text = str(law_data["text"])
@@ -1157,12 +1160,12 @@ class LocalLawsDock(QWidget):
             if _os.path.exists(path):
                 sz = self.law_manager._format_size(_os.path.getsize(path))
                 lines.append(
-                    f"<span style='color:green;'>✓ {court_id.upper()} bulk archive "
+                    f"<span style='color:green;'>{court_id.upper()} bulk archive "
                     f"found locally ({sz}) — query will run offline</span>"
                 )
             else:
                 lines.append(
-                    f"<span style='color:#888;'>⬇ {court_id.upper()} — no local archive, "
+                    f"<span style='color:#888;'>{court_id.upper()} — no local archive, "
                     f"will download on first run (API key required)</span>"
                 )
         self._court_bulk_status_lbl.setText("<br>".join(lines))
@@ -1294,7 +1297,7 @@ class LocalLawsDock(QWidget):
 
     def _start_job(self, fn, *args, job_name=""):
         self._set_download_ui_busy(True)
-        self._status_lbl.setText(f"Starting: {job_name}…")
+        with_icon(self._status_lbl, "", f"Starting: {job_name}…")
         self._progress_bar.setValue(0)
         self._active_job = self.api.tasks.run_background(
             fn, *args,
@@ -1309,13 +1312,13 @@ class LocalLawsDock(QWidget):
             self._active_job.kill()
         elif self._active_job and hasattr(self._active_job, "requestInterruption"):
             self._active_job.requestInterruption()
-        self._status_lbl.setText("Cancelling…")
+        with_icon(self._status_lbl, "", "Cancelling…")
         self._cancel_btn.setEnabled(False)
 
     def _on_job_done(self, result: dict):
         self._set_download_ui_busy(False)
         if isinstance(result, dict) and result.get("success"):
-            self._status_lbl.setText("✅  Done! Database indexed and ready.")
+            with_icon(self._status_lbl, "success", "Done! Database indexed and ready.")
             self._progress_bar.setValue(100)
             self.api.notify("Indexing complete!", level="success")
             self._apply_auto_tags(result)
@@ -1323,7 +1326,7 @@ class LocalLawsDock(QWidget):
             self._refresh_manage_tab()
         else:
             err = (result or {}).get("error", "Unknown error") if isinstance(result, dict) else str(result)
-            self._status_lbl.setText(f"⚠  {err}")
+            with_icon(self._status_lbl, "warning", f"{err}")
             self._progress_bar.setValue(0)
             self.api.notify(f"Indexing error: {err}", level="error")
         self._pending_auto_tag = None
@@ -1344,7 +1347,7 @@ class LocalLawsDock(QWidget):
 
     def _on_job_error(self, error: str):
         self._set_download_ui_busy(False)
-        self._status_lbl.setText(f"⚠  Error: {error}")
+        with_icon(self._status_lbl, "warning", f"Error: {error}")
         self._progress_bar.setValue(0)
         self.api.notify(f"Indexing error: {error}", level="error")
         self._pending_auto_tag = None
@@ -1368,7 +1371,7 @@ class LocalLawsDock(QWidget):
             pass
 
     def _apply_status_update(self, msg: str, pct: float):
-        self._status_lbl.setText(msg)
+        with_icon(self._status_lbl, "", msg)
         self._progress_bar.setValue(int(min(max(pct, 0.0), 1.0) * 100))
 
     # ------------------------------------------------------------------
@@ -1410,7 +1413,7 @@ class LocalLawsDock(QWidget):
             .replace("{query_target}", target)
         )
 
-        self._ai_status_lbl.setText("🤖  Running Legal Query Assist…")
+        with_icon(self._ai_status_lbl, "ai", "Running Legal Query Assist…")
         self.ai_suggest_btn.setEnabled(False)
 
         blueprint = bp_def.create()
@@ -1431,7 +1434,7 @@ class LocalLawsDock(QWidget):
 
         raw = final_state.get("legal_query_suggestion", "")
         if not raw:
-            self._ai_status_lbl.setText("⚠  AI returned no result.")
+            with_icon(self._ai_status_lbl, "warning", "AI returned no result.")
             self.ai_suggest_btn.setEnabled(True)
             return
         if isinstance(raw, dict):
@@ -1440,7 +1443,7 @@ class LocalLawsDock(QWidget):
             try:
                 result = json.loads(str(raw))
             except Exception as e:
-                self._ai_status_lbl.setText(f"⚠  Could not parse AI response: {e}")
+                with_icon(self._ai_status_lbl, "warning", f"Could not parse AI response: {e}")
                 self.ai_suggest_btn.setEnabled(True)
                 return
         self._apply_ai_suggestion(result)
@@ -1455,7 +1458,7 @@ class LocalLawsDock(QWidget):
         self.ai_suggest_btn.setEnabled(True)
         if not isinstance(result, dict) or "error" in result:
             err = result.get("error", "Unknown error") if isinstance(result, dict) else str(result)
-            self._ai_status_lbl.setText(f"⚠  {err}")
+            with_icon(self._ai_status_lbl, "warning", f"{err}")
             return
 
         applied = []
@@ -1486,13 +1489,13 @@ class LocalLawsDock(QWidget):
                 applied.append("Subject")
 
         if applied:
-            self._ai_status_lbl.setText(f"✅  Auto-filled: {', '.join(applied)}")
+            with_icon(self._ai_status_lbl, "success", f"Auto-filled: {', '.join(applied)}")
         else:
-            self._ai_status_lbl.setText("⚠  AI returned no recognizable fields.")
+            with_icon(self._ai_status_lbl, "warning", "AI returned no recognizable fields.")
 
     def _ai_suggestion_error(self, error: str):
         self.ai_suggest_btn.setEnabled(True)
-        self._ai_status_lbl.setText(f"⚠  AI error: {error}")
+        with_icon(self._ai_status_lbl, "warning", f"AI error: {error}")
 
     def _open_prompt_manager(self):
         pm = getattr(getattr(self.api, "prompts", None), "pm", None)
@@ -1501,7 +1504,7 @@ class LocalLawsDock(QWidget):
             return
         from gui.components.dialogs.prompt_editor_dialog import PromptEditorDialog
         dialog = PromptEditorDialog(pm, self, app_context=self.app_context)
-        dialog.exec()
+        fit_to_screen(dialog).exec()
 
     # ------------------------------------------------------------------
     # Manage tab logic
@@ -1525,9 +1528,9 @@ class LocalLawsDock(QWidget):
                 row = QWidget()
                 rl = QHBoxLayout(row)
                 rl.setContentsMargins(0, 0, 0, 0)
-                rl.addWidget(QLabel(f"🗄  {archive['label']}  —  {archive['size_display']}"))
+                rl.addWidget(with_icon(QLabel(f"{archive['label']}  —  {archive['size_display']}"), "archive"))
                 rl.addStretch()
-                del_btn = QPushButton("🗑 Delete")
+                del_btn = with_icon(QPushButton("Delete"), "delete")
                 del_btn.setFixedWidth(80)
                 del_btn.clicked.connect(
                     lambda _, cid=archive["court_id"], lbl=archive["label"]:
@@ -1567,7 +1570,7 @@ class LocalLawsDock(QWidget):
 
         for db in dbs:
             is_complete = db.get("index_complete", True)
-            status_icon = "✅" if is_complete else "⚠"
+            state = "indexed" if is_complete else "index incomplete"
             tags = db.get("tags", [])
 
             container = QWidget()
@@ -1578,8 +1581,8 @@ class LocalLawsDock(QWidget):
             row = QWidget()
             rl = QHBoxLayout(row)
             rl.setContentsMargins(0, 0, 0, 0)
-            icon = "🏛️" if db["type"] == "caselaw" else "📄"
-            chk = QCheckBox(f"{icon}  {db['label']}  ({db['size_mb']} MB)  {status_icon}")
+            chk = with_icon(QCheckBox(f"{db['label']} ({db['size_mb']} MB, {state})"),
+                            "court" if db["type"] == "caselaw" else "document")
             chk.setChecked(db["file_id"] in active_dbs)
             chk.setToolTip(
                 "Fully indexed — ready for AI search." if is_complete
@@ -1589,7 +1592,7 @@ class LocalLawsDock(QWidget):
             rl.addWidget(chk, 1)
 
             tag_btn = QToolButton()
-            tag_btn.setText("🏷")
+            with_icon(tag_btn, "tag", "")
             tag_btn.setToolTip("Assign/remove tags for this database")
             tag_btn.clicked.connect(
                 lambda _, fid=db["file_id"], lbl=db["label"]: self._edit_db_tags(fid, lbl)
@@ -1597,12 +1600,12 @@ class LocalLawsDock(QWidget):
             rl.addWidget(tag_btn)
 
             if not is_complete:
-                finish_btn = QPushButton("▶ Finish Indexing")
+                finish_btn = with_icon(QPushButton("Finish Indexing"), "play")
                 finish_btn.setFixedWidth(130)
                 finish_btn.clicked.connect(lambda _, fid=db["file_id"]: self._resume_indexing(fid))
                 rl.addWidget(finish_btn)
 
-            del_btn = QPushButton("🗑 Delete")
+            del_btn = with_icon(QPushButton("Delete"), "delete")
             del_btn.setFixedWidth(80)
             del_btn.clicked.connect(lambda _, fid=db["file_id"]: self._delete_db(fid))
             rl.addWidget(del_btn)
@@ -1679,7 +1682,7 @@ class LocalLawsDock(QWidget):
         bb.rejected.connect(dlg.reject)
         vl.addWidget(bb)
 
-        if dlg.exec() != QDialog.DialogCode.Accepted:
+        if fit_to_screen(dlg).exec() != QDialog.DialogCode.Accepted:
             return
 
         new_ids = [tid for tid, chk in checks.items() if chk.isChecked()]
@@ -1693,7 +1696,7 @@ class LocalLawsDock(QWidget):
             on_changed=self._refresh_manage_tab,
             parent=self,
         )
-        dlg.exec()
+        fit_to_screen(dlg).exec()
         self.refresh_db_list()
 
     def _set_all_manage_checks(self, state: bool):
@@ -1776,11 +1779,11 @@ class LocalLawsDock(QWidget):
 
         self._api_link_lbl.setText(
             f'<a href="https://www.courtlistener.com/profile/api/" '
-            f'style="color:{accent};text-decoration:none;font-weight:bold">🔑 Get API Token</a>'
+            f'style="color:{accent};text-decoration:none;font-weight:bold">Get API Token</a>'
         )
         self._docs_link_lbl.setText(
             f'<a href="https://www.courtlistener.com/help/api/rest/v4/case-law/" '
-            f'style="color:{accent};text-decoration:none;font-weight:bold">📚 Court IDs &amp; Guide</a>'
+            f'style="color:{accent};text-decoration:none;font-weight:bold">Court IDs &amp; Guide</a>'
         )
 
         self.setStyleSheet(f"""

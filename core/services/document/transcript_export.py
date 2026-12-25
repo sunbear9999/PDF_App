@@ -4,8 +4,8 @@ from __future__ import annotations
 import math
 import os
 from pathlib import Path
-import shutil
-import subprocess
+from core.utils import subprocess_utils as subprocess
+from core.utils.program_download import find_program
 import tempfile
 import uuid
 
@@ -83,7 +83,7 @@ def export_transcript(source_path, segments, destination, format_id, *,
 
 
 def _export_media(source, transcript, target, cancel_check, memory_manager):
-    executable = shutil.which("ffmpeg")
+    executable = find_program("ffmpeg", (r"ffmpeg\bin", r"FFmpeg\bin"))
     if not executable:
         raise RuntimeError("Saving media with subtitles requires FFmpeg. Install FFmpeg or choose a transcript-only format.")
     if not source.is_file():
@@ -113,7 +113,7 @@ def _export_media(source, transcript, target, cancel_check, memory_manager):
 def _run_mux(command, cancel_check):
     _check_cancelled(cancel_check)
     with tempfile.TemporaryFile() as errors:
-        process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=errors)
+        process = subprocess.popen(command, stdout=subprocess.DEVNULL, stderr=errors)
         try:
             while True:
                 _check_cancelled(cancel_check)

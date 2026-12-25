@@ -1,23 +1,14 @@
 # core/engine/step_manager.py
 import json
 import os
-import sys
 import copy
 import dataclasses
 from core.engine.action_model import ActionStep
+from core.utils.app_paths import shared_app_dir
 
 class StepManager:
     def __init__(self):
-        # Determine save directory based on OS
-        app_name = "Papyrus Research"
-        if sys.platform == "win32":
-            base_dir = os.getenv("LOCALAPPDATA", os.path.expanduser("~\\AppData\\Local"))
-        elif sys.platform == "darwin":
-            base_dir = os.path.join(os.path.expanduser("~"), "Library", "Application Support")
-        else:
-            base_dir = os.getenv("XDG_DATA_HOME", os.path.expanduser("~/.local/share"))
-            
-        self.library_path = os.path.join(base_dir, app_name, "step_library.json")
+        self.library_path = os.path.join(shared_app_dir(), "step_library.json")
         self.library = {}
         self._load_library()
 

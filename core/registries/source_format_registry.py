@@ -47,7 +47,7 @@ class SourceFormatSpec:
     data_loader_id: Optional[str] = None        # -> DataProviderRegistry loader, category="data"
     is_available: Callable[[], bool] = field(default=lambda: True)
     unavailable_reason: str = ""
-    icon: str = "📄"
+    icon: str = "document"
     priority: int = 50               # lower checked first when extensions overlap
     plugin_id: str = ""
 

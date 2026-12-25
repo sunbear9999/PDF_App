@@ -27,7 +27,7 @@ def _portable_id(focus: Dict[str, Any]) -> str:
 
 def _display(focus: Dict[str, Any]) -> str:
     kind = focus.get("type_label") or ("Concept" if focus["kind"] == focus_db.KIND_CONCEPT else "Entity")
-    return f"★ {focus.get('label') or focus.get('key')} ({kind})"
+    return f"{focus.get('label') or focus.get('key')} ({kind})"
 
 
 class ResearchFocusPack:

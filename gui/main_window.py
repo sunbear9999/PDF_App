@@ -5,7 +5,7 @@ import json
 from PySide6.QtWidgets import (QMainWindow, QApplication, QFileDialog, QMessageBox,
                                QWidget, QVBoxLayout)
 from PySide6.QtGui import QShortcut, QKeySequence
-from PySide6.QtCore import Qt, QSettings, QTimer
+from PySide6.QtCore import QByteArray, QSettings, QSize, Qt, QTimer
 
 from core.engine.ui_router import BlueprintUIRouter
 from gui.components.source_viewer_host import SourceViewerHost
@@ -18,8 +18,14 @@ from gui.components.universal_overlay import UniversalInternalOverlay
 from gui.managers.knowledge_review_controller import KnowledgeReviewController
 from gui.managers.layout_manager import LayoutManager
 from gui.components.main_toolbar import MainToolbar
+from gui.icons import with_icon
 from gui.components.pdf_anchor_navigation import show_pdf_anchor
 from core.events.domains.project_events import ProjectIntent, ProjectPayload
+
+# Smaller than any supported screen (1366x768 at 200% is 683x384); docks scroll below their natural size.
+MINIMUM_SIZE = QSize(640, 380)
+
+
 class MainWindow(QMainWindow):
     # ADD `core` to the signature
     def __init__(self, core):
@@ -29,8 +35,8 @@ class MainWindow(QMainWindow):
         self.setObjectName("PapyrusMainWindow")
         self.setWindowTitle("Papyrus - Ethical, Offline Research Assistant")
         self._apply_smart_window_size()
-        self.setMinimumSize(800, 600)
         self.settings = QSettings("PDFMultitool", "Workspace")
+        self._restore_window_geometry()
         self.theme_manager = ThemeManager()
         self.current_file_path = None
 
@@ -110,6 +116,7 @@ class MainWindow(QMainWindow):
         self.central_layout.setContentsMargins(0, 0, 0, 0)
         self.central_layout.setSpacing(0)
         self.setCentralWidget(self.central_wrapper)
+        self.central_wrapper.hide()         # empty: shown, it takes the width the docks leave over
 
 
         # 6. BUILD UI
@@ -257,6 +264,11 @@ class MainWindow(QMainWindow):
         # Toasts: the one presenter of NotificationService (api.notify included).
         from gui.components.notification_wiring import install_toasts
         self._toast_manager = install_toasts(self, self.app_context)
+        # Methodology Library: notice buttons, shortcut, and adding the included books in the background.
+        from gui.components.methodology.commands import install as install_methodology
+        install_methodology(self.app_context, self)
+        from gui.components.dialogs.missing_files_dialog import install as install_missing_files
+        install_missing_files(self.app_context, self)
 
         # Source evaluation — show the metadata prompt dialog on the main thread
         self.bus.source_eval_state_changed.connect(self._on_source_eval_state_changed)
@@ -627,25 +639,25 @@ class MainWindow(QMainWindow):
         self.bus.help_action_requested.emit(HelpIntent.SHOW_CENTER, HelpPayload())
 
     def _apply_smart_window_size(self):
+        """First start: most of the screen. ``_restore_window_geometry`` then applies the saved size."""
         screen = QApplication.primaryScreen()
         if not screen:
-            self.setMinimumSize(800, 600)
+            self.setMinimumSize(MINIMUM_SIZE)
             self.resize(1200, 800)
             return
-
         available = screen.availableGeometry()
-        min_width = max(780, int(available.width() * 0.6))
-        min_height = max(560, int(available.height() * 0.65))
-        self.setMinimumSize(min_width, min_height)
+        self.setMinimumSize(MINIMUM_SIZE.boundedTo(available.size()))
+        width, height = int(available.width() * 0.9), int(available.height() * 0.9)
+        self.setGeometry(available.x() + (available.width() - width) // 2,
+                         available.y() + (available.height() - height) // 2, width, height)
 
-        width = max(min_width, int(available.width() * 0.9))
-        height = max(min_height, int(available.height() * 0.9))
-        width = min(width, available.width())
-        height = min(height, available.height())
-
-        x = available.x() + (available.width() - width) // 2
-        y = available.y() + (available.height() - height) // 2
-        self.setGeometry(x, y, width, height)
+    def _restore_window_geometry(self) -> None:
+        """Last size and place; back to the default when that spot is no longer on any screen."""
+        saved = self.settings.value("window_geometry")
+        if isinstance(saved, QByteArray) and not saved.isEmpty() and self.restoreGeometry(saved):
+            frame = self.frameGeometry()
+            if not any(screen.availableGeometry().intersects(frame) for screen in QApplication.screens()):
+                self._apply_smart_window_size()
 
     def _on_source_eval_state_changed(self, event, payload) -> None:
         from core.events.domains.evaluation_events import SourceEvalEvent
@@ -722,12 +734,8 @@ class MainWindow(QMainWindow):
         # 4. Safely update the UI Button
         if hasattr(self, 'btn_fullscreen'):
             now_full = self.isFullScreen()
-            icon = "🗗" if now_full else "⛶"
-            label = "Exit Full Screen" if now_full else "Full Screen"
-            self.btn_fullscreen.setProperty("compact_icon", icon)
-            self.btn_fullscreen.setProperty("expanded_text", f"{icon} {label}")
-            self.top_toolbar._set_button_hover_state(self.btn_fullscreen, self.btn_fullscreen.property("hover_expanded"))
-
+            self.top_toolbar._icon_button(self.btn_fullscreen, "fullscreen_exit" if now_full else "fullscreen",
+                                          "Exit Full Screen" if now_full else "Full Screen")
 
     def _on_plugin_unloaded_keybindings(self, plugin_id: str) -> None:
         if hasattr(self, "keybinding_registry"):
@@ -803,17 +811,33 @@ class MainWindow(QMainWindow):
 
     def _show_save_indicator(self):
         """Displays visual confirmation that the master database successfully committed."""
-        self.statusBar().showMessage("💾 Project saved successfully.", 3000)
+        self.statusBar().showMessage("Project saved successfully.", 3000)
         if hasattr(self, 'btn_save'):
-            original_text = self.btn_save.text()
-            self.btn_save.setText("✅ Saved!")
+            with_icon(self.btn_save, "success", "Saved!")
             from PySide6.QtCore import QTimer
-            QTimer.singleShot(2000, lambda: self.btn_save.setText(original_text))
+            QTimer.singleShot(2000, lambda: with_icon(self.btn_save, "save", ""))
 
     def _mark_current_dirty(self):
         if self.current_file_path:
             self.project_manager.mark_dirty(self.current_file_path)
 
+
+    def _confirm_close_with_locked_files(self) -> bool:
+        """After Save: PDFs another program holds could not be updated. Say where the changes are."""
+        from PySide6.QtWidgets import QMessageBox
+        from core.services.project.document_saver import recovery_path
+        locked = sorted(self.project_manager.dirty_docs)
+        if not locked:
+            return True
+        lines = [f"• {os.path.basename(path)}: " + (f"changes kept in “{os.path.basename(recovery_path(path))}”"
+                 if os.path.exists(recovery_path(path)) else "not saved to the file; highlights stay in the project")
+                 for path in locked]
+        reply = QMessageBox.warning(
+            self, "Some PDFs could not be updated",
+            "These files are open in another program or are read-only:\n\n" + "\n".join(lines)
+            + "\n\nClose the other program and choose Cancel to save again, or close Papyrus anyway.",
+            QMessageBox.StandardButton.Close | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Cancel)
+        return reply == QMessageBox.StandardButton.Close
 
     def closeEvent(self, event):
         """Intercepts the window closing to check for unsaved changes, save session state, and clean up threads."""
@@ -839,6 +863,9 @@ class MainWindow(QMainWindow):
                     self.bus.project_action_requested.emit(ProjectIntent.SAVE, ProjectPayload())
                     if hasattr(self, 'project_manager') and self.project_manager.dirty_docs:
                         self.project_manager.save_all_docs()
+                if not self._confirm_close_with_locked_files():
+                    event.ignore()
+                    return
             elif reply == QMessageBox.StandardButton.Cancel:
                 # User hit Cancel, abort the close sequence entirely!
                 event.ignore()
@@ -854,6 +881,7 @@ class MainWindow(QMainWindow):
         # 3. Save the global UI layout session
         if hasattr(self, 'layout_manager'):
             self.layout_manager.save_current_session()
+        self.settings.setValue("window_geometry", self.saveGeometry())
 
         # 4. Clean up background workers so the app doesn't leave ghost processes running in Task Manager
         if hasattr(self, 'autosave_timer') and self.autosave_timer.isActive():
@@ -862,6 +890,8 @@ class MainWindow(QMainWindow):
         if hasattr(self, 'dock_manager') and self.dock_manager:
             self.dock_manager.shutdown_all()
 
+        if getattr(self.core, "methodology_service", None) is not None:
+            self.core.methodology_service.shutdown()
         if hasattr(self, 'process_registry') and self.process_registry:
             # Snapshot running runner threads before kill_all() clears the job lists,
             # then bound-wait each so no QThread is destroyed mid-run on exit.
@@ -875,6 +905,11 @@ class MainWindow(QMainWindow):
                 if runner.isRunning() and not runner.wait(3000):
                     runner.terminate()
 
+        for name in ("source_relink_service", "source_evaluation_service"):
+            if getattr(self.core, name, None) is not None:
+                getattr(self.core, name).shutdown()
+        if getattr(self.core, "project_app_service", None) is not None:
+            self.core.project_app_service.lock.release()
         if hasattr(self, "_stall_monitor"):
             self._stall_monitor.stop()
         memory = getattr(self.core, "memory_manager_service", None)

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QFrame, QMenu, QSizePolicy, QScrollArea, QColorDialog, QInputDialog,
     QMessageBox, QRadioButton, QButtonGroup, QToolButton, QAbstractItemView,
 )
+from gui.icons import with_icon
 
 
 # ---------------------------------------------------------------------------
@@ -109,8 +110,8 @@ class TagFilterWidget(QWidget):
         self._logic_and = QRadioButton("AND")
         self._logic_or = QRadioButton("OR")
         self._logic_and.setChecked(True)
-        self._logic_and.setStyleSheet("font-size: 9px;")
-        self._logic_or.setStyleSheet("font-size: 9px;")
+        self._logic_and.setStyleSheet("font-size: 11px;")
+        self._logic_or.setStyleSheet("font-size: 11px;")
         self._logic_group = QButtonGroup(self)
         self._logic_group.addButton(self._logic_and)
         self._logic_group.addButton(self._logic_or)
@@ -145,7 +146,7 @@ class TagFilterWidget(QWidget):
 
         # Clear all button
         self._clear_btn = QToolButton()
-        self._clear_btn.setText("✕")
+        with_icon(self._clear_btn, "close", "")
         self._clear_btn.setToolTip("Clear all filters")
         self._clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._clear_btn.clicked.connect(self.clear_all)

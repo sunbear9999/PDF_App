@@ -11,14 +11,22 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QPushButton,
     QSlider,
-    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from core.events.domains.document_events import DocumentIntent, DocumentPayload, SourceEvent, SourceIntent, SourcePayload
 from core.events.event_bus import EventBus
+from gui.components.flow_layout import FlowLayout, flow_policy
+from gui.utils.window_fit import CurrentPageStack
 from gui.components.artifact_source_navigator import ArtifactSourceNavigator
+from gui.icons import with_icon
+
+
+def _swatch(color: str) -> str:
+    """A button filled with ``color``, with its label readable on it."""
+    label = "#000000" if QColor(color).lightnessF() > 0.55 else "#ffffff"
+    return f"background-color: {color}; color: {label};"
 
 
 class SourceViewerHost(QWidget):
@@ -46,31 +54,32 @@ class SourceViewerHost(QWidget):
         layout.setSpacing(0)
 
         # ---- Toolbar with display settings ----
-        toolbar_layout = QHBoxLayout()
+        toolbar = QWidget(self)
+        toolbar_layout = FlowLayout(toolbar, spacing=8)        # wraps when the viewer is narrow
         toolbar_layout.setContentsMargins(8, 4, 8, 4)
-        toolbar_layout.setSpacing(8)
+        flow_policy(toolbar)
 
         # Zoom buttons
         zoom_out_btn = QPushButton("−")
-        zoom_out_btn.setMaximumWidth(32)
+        zoom_out_btn.setToolTip("Smaller text and page")
+        zoom_out_btn.setAccessibleName("Smaller text and page")
         zoom_out_btn.clicked.connect(self.zoom_out)
         toolbar_layout.addWidget(zoom_out_btn)
 
         zoom_reset_btn = QPushButton("Reset")
-        zoom_reset_btn.setMaximumWidth(60)
+        zoom_reset_btn.setToolTip("Original size")
+        zoom_reset_btn.setAccessibleName("Original size")
         zoom_reset_btn.clicked.connect(self.zoom_reset)
         toolbar_layout.addWidget(zoom_reset_btn)
 
         zoom_in_btn = QPushButton("+")
-        zoom_in_btn.setMaximumWidth(32)
+        zoom_in_btn.setToolTip("Larger text and page")
+        zoom_in_btn.setAccessibleName("Larger text and page")
         zoom_in_btn.clicked.connect(self.zoom_in)
         toolbar_layout.addWidget(zoom_in_btn)
 
-        toolbar_layout.addSpacing(16)
-
         # Reading Mode button (word-by-word highlighting)
-        self._reading_mode_btn = QPushButton("📖 Read")
-        self._reading_mode_btn.setMaximumWidth(70)
+        self._reading_mode_btn = with_icon(QPushButton("Read"), "book")
         self._reading_mode_btn.setCheckable(True)
         self._reading_mode_btn.setToolTip("Word-by-word reading mode")
         self._reading_mode_btn.clicked.connect(self._on_reading_mode_btn_clicked)
@@ -79,29 +88,22 @@ class SourceViewerHost(QWidget):
         # Book view mode dropdown (pagination)
         self._mode_combo = QComboBox()
         self._mode_combo.addItems(["Normal", "Book"])
-        self._mode_combo.setMaximumWidth(100)
         self._mode_combo.currentTextChanged.connect(self._on_reading_mode_changed)
         toolbar_layout.addWidget(self._mode_combo)
 
-        toolbar_layout.addSpacing(12)
-
         # Dark mode toggle
-        self._dark_mode_btn = QPushButton("🌙")
-        self._dark_mode_btn.setMaximumWidth(40)
+        self._dark_mode_btn = with_icon(QPushButton(""), "dark")
         self._dark_mode_btn.setCheckable(True)
         self._dark_mode_btn.setToolTip("Toggle dark mode")
         self._dark_mode_btn.clicked.connect(self._toggle_dark_mode)
         toolbar_layout.addWidget(self._dark_mode_btn)
 
         # Theme mode toggle
-        self._theme_mode_btn = QPushButton("🎨")
-        self._theme_mode_btn.setMaximumWidth(40)
+        self._theme_mode_btn = with_icon(QPushButton(""), "palette")
         self._theme_mode_btn.setCheckable(True)
         self._theme_mode_btn.setToolTip("Toggle theme mode")
         self._theme_mode_btn.clicked.connect(self._toggle_theme_mode)
         toolbar_layout.addWidget(self._theme_mode_btn)
-
-        toolbar_layout.addSpacing(12)
 
         # Font size slider
         self._font_size_slider = QSlider(Qt.Orientation.Horizontal)
@@ -112,25 +114,21 @@ class SourceViewerHost(QWidget):
         toolbar_layout.addWidget(self._font_size_slider)
 
         # Text color picker
-        self._text_color_btn = QPushButton("🎨 Text")
-        self._text_color_btn.setMaximumWidth(80)
+        self._text_color_btn = with_icon(QPushButton("Text"), "palette")
         self._text_color_btn.clicked.connect(self._pick_text_color)
         toolbar_layout.addWidget(self._text_color_btn)
 
         # Background color picker
-        self._bg_color_btn = QPushButton("🎨 BG")
-        self._bg_color_btn.setMaximumWidth(80)
+        self._bg_color_btn = with_icon(QPushButton("BG"), "palette")
         self._bg_color_btn.clicked.connect(self._pick_bg_color)
         toolbar_layout.addWidget(self._bg_color_btn)
 
-        toolbar_layout.addSpacing(12)
         self._toolbar_layout = toolbar_layout   # Data Select joins it once the viewers exist
 
-        toolbar_layout.addStretch()
-        layout.addLayout(toolbar_layout)
+        layout.addWidget(toolbar)
 
         # ---- Stacked viewer widgets ----
-        self.stacked = QStackedWidget()
+        self.stacked = CurrentPageStack()
         layout.addWidget(self.stacked)
 
         registry = getattr(app_context, "plugin_extension_registry", None)
@@ -216,8 +214,8 @@ class SourceViewerHost(QWidget):
         settings = self._settings_service.get_settings()
         self._mode_combo.setCurrentText("Book" if settings.reading_mode == "book" else "Normal")
         self._font_size_slider.setValue(settings.font_size_base)
-        self._text_color_btn.setStyleSheet(f"background-color: {settings.text_color or '#000000'};")
-        self._bg_color_btn.setStyleSheet(f"background-color: {settings.bg_color or '#FFFFFF'};")
+        self._text_color_btn.setStyleSheet(_swatch(settings.text_color or "#000000"))
+        self._bg_color_btn.setStyleSheet(_swatch(settings.bg_color or "#FFFFFF"))
         self._dark_mode_btn.setChecked(getattr(settings, 'dark_mode_enabled', False))
         self._theme_mode_btn.setChecked(getattr(settings, 'theme_mode_enabled', False))
 

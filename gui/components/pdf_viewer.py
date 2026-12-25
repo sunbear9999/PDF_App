@@ -714,7 +714,7 @@ class PDFViewer(QGraphicsView):
         except Exception as e:
             print(f"Error handling ready page {page_num}: {e}")
 
-        if self.search_hits and self.current_search_text:
+        if self.search_hits:       # a citation's rectangles have no search text
             self._apply_search_highlights_to_page(page_num, self.page_pixmaps[page_num])
 
         if self.pending_jump and self.pending_jump[0] == page_num:

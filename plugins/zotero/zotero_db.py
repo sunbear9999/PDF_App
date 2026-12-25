@@ -9,13 +9,34 @@ from __future__ import annotations
 
 import os
 import glob
+import json
+import re
 import shutil
 import sqlite3
 import tempfile
+from pathlib import Path
 from typing import List, Dict, Optional
 
 
 _ZOTERO_ITEM_EXCLUDE_TYPES = {"attachment", "note"}
+
+
+def _custom_data_folders(home: str) -> List[str]:
+    """Databases in the data folder chosen inside Zotero (Settings → Advanced → Files)."""
+    profiles = [os.path.join(os.environ.get("APPDATA", ""), "Zotero", "Zotero", "Profiles"),
+                os.path.join(home, "Library", "Application Support", "Zotero", "Profiles"),
+                os.path.join(home, ".zotero", "zotero")]
+    found = []
+    for root in profiles:
+        for prefs in glob.glob(os.path.join(root, "*", "prefs.js")):
+            try:
+                text = Path(prefs).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            match = re.search(r'user_pref\("extensions\.zotero\.dataDir",\s*("(?:[^"\\]|\\.)*")\)', text)
+            if match and re.search(r'"extensions\.zotero\.useDataDir",\s*true', text):
+                found.append(os.path.join(json.loads(match.group(1)), "zotero.sqlite"))
+    return found
 
 
 def _find_zotero_db() -> Optional[str]:
@@ -27,6 +48,7 @@ def _find_zotero_db() -> Optional[str]:
 
     home = os.path.expanduser("~")
     candidates = [
+        *_custom_data_folders(home),
         os.path.join(home, "Zotero", "zotero.sqlite"),
         # Legacy Linux profile location
         *glob.glob(os.path.join(home, ".zotero", "zotero", "*", "zotero.sqlite")),
@@ -355,7 +377,7 @@ class ZoteroDB:
         if not self._db_path:
             return []
         try:
-            uri = f"file:{self._db_path}?mode=ro"
+            uri = Path(self._db_path).resolve().as_uri() + "?mode=ro"      # also valid for C:\\ paths
             conn = sqlite3.connect(uri, uri=True, timeout=0.2)
             conn.row_factory = None
             cur = conn.cursor()

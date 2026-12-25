@@ -17,6 +17,8 @@ class BrainstormTab(BaseTab):
     def _load_blueprint(self):
         # Dynamically load blueprint based on user's selected Strictness level
         mode_key = self.combo_mode.currentData()
+        self.methodology_bar.set_mode(strict=mode_key == "Brainstorm System - RAG Only",
+                                      needs_evidence=mode_key != "Brainstorm System - Default")
         
         from core.engine.default_blueprints import DefaultBlueprints
         key_name = f"Brainstorm - {mode_key}"
@@ -53,6 +55,9 @@ class BrainstormTab(BaseTab):
         top_bar.addLayout(self.dynamic_options_layout)
         top_bar.addStretch()
         layout.addLayout(top_bar)
+        from gui.components.methodology.brainstorm_bar import MethodologyBar
+        self.methodology_bar = MethodologyBar(self.app_context, self)
+        layout.addWidget(self.methodology_bar)
 
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
@@ -115,7 +120,17 @@ class BrainstormTab(BaseTab):
         }
 
         self._active_stream_widget = None
-        self.send_to_pipeline(self.active_blueprint, initial_state)
+        blueprint = self.active_blueprint
+        if self.methodology_bar.grounded():
+            blueprint = self._grounded_blueprint()
+            initial_state.update(self.methodology_bar.pipeline_state())
+        self.send_to_pipeline(blueprint, initial_state)
+
+    def _grounded_blueprint(self):
+        """Research planning from the methods books (core/engine/blueprints/methodology_brainstorm.py)."""
+        from core.engine.blueprints.methodology_brainstorm import BLUEPRINT_ID, get_methodology_brainstorm_blueprint
+        return self.blueprint_manager.get_blueprint(
+            BLUEPRINT_ID, lambda: get_methodology_brainstorm_blueprint(self.prompt_manager, ui_target=self.target_id))
 
     def update_theme(self, theme):
         super().update_theme(theme)
@@ -124,5 +139,6 @@ class BrainstormTab(BaseTab):
         self.input_wrapper.setStyleSheet(f"background-color: {theme.get('bg_input', '#2b2b2b')}; border: 1px solid {theme.get('border', '#444')}; border-radius: 8px;")
         self.input_field.setStyleSheet("background-color: transparent; color: {0}; border: none;".format(theme.get('text_main', '#fff')))
         self.btn_send.setStyleSheet(f"background-color: {theme.get('accent', '#b366ff')}; font-weight: bold; color: white; border: none; border-radius: 6px;")
+        self.methodology_bar.update_theme(theme)
         if hasattr(self, '_history_widget'):
             self._history_widget.apply_theme(theme)

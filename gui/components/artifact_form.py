@@ -12,7 +12,7 @@ from gui.components.typed_list_editor import TypedListEditor
 HELP_LINK_SIZE = 12
 # palette(link) follows the theme accent; the dotted focus underline keeps keyboard focus visible.
 HELP_LINK_STYLE = ("QPushButton#fieldHelpLink { border: none; background: transparent; padding: 0; margin: 0;"
-                   " color: palette(link); font-size: 9px; font-weight: bold; }"
+                   " color: palette(link); font-size: 11px; font-weight: bold; }"
                    "QPushButton#fieldHelpLink:hover { text-decoration: underline; }"
                    "QPushButton#fieldHelpLink:focus { border-bottom: 1px dotted palette(link); }")
 

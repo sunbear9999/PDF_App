@@ -3,10 +3,8 @@ import sqlite3
 import json
 import os
 import threading
-import shutil
 import tempfile
 import fitz
-import sys
 import mimetypes
 import uuid
 from core.models.workspace_models import NodeModel, EdgeModel, WorkspaceModel
@@ -24,8 +22,12 @@ from core.db.media_asset_db import MediaAssetDB
 from core.db.evidence_db import EvidenceDB
 from core.db.extraction_db import ExtractionDB
 from core.db.intelligence_db import IntelligenceDB
-from core.db import source_records
+from core.db import source_paths, source_records
 from core.events.event_bus import EventBus
+from core.services.notifications import notify
+from core.services.project import document_saver
+from core.utils import app_paths
+from core.utils.file_ops import canonical_source_path, file_error_reason, same_path_key
 from core.events.domains.document_events import DocumentEvent, DocumentEventPayload
 
 # Estimated memory of one open PDF handle (object tables, page cache).
@@ -51,13 +53,9 @@ class ProjectManager:
         self._source_format_registry = None
         # Set by the GUI layer to stop the viewer before saving the active PDF.
         self._halt_viewer_callback = None
+        self.last_error = ""          # why the last create or open failed, for the user
 
-        if getattr(sys, 'frozen', False):
-            root_dir = sys._MEIPASS
-        else:
-            root_dir = os.path.abspath(os.path.dirname(__file__))
-
-        self.templates_path = os.path.join(root_dir, "analysis_templates.json")
+        self.templates_path = app_paths.analysis_templates_path()
 
         # Initialize the DB subsystems
         self.db_schema = DatabaseSchema(self)
@@ -123,79 +121,121 @@ class ProjectManager:
         if highlight_id:
             self.delete_highlight_record(highlight_id)
     def create_project(self, filepath):
+        """Create an empty project. Returns False and sets ``last_error`` when it cannot."""
+        self.last_error = ""
+        filepath = filepath.strip()
+        if filepath.endswith(".index.json"):
+            filepath = filepath.replace(".index.json", "")
+        if not filepath.lower().endswith(".pdfproj"):
+            filepath += ".pdfproj"
         try:
-            filepath = filepath.strip()
-            if filepath.endswith(".index.json"):
-                filepath = filepath.replace(".index.json", "")
-            if not filepath.lower().endswith(".pdfproj"):
-                filepath += ".pdfproj"
-
-            self.pdfs = []
-            self._clear_cache()
-
             with self.db_lock:
+                if self._conn and self._is_current_project(filepath):
+                    self._conn.close()
+                    self._conn = None
+                for stale in (filepath, filepath + "-wal", filepath + "-shm"):
+                    if os.path.exists(stale):
+                        os.remove(stale)
+                with open(filepath, "wb"):          # fails here, before the old project is let go
+                    pass
+                self.pdfs = []
+                self._clear_cache()
                 self.project_filepath = filepath
                 self.project_name = os.path.basename(filepath).replace(".pdfproj", "")
-                if os.path.exists(filepath):
-                    os.remove(filepath)
                 self.db_schema.init_database()
             self.set_metadata("project_name", self.project_name)
+            self.sources = self.list_sources()
+            return True
         except Exception as e:
             print(f"Error creating project: {e}")
+            self.last_error = file_error_reason(e, filepath)
+            return False
+
+    def _is_current_project(self, filepath) -> bool:
+        return bool(self.project_filepath) and (
+            os.path.normcase(os.path.abspath(self.project_filepath)) == os.path.normcase(os.path.abspath(filepath)))
 
     def load_project(self, filepath):
+        """Open a project. Returns False and sets ``last_error`` when it cannot; a file that is
+        not a project is refused before the open project is let go."""
+        self.last_error = ""
+        filepath = filepath.strip()
+        if filepath.endswith(".index.json"):
+            filepath = filepath.replace(".index.json", "")
+            if not os.path.exists(filepath) and os.path.exists(filepath + ".pdfproj"):
+                filepath += ".pdfproj"
         try:
-            filepath = filepath.strip()
-            if filepath.endswith(".index.json"):
-                filepath = filepath.replace(".index.json", "")
-                if not os.path.exists(filepath) and os.path.exists(filepath + ".pdfproj"):
-                    filepath += ".pdfproj"
-
-            if not os.path.exists(filepath):
-                return False
-
+            legacy = self._read_legacy_project(filepath)
+            if legacy is None and not self._is_current_project(filepath):
+                self._check_readable(filepath)
             self._clear_cache()
-
-            try:
-                with self.db_lock:
-                    self.project_filepath = filepath
-                    self.project_name = os.path.basename(filepath).replace(".pdfproj", "")
-                    self.db_schema.init_database()
-                cursor = self._conn.cursor()
-                cursor.execute("SELECT path FROM pdfs")
-                self.pdfs = [row[0] for row in cursor.fetchall()]
-                self._migrate_pdfs_to_sources()
-                self.sources = self.list_sources()
-            except sqlite3.DatabaseError:
-                print("Legacy JSON project detected. Migrating to SQLite...")
-                with open(filepath, 'r') as f:
-                    data = json.load(f)
-
-                if self._conn:
-                    self._conn.close()
-                os.remove(filepath)
-
+            with self.db_lock:
+                if legacy is not None:
+                    self._set_aside_legacy_file(filepath)
+                self.project_filepath = filepath
+                self.project_name = os.path.basename(filepath).replace(".pdfproj", "")
                 self.db_schema.init_database()
-                self.pdfs = data.get("pdfs", [])
-
-                cursor = self._conn.cursor()
-                for p in self.pdfs:
-                    cursor.execute("INSERT OR IGNORE INTO pdfs (path) VALUES (?)", (p,))
-                    self._upsert_source_row(p, "pdf", commit=False)
-
-                # For migration bridging
-                dummy_ws = WorkspaceModel(workspace_id=1)
-                for node_data in data.get("workspace_data", {}).get("nodes", {}).values():
-                    dummy_ws.nodes.append(NodeModel(**node_data))
-                for edge_data in data.get("workspace_data", {}).get("edges", []):
-                    dummy_ws.edges.append(EdgeModel(**edge_data))
-                self.sync_workspace(dummy_ws)
-                print("Migration complete!")
-
+            if legacy is not None:
+                self._import_legacy_project(legacy)
+                return True
+            cursor = self._conn.cursor()
+            cursor.execute("SELECT path FROM pdfs")
+            self.pdfs = [row[0] for row in cursor.fetchall()]
+            self._migrate_pdfs_to_sources()
+            self.sources = self.list_sources()
             return True
         except Exception as e:
             print(f"Error loading project: {e}")
+            self.last_error = file_error_reason(e, filepath)
             return False
+
+    @staticmethod
+    def _read_legacy_project(filepath):
+        """None for a database project, the parsed data for a pre-database JSON project."""
+        with open(filepath, "rb") as stream:
+            head = stream.read(16)
+        if not head or head.startswith(b"SQLite format 3"):
+            return None
+        try:
+            with open(filepath, "r", encoding="utf-8-sig") as stream:
+                data = json.load(stream)
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            raise ValueError("The file is damaged or is not a Papyrus project.")
+        return data
+
+    @staticmethod
+    def _check_readable(filepath):
+        """Raise for a damaged file, on a short-lived connection closed before the real one opens."""
+        probe = sqlite3.connect(filepath)
+        try:
+            probe.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()
+        except sqlite3.DatabaseError as exc:
+            raise ValueError(f"The project file is damaged or locked ({exc}).") from exc
+        finally:
+            probe.close()
+
+    def _set_aside_legacy_file(self, filepath):
+        if self._conn:
+            self._conn.close()
+            self._conn = None
+        os.replace(filepath, filepath + ".old.json")
+
+    def _import_legacy_project(self, data):
+        print("Legacy JSON project detected. Migrating to SQLite...")
+        self.pdfs = data.get("pdfs", [])
+        cursor = self._conn.cursor()
+        for p in self.pdfs:
+            cursor.execute("INSERT OR IGNORE INTO pdfs (path) VALUES (?)", (p,))
+            self._upsert_source_row(p, "pdf", commit=False)
+        dummy_ws = WorkspaceModel(workspace_id=1)
+        for node_data in data.get("workspace_data", {}).get("nodes", {}).values():
+            dummy_ws.nodes.append(NodeModel(**node_data))
+        for edge_data in data.get("workspace_data", {}).get("edges", []):
+            dummy_ws.edges.append(EdgeModel(**edge_data))
+        self.sync_workspace(dummy_ws)
+        self.sources = self.list_sources()
 
     def save_project(self):
         if not self._conn or not self.project_filepath: return
@@ -217,18 +257,6 @@ class ProjectManager:
             self._conn.execute("PRAGMA wal_checkpoint(PASSIVE)")
         except Exception as e:
             print(f"Error saving project: {e}")
-
-    def _safe_swap_file(self, tmp_file, original_file):
-        try:
-            os.replace(tmp_file, original_file)
-            tmp_file = None
-        except OSError:
-            shutil.copy2(tmp_file, original_file)
-            os.remove(tmp_file)
-            tmp_file = None
-        finally:
-            if tmp_file and os.path.exists(tmp_file):
-                os.remove(tmp_file)
 
     def _create_closed_temp_path(self, target_path, suffix=".tmp"):
         target_dir = os.path.dirname(os.path.abspath(target_path)) or os.getcwd()
@@ -268,6 +296,9 @@ class ProjectManager:
         if not self._conn or not path:
             return None
         source_id = self._source_row_id(path)
+        taken = self._conn.execute("SELECT path FROM sources WHERE id = ?", (source_id,)).fetchone()
+        if taken and taken[0] != path:      # that source was renamed or moved and keeps its id
+            source_id = f"source:{uuid.uuid4()}"
         self._conn.execute(
             """
             INSERT INTO sources (id, path, source_type, mime_type, title, metadata_json, state_json, updated_at)
@@ -339,8 +370,17 @@ class ProjectManager:
             print(f"Error listing sources: {e}")
             return []
 
+    def resolve_source_path(self, path):
+        """The spelling this project uses for a file (Windows accepts several for one file)."""
+        path = canonical_source_path(path)
+        if not self._conn or not path or os.name != "nt" or source_records.by_path(self._conn, path):
+            return path
+        key = same_path_key(path)
+        rows = self._conn.execute("SELECT path FROM sources").fetchall()
+        return next((row[0] for row in rows if same_path_key(row[0]) == key), path)
+
     def get_source_record_by_path(self, path):
-        return source_records.by_path(self._conn, path)
+        return source_records.by_path(self._conn, self.resolve_source_path(path))
 
     def get_source_records(self, source_ids):
         return source_records.by_ids(self._conn, source_ids)
@@ -453,6 +493,7 @@ class ProjectManager:
     def add_source(self, path, source_type=None, metadata=None):
         if not path:
             return False
+        path = self.resolve_source_path(path)
         source_type = source_type or self.detect_source_type(path)
         if source_type == "pdf" and path not in self.pdfs:
             self.pdfs.append(path)
@@ -536,6 +577,7 @@ class ProjectManager:
         if source_type == "pdf" and old_path not in self.pdfs:
             return False
 
+        self._halt_viewer_if_active(old_path)
         if old_path in self.open_docs:
             doc = self.open_docs.pop(old_path)
             if old_path in self.dirty_docs:
@@ -548,6 +590,7 @@ class ProjectManager:
             os.rename(old_path, new_path)
         except Exception as e:
             print(f"OS Rename failed: {e}")
+            notify(f"The file was not renamed. {file_error_reason(e, old_path)}", "error", title="Rename failed")
             return False
 
         if old_path in self.pdfs:
@@ -558,17 +601,7 @@ class ProjectManager:
             try:
                 cursor = self._conn.cursor()
                 cursor.execute("BEGIN TRANSACTION")
-                cursor.execute("UPDATE pdfs SET path = ? WHERE path = ?", (new_path, old_path))
-                cursor.execute(
-                    "UPDATE sources SET path = ?, title = ?, updated_at = CURRENT_TIMESTAMP WHERE path = ?",
-                    (new_path, os.path.basename(new_path), old_path),
-                )
-                cursor.execute("UPDATE highlights SET doc_id = ? WHERE doc_id = ?", (new_path, old_path))
-                cursor.execute("UPDATE nodes SET pdf_path = ? WHERE pdf_path = ?", (new_path, old_path))
-                cursor.execute("UPDATE doc_tags SET doc_id = ? WHERE doc_id = ?", (new_path, old_path))
-                source = self.db_graph.get_source_entity_by_path(old_path)
-                if source:
-                    cursor.execute("UPDATE video_transcripts SET path = ? WHERE source_id = ?", (new_path, source.id))
+                source_paths.rewrite(cursor, old_path, new_path)
                 self.db_graph.rename_source_entity(old_path, new_path, commit=False)
                 self._conn.commit()
             except sqlite3.Error as e:
@@ -588,25 +621,7 @@ class ProjectManager:
         try:
             cursor = self._conn.cursor()
             cursor.execute("BEGIN TRANSACTION")
-            for table, column in (
-                ("pdfs", "path"),
-                ("sources", "path"),
-                ("highlights", "doc_id"),
-                ("nodes", "pdf_path"),
-                ("doc_tags", "doc_id"),
-                ("citations", "doc_id"),
-                ("extraction_blocks", "doc_id"),
-                ("extraction_results", "doc_id"),
-                ("extraction_citation_index", "doc_id"),
-            ):
-                cursor.execute(
-                    f"UPDATE {table} SET {column} = ? WHERE {column} = ?",
-                    (new_path, old_path),
-                )
-            cursor.execute(
-                "UPDATE sources SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE path = ?",
-                (os.path.basename(new_path), new_path),
-            )
+            source_paths.rewrite(cursor, old_path, new_path)
             self.db_graph.rename_source_entity(old_path, new_path, commit=False)
             self._conn.commit()
         except sqlite3.Error as exc:
@@ -687,34 +702,27 @@ class ProjectManager:
         if not doc or doc.is_closed:
             return
         viewer = self._halt_viewer_if_active(path)
-        temp_path = None
+        keep_open = path in self.open_docs or bool(viewer)
+        content_path = path
         try:
-            temp_path = self._create_closed_temp_path(path, suffix=".tmp_save")
-            doc.save(temp_path)
-
-            if viewer and viewer.doc:
-                viewer.doc = None
-
-            self._safe_swap_file(temp_path, path)
-            temp_path = None
-            self.dirty_docs.discard(path)
-            doc.close()
+            content_path = document_saver.write_back(doc, path, self._create_closed_temp_path(path, suffix=".tmp_save"))
+            if content_path == path:
+                self.dirty_docs.discard(path)       # otherwise the next save tries again
         except Exception as e:
-            print(f"Primary save failed for {path}: {e}")
-            if temp_path and os.path.exists(temp_path):
-                try: os.remove(temp_path)
-                except Exception: pass
+            document_saver.report_failure(path, e)
         finally:
-            if path in self.open_docs or viewer:
-                try:
-                    import fitz
-                    new_doc = fitz.open(path)
-                    self.open_docs[path] = new_doc
-                    if viewer:
-                        viewer.swap_document_handle(new_doc)
-                except Exception as reopen_e:
-                    print(f"Failed to reopen {path} after save: {reopen_e}")
-                    self.open_docs.pop(path, None)
+            if keep_open:
+                self._reopen_after_save(doc, path, content_path, viewer)
+
+    def _reopen_after_save(self, doc, path, content_path, viewer):
+        try:
+            current = fitz.open(content_path) if doc.is_closed else doc
+            self.open_docs[path] = current
+            if viewer:
+                viewer.swap_document_handle(current)
+        except Exception as reopen_e:
+            print(f"Failed to reopen {path} after save: {reopen_e}")
+            self.open_docs.pop(path, None)
 
     def save_all_docs(self):
         """Flushes SQLite DB and writes physical PDF annotations to disk."""
@@ -768,7 +776,7 @@ class ProjectManager:
     def get_relations_for_view(self, view_id): return self.db_graph.get_relations_for_view(view_id)
     def ensure_source_entity(self, pdf_path, properties=None): return self.db_graph.ensure_source_entity(pdf_path, properties)
     def get_source_entity(self, source_id): return self.db_graph.get_source_entity(source_id)
-    def get_source_entity_by_path(self, pdf_path): return self.db_graph.get_source_entity_by_path(pdf_path)
+    def get_source_entity_by_path(self, pdf_path): return self.db_graph.get_source_entity_by_path(self.resolve_source_path(pdf_path))
     def list_source_entities(self):
         paths = [s.get("path") for s in self.list_sources() if s.get("path")]
         if not paths:

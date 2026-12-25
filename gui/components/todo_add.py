@@ -24,8 +24,6 @@ from gui.components.todo_commands import shared_commands
 SHOW, UNDO, ADD_NEW = "todo.show", "todo.undo", "todo.add_new_children"
 COMPLETE_PARENT, IMPORT_TO_FIND = "todo.complete_parent", "todo.import_to_find"
 DOCK_ID = "todo"
-ADD_LABEL = "☐ Add to To-do"
-ADD_MORE_LABEL = "☐ Add to To-do…"
 
 
 def add_to_todo(app_context, request: Dict[str, Any], *, interactive: bool = False, parent=None) -> bool:

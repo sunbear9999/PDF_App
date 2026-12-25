@@ -11,6 +11,7 @@ from typing import Any, Callable, Dict, List
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QFrame, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar,
                                QPushButton, QVBoxLayout, QWidget)
+from gui.icons import with_icon
 
 ARTIFACT_ROLE = Qt.ItemDataRole.UserRole
 
@@ -61,7 +62,7 @@ class ResultCard(QFrame):
         self.layout_.addWidget(self.info)
 
     def add_todo_button(self, tip: str) -> None:
-        self.add = QPushButton("☐ Add to To-do", self)
+        self.add = with_icon(QPushButton("Add to To-do", self), "todo")
         self.add.setToolTip(tip + "\nShift+click to choose the list or group and add a note.")
         self.add.clicked.connect(self._add)
         self.buttons.addWidget(self.add)
@@ -92,8 +93,11 @@ class RangeCard(ResultCard):
         super().__init__(window, tips, parent)
         self.layout_.addWidget(_label(f"{window.get('place', '')} — {window.get('source_title', '')}", self, bold=True))
         covered = {int(t) for t in window.get("terms") or []}
-        chips = "   ".join(("✓ " if i in covered else "✗ ") + term for i, term in enumerate(terms))
-        self.layout_.addWidget(_label(chips, self))
+        found = [term for i, term in enumerate(terms) if i in covered]
+        missing = [term for i, term in enumerate(terms) if i not in covered]
+        for name, words in (("check", found), ("close", missing)):
+            if words:
+                self.layout_.addWidget(with_icon(_label(("Found: " if name == "check" else "Not found: ") + ", ".join(words), self), name))
         detail = f"{window.get('coverage', '')} concepts · {window.get('hit_count', 0)} hits"
         if window.get("section"):
             detail += f" · {window['section']}"

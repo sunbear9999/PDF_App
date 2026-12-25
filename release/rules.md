@@ -1,0 +1,17 @@
+# Release rules
+
+Applies to `main.spec`, `release/`, `installer.py`, `.github/workflows/`, `LICENSE` and `THIRD_PARTY_NOTICES.txt`.
+
+Read the [project-wide rules](../rules.md) and the other guides listed for your change.
+
+- **Building:** `pyinstaller main.spec` on the system it is for; there is no cross-building. Then run the built program with `--self-check`. It must pass before anything is published.
+- **Windows is built and tested by `.github/workflows/windows.yml`.** Never describe something as tested on Windows because it passed on Linux.
+- **Licences:** Papyrus is AGPL-3.0 because PyMuPDF is. After changing `requirements.txt`, run `python release/make_notices.py`. The build stops if it holds a package without a notice, or a forbidden one. Do not bring back code obfuscation.
+- **A new data file, plugin or hidden import** must reach the packaged program: add it in `main.spec` and to `core/selfcheck.py` if the app needs it to start.
+- **Open data** (journals, retractions, dictionary) is built by `python release/build_data.py`, never by hand. `--update` takes the newest snapshots and rewrites `data_sources.json` (address, version, date, checksum, rows). An empty, shrunken or malformed source stops the build and leaves the old files. Then run `--check` and `python release/make_notices.py`. This needs no code change; a user can also put a newer file in the `journal_data` folder of their data folder.
+- **Never ship data without a licence that allows it.** `make_notices.check_files` stops a build that holds SCImago ranks, accusations against journals or the withdrawn dictionary. Extend it when another file is withdrawn.
+- **OpenDeck** must load everything from `assets/opendeck/`. After changing a class name, rebuild `tailwind-build.css` with Tailwind 3.4.1. Add a dated line to `MODIFICATIONS.md` and the changed file (AGPL section 5).
+- **`assets/` is stored without line-ending changes** (`.gitattributes`), because checksums are compared on Windows too.
+- **Never change the `AppId`** in `release/windows/papyrus.iss`: upgrades would install a second copy. Installing needs no administrator rights. Uninstalling never deletes projects, settings or models.
+- **The version lives only in `core/version.py`.**
+- **Never tell users to turn off antivirus or Windows protection.** The beta is unsigned; publish its SHA-256 checksum and say so.

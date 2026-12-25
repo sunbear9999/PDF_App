@@ -9,14 +9,11 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QDialog
 
+from gui.utils.window_fit import secondary_window_flags
+
 # Standard Papyrus window flags for secondary windows.
-# See gui/managers/dialog_manager.py for the reasoning behind Qt.Tool.
-_PAPYRUS_DIALOG_FLAGS: Qt.WindowType = (
-    Qt.WindowType.Tool
-    | Qt.WindowType.WindowTitleHint
-    | Qt.WindowType.WindowSystemMenuHint
-    | Qt.WindowType.WindowCloseButtonHint
-)
+# See gui/utils/window_fit.py for how they differ between Linux and Windows.
+_PAPYRUS_DIALOG_FLAGS: Qt.WindowType = secondary_window_flags()
 
 
 def style_dialog_with_theme(

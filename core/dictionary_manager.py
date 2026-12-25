@@ -6,6 +6,9 @@ import os
 import uuid
 import unicodedata
 
+CLEANED = 1          # PRAGMA user_version once old entries were cleaned
+
+
 class DictionaryManager:
     def __init__(self, app_data_dir):
         self.app_data_dir = app_data_dir
@@ -71,6 +74,8 @@ class DictionaryManager:
         if not self._conn: return
         try:
             cursor = self._conn.cursor()
+            if cursor.execute("PRAGMA user_version").fetchone()[0] >= CLEANED:
+                return                      # every way of adding entries cleans them already
             cursor.execute("SELECT id, word, normalized_word FROM entries")
             updates = []
             for r_id, word, norm in cursor.fetchall():
@@ -84,6 +89,8 @@ class DictionaryManager:
                 cursor.executemany("UPDATE entries SET word = ?, normalized_word = ? WHERE id = ?", updates)
                 self._conn.commit()
                 print("[Dictionary] Repair complete! Search is now fully optimized.")
+            cursor.execute(f"PRAGMA user_version = {CLEANED}")
+            self._conn.commit()
         except Exception as e:
             print(f"[Dictionary] Repair failed: {e}")
 
@@ -209,31 +216,56 @@ class DictionaryManager:
             print(f"[Dictionary] Bulk insert failed: {e}")
 
     # --- IMPORTERS ---
+
+    def install_default(self, filepath, name):
+        """Import the bundled dictionary on a worker thread, through its own connection and in one
+        transaction: searches keep working meanwhile, and an interrupted import leaves nothing behind."""
+        with open(filepath, 'r', encoding='utf-8') as handle:
+            entries = self._json_entries(json.load(handle))
+        rows = [(f"ent_{uuid.uuid4().hex}", self.strip_punctuation(word), self.normalize_word(word), text)
+                for word, text in entries]
+        dict_id = f"dict_{uuid.uuid4().hex[:8]}"
+        connection = sqlite3.connect(self.db_filepath, timeout=30)
+        try:
+            with connection:
+                connection.execute("INSERT INTO dictionaries (id, name, format) VALUES (?, ?, 'json')", (dict_id, name))
+                connection.executemany(
+                    "INSERT INTO entries (id, dict_id, word, normalized_word, definition) VALUES (?, ?, ?, ?, ?)",
+                    ((entry, dict_id, word, plain, text) for entry, word, plain, text in rows))
+        finally:
+            connection.close()
+        return len(rows)
     
+    @staticmethod
+    def _json_entries(data):
+        """(word, definition) pairs from the JSON layouts dictionaries come in."""
+        entries = []
+        if isinstance(data, dict):
+            for key, val in data.items():
+                if isinstance(val, list):
+                    val = "\n".join(f"• {str(v)}" for v in val)
+                elif isinstance(val, dict):
+                    val = val.get("definition") or val.get("definitions") or val.get("meaning") or str(val)
+                    if isinstance(val, list): val = "\n".join(f"• {str(v)}" for v in val)
+                if key and val: entries.append((str(key).strip(), str(val).strip()))
+        elif isinstance(data, list):
+            for item in data:
+                if isinstance(item, dict):
+                    w = item.get("word") or item.get("term") or item.get("id") or item.get("headword")
+                    d = item.get("definitions") or item.get("definition") or item.get("meaning") or item.get("meanings") or item.get("desc")
+                    if isinstance(d, list):
+                        clean_defs = [str(v).strip() for v in d if str(v).strip()]
+                        d = "<br>".join(f"• {v}" for v in clean_defs)
+                    if w and d: entries.append((str(w).strip(), str(d).strip()))
+        return entries
+
     def import_json(self, filepath, dict_name=None):
         if not dict_name:
             dict_name = os.path.basename(filepath).replace(".json", "")
         try:
             with open(filepath, 'r', encoding='utf-8') as f:
                 data = json.load(f)
-            entries = []
-            if isinstance(data, dict):
-                for key, val in data.items():
-                    if isinstance(val, list):
-                        val = "\n".join(f"• {str(v)}" for v in val)
-                    elif isinstance(val, dict):
-                        val = val.get("definition") or val.get("definitions") or val.get("meaning") or str(val)
-                        if isinstance(val, list): val = "\n".join(f"• {str(v)}" for v in val)
-                    if key and val: entries.append((str(key).strip(), str(val).strip()))
-            elif isinstance(data, list):
-                for item in data:
-                    if isinstance(item, dict):
-                        w = item.get("word") or item.get("term") or item.get("id") or item.get("headword")
-                        d = item.get("definitions") or item.get("definition") or item.get("meaning") or item.get("meanings") or item.get("desc")
-                        if isinstance(d, list):
-                            clean_defs = [str(v).strip() for v in d if str(v).strip()]
-                            d = "<br>".join(f"• {v}" for v in clean_defs)
-                        if w and d: entries.append((str(w).strip(), str(d).strip()))
+            entries = self._json_entries(data)
 
             if not entries: return False
             dict_id = self._register_dictionary(dict_name, "json")

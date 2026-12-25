@@ -209,7 +209,7 @@ class IndexCoverageMonitor:
     def reindex(self, source_ids: Iterable[str]) -> int:
         """Queue Embeddings for these sources; current vectors are reused, missing or old ones remade."""
         if self.scheduler is None:
-            raise ValueError("Processing is unavailable; use Processing ▸ Run missing on each source.")
+            raise ValueError("Processing is unavailable; use Processing → Run missing on each source.")
         known = {s.get("id") for s in self.project_manager.list_sources() or []}
         queued = 0
         for source_id in [s for s in source_ids if s in known]:

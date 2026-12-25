@@ -205,9 +205,9 @@ class AIDB(BaseDB):
             logs = cursor.fetchall()
             
             with open(export_path, 'w', encoding='utf-8') as f:
-                f.write(f"# 🛡️ LLM Usage Log\n")
+                f.write(f"# LLM Usage Log\n")
                 f.write(f"**Project:** {self.manager.project_name}\n\n")
-                f.write(f"## 📊 Cognitive Agency Dashboard\n")
+                f.write(f"## Cognitive Agency Dashboard\n")
                 f.write(f"* **Independent Human Notes ($N_h$):** {n_h}\n")
                 f.write(f"* **Human-Verified AI Notes ($N_v$):** {n_v}\n")
                 f.write(f"* **Unverified AI Notes ($N_{{ai\\_unverified}}$):** {n_ai_unverified}\n")
@@ -215,7 +215,7 @@ class AIDB(BaseDB):
                 f.write(f"### **Human-to-AI Ratio:** `{integrity_ratio:.2f}`\n")
                 f.write(f"### **Verification Score:** `{verification_score:.1f}%`\n")
                 f.write(f"---\n\n")
-                f.write(f"## 📜 Verified Interaction Log\n")
+                f.write(f"## Verified Interaction Log\n")
                 f.write(f"*This section contains the immutable, raw prompt-response pairs processed by local hardware.*\n\n")
                 
                 for idx, (timestamp, prompt, response, model) in enumerate(logs, 1):

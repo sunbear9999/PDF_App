@@ -101,6 +101,8 @@ def build_default_blueprint_node_type_registry() -> BlueprintNodeTypeRegistry:
     from core.engine.steps.artifact_write_step import ArtifactWriteStep
     from core.engine.steps.reading_list_step import ReadingListStep
     from core.engine.steps.todo_step import AddTodoStep
+    from core.engine.steps.board_proposal_steps import STEPS as BOARD_PROPOSAL_STEPS
+    from core.engine.steps.methodology_steps import STEPS as METHODOLOGY_STEPS
     from core.engine.steps.relate_step import RelateStep
 
     registry = BlueprintNodeTypeRegistry()
@@ -243,6 +245,9 @@ def build_default_blueprint_node_type_registry() -> BlueprintNodeTypeRegistry:
             AddTodoStep.description, step_cls=AddTodoStep,
             input_schema=AddTodoStep.input_schema, output_schema=AddTodoStep.output_schema,
         ),
+        *(WorkflowNodeType(f"workflow.{step.step_type.lower()}", step.label, step.category, step.step_type,
+                           step.description, step_cls=step, input_schema=step.input_schema,
+                           output_schema=step.output_schema) for step in (*METHODOLOGY_STEPS, *BOARD_PROPOSAL_STEPS)),
         WorkflowNodeType(
             "workflow.artifact_retrieve", "Artifact Retrieve", "Intelligence", "ARTIFACT_RETRIEVE",
             ArtifactRetrieveStep.description,

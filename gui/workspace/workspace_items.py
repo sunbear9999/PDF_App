@@ -3,15 +3,18 @@ import uuid
 from PySide6.QtWidgets import (QGraphicsRectItem, QGraphicsTextItem, QGraphicsLineItem, QGraphicsItem,
                              QGraphicsProxyWidget, QHBoxLayout, QMenu, QToolButton, QWidget, QLabel)
 from PySide6.QtCore import Qt, QLineF, QRectF, QTimer
-from PySide6.QtGui import QColor, QPen, QBrush, QFont, QTextDocument, QPainter, QTextCursor, QPixmap
+from PySide6.QtGui import QColor, QPen, QBrush, QTextDocument, QPainter, QTextCursor, QPixmap
 
 from gui.theme.theme import ThemeManager
+from core.evaluation.score_record import short_text as score_text
 from core.events.event_bus import EventBus
 from core.events.domains.workspace_events import WorkspaceEvent, WorkspaceEventPayload, WorkspaceIntent, WorkspacePayload
 from core.registries import build_default_workspace_node_type_registry, infer_workspace_node_type_id, OntologyRegistry
 from core.models.ontology_model import EntityType
 from gui.workspace import argument_focus, card_badges, card_blocks, edge_style
 from core.ontology.aliases import normalize_entity, normalize_relation
+from gui.theme.fonts import bold_font, ui_font
+from gui.icons import draw as draw_icon, with_icon
 
 def get_text_color_for_bg(bg_color):
     try:
@@ -85,7 +88,7 @@ class Edge(QGraphicsLineItem):
         self.text_item = EditableTextItem(self)
         self.text_item.setPlainText(self.label_text)
         self.text_item.setDefaultTextColor(QColor("#ffffff"))
-        self.text_item.setFont(QFont("Arial", 10, QFont.Weight.Bold))
+        self.text_item.setFont(bold_font(10))
         self.text_item.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
 
         self.is_hovered = False
@@ -452,8 +455,8 @@ class Node(QGraphicsRectItem):
             label = self._action_button_text(action_id, action_def)
             tooltip = self._action_tooltip(action_id, action_def)
             callback = callbacks.get(action_id) or (lambda checked=False, a_id=action_id: self.trigger_generic_action(a_id))
-            btn = QToolButton()
-            btn.setText(label)
+            btn = with_icon(QToolButton(), self._action_icon(action_id, action_def), label)
+            btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             btn.setToolTip(tooltip)
             btn.setObjectName("NodeToolButton")
             btn.setAutoRaise(True)
@@ -472,7 +475,7 @@ class Node(QGraphicsRectItem):
                 self.btn_verify = btn
         if menu_ids:
             more_btn = QToolButton()
-            more_btn.setText("⋯")
+            with_icon(more_btn, "more", "")
             more_btn.setToolTip("More actions")
             more_btn.setObjectName("NodeToolButton")
             more_btn.setAutoRaise(True)
@@ -481,7 +484,7 @@ class Node(QGraphicsRectItem):
             for action_id in menu_ids:
                 action_def = self._get_action_definition(action_id)
                 label = self._action_tooltip(action_id, action_def)
-                action = menu.addAction(label)
+                action = with_icon(menu.addAction(label), self._action_icon(action_id, action_def))
                 callback = callbacks.get(action_id)
                 if callback:
                     action.triggered.connect(callback)
@@ -497,24 +500,23 @@ class Node(QGraphicsRectItem):
         if action_id in {"entity.verify", "node.verify"}:
             return "Verified" if self.is_verified else "Verify"
         label = action_def.label if action_def and action_def.label else self._action_tooltip(action_id, action_def)
-        icon = self._action_icon(action_id, action_def)
         if action_id in {"entity.edit", "node.edit"}:
-            return f"{icon} Edit"
+            return "Edit"
         if action_id in {"entity.connect", "node.connect"}:
-            return f"{icon} Link"
+            return "Link"
         if action_id == "entity.toggle_children":
             return "Show" if self.entity_state.get("children_collapsed") else "Hide"
         if action_id == "entity.change_type":
-            return f"{icon} Type"
+            return "Type"
         if action_id in {"entity.jump_source", "node.jump"}:
-            return f"{icon} Source"
+            return "Source"
         return label
 
     def _button_width(self, action_id):
         if action_id in {"entity.connect", "node.connect", "entity.jump_source", "node.jump", "entity.verify", "node.verify", "entity.toggle_children"}:
-            return 66
+            return 82
         if action_id in {"entity.change_type", "entity.edit", "node.edit"}:
-            return 56
+            return 70
         return 44
 
     def _get_action_definition(self, action_id):
@@ -525,19 +527,19 @@ class Node(QGraphicsRectItem):
 
     def _action_icon(self, action_id, action_def):
         if action_id in {"entity.verify", "node.verify"}:
-            return "✓" if self.is_verified else "!"
+            return "check" if self.is_verified else "warning"
         if action_def and action_def.icon:
             return action_def.icon
         fallback = {
-            "node.edit": "✎",
-            "node.color": "●",
-            "node.font_size": "↕",
-            "node.connect": "⛓",
-            "entity.toggle_children": "▸" if self.entity_state.get("children_collapsed") else "▾",
-            "node.jump": "↗",
-            "node.copy_citation": "C",
+            "node.edit": "edit",
+            "node.color": "palette",
+            "node.font_size": "resize",
+            "node.connect": "link",
+            "entity.toggle_children": "collapsed" if self.entity_state.get("children_collapsed") else "expanded",
+            "node.jump": "external",
+            "node.copy_citation": "copy",
         }
-        return fallback.get(action_id, "•")
+        return fallback.get(action_id, "")
 
     def _action_tooltip(self, action_id, action_def):
         if action_def and action_def.tooltip:
@@ -592,7 +594,7 @@ class Node(QGraphicsRectItem):
             return
         self.btn_verify.show()
         theme = ThemeManager().get_theme()
-        self.btn_verify.setText("!")
+        with_icon(self.btn_verify, "warning", "Verify")
         self.btn_verify.setToolTip("Verify AI note")
         self.btn_verify.setStyleSheet(self._button_stylesheet(theme, alert=True))
 
@@ -600,7 +602,9 @@ class Node(QGraphicsRectItem):
         btn = self.toolbar_buttons.get("entity.toggle_children") if hasattr(self, "toolbar_buttons") else None
         if not btn:
             return
-        btn.setText(self._action_button_text("entity.toggle_children", self._get_action_definition("entity.toggle_children")))
+        definition = self._get_action_definition("entity.toggle_children")
+        with_icon(btn, self._action_icon("entity.toggle_children", definition),
+                  self._action_button_text("entity.toggle_children", definition))
         btn.setToolTip(self._action_tooltip("entity.toggle_children", self._get_action_definition("entity.toggle_children")))
 
     def _button_stylesheet(self, theme, alert=False):
@@ -788,7 +792,7 @@ class Node(QGraphicsRectItem):
         doc.setTextWidth(max_w)
 
         def check_fit(text_to_test, size_to_test):
-            doc.setDefaultFont(QFont("Arial", size_to_test, QFont.Weight.Bold))
+            doc.setDefaultFont(bold_font(size_to_test))
             doc.setPlainText(text_to_test)
             return doc.size().height() <= max_h
 
@@ -806,7 +810,7 @@ class Node(QGraphicsRectItem):
         if not text: return ""
         doc = QTextDocument()
         doc.setTextWidth(max_w)
-        doc.setDefaultFont(QFont("Arial", font_size, QFont.Weight.Bold))
+        doc.setDefaultFont(bold_font(font_size))
 
         words = text.split()
         low, high = 0, len(words)
@@ -870,7 +874,7 @@ class Node(QGraphicsRectItem):
             needed_width = max(needed_width, toolbar_width + (margin * 2))
             content_w = max(10, needed_width - (margin * 2))
             font_size = self.manual_font_size if self.manual_font_size else 12
-            editor_font = QFont("Arial", font_size)
+            editor_font = ui_font(font_size)
             self.note_edit_item.setVisible(True)
             self.note_edit_item.setPos(margin, margin + status_h + metric_h + custom_ui_h)
             self.note_edit_item.setTextWidth(content_w)
@@ -883,7 +887,7 @@ class Node(QGraphicsRectItem):
                 self.text_item.setVisible(True)
                 self.text_item.setPos(margin, margin + status_h + metric_h + custom_ui_h + editor_height + 8)
                 self.text_item.setTextWidth(content_w)
-                quote_font = QFont("Arial", max(9, font_size - 1))
+                quote_font = ui_font(max(9, font_size - 1))
                 quote_font.setItalic(True)
                 self.text_item.setFont(quote_font)
                 self.text_item.setDefaultTextColor(text_color)
@@ -905,7 +909,7 @@ class Node(QGraphicsRectItem):
             self.text_item.setPos(margin, margin + status_h + metric_h + custom_ui_h)
             self.text_item.setTextWidth(max(10, needed_width - (margin * 2)))
             font_size = self.manual_font_size if self.manual_font_size else 12
-            self.text_item.setFont(QFont("Arial", font_size))
+            self.text_item.setFont(ui_font(font_size))
             self.text_item.setDefaultTextColor(text_color)
             self.text_item.setPlainText(expanded_text)
 
@@ -925,7 +929,7 @@ class Node(QGraphicsRectItem):
             self.text_item.setTextWidth(max_w)
 
             best_size, fitted_text = self.calculate_best_fit(collapsed_text, max_w, max_h)
-            self.text_item.setFont(QFont("Arial", best_size, QFont.Weight.Bold))
+            self.text_item.setFont(bold_font(best_size))
             self.text_item.setDefaultTextColor(text_color)
             self.text_item.setPlainText(fitted_text)
 
@@ -1034,7 +1038,7 @@ class Node(QGraphicsRectItem):
         if not self.quote and not self.note and not self.is_note_editing():
             painter.save()
             painter.setPen(QPen(QColor(150, 150, 150, 150)))
-            font = QFont("Arial", 12, QFont.Weight.Bold)
+            font = bold_font(12)
             font.setItalic(True)
             painter.setFont(font)
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "[Empty Note]")
@@ -1049,16 +1053,13 @@ class Node(QGraphicsRectItem):
 
         if self.entity_state.get("ai_generated") or not self.entity_state.get("is_verified", True):
             painter.save()
-            shield_icon = "🛡️" if self.is_verified else "⚠️"
             rect = QRectF(self.rect().right() - 28, 6, 20, 20)
             if not self.is_verified:
                 painter.setBrush(QBrush(QColor(255, 0, 0, 40)))
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.drawEllipse(rect.center(), 12, 12)
 
-            painter.setPen(QPen(QColor(255, 255, 255)))
-            painter.setFont(QFont("Arial", 10))
-            painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, shield_icon)
+            draw_icon(painter, rect.adjusted(2, 2, -2, -2), "shield" if self.is_verified else "warning", QColor(255, 255, 255))
             painter.restore()
 
         if not self.tag_badges:
@@ -1249,7 +1250,7 @@ class Node(QGraphicsRectItem):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         badge_text = label[:18]
-        font = QFont("Arial", 8, QFont.Weight.Bold)
+        font = bold_font(8)
         painter.setFont(font)
         metrics = painter.fontMetrics()
         width = min(self.rect().width() - 16, metrics.horizontalAdvance(badge_text) + 14)
@@ -1264,16 +1265,12 @@ class Node(QGraphicsRectItem):
         painter.restore()
 
     def _paint_score_badge(self, painter) -> None:
-        score = (self.entity_properties or {}).get("source_score")
-        if score is None or self.entity_type != "entity.source":
+        shown = score_text(self.entity_properties or {}) if self.entity_type == "entity.source" else ""
+        if not shown:
             return
-        score = max(0, min(100, int(score)))
-        if score >= 65:
-            bg = QColor("#4CAF50")
-        elif score >= 40:
-            bg = QColor("#FF9800")
-        else:
-            bg = QColor("#F44336")
+        # Neutral on purpose: the number is a share of file checks, not a grade. Only a retraction is red.
+        text, bg = {"retracted": ("!", QColor("#b3261e")), "outdated": ("old", QColor("#5f6368"))}.get(
+            shown, (shown.rstrip("%"), QColor("#1f5f99")))
         r = self.boundingRect()
         cx = r.left() + 12
         cy = r.top() + 12
@@ -1285,11 +1282,11 @@ class Node(QGraphicsRectItem):
         from PySide6.QtCore import QRectF as _QRectF
         painter.drawEllipse(_QRectF(cx - radius, cy - radius, radius * 2, radius * 2))
         painter.setPen(QPen(QColor("white")))
-        painter.setFont(QFont("Arial", 7, QFont.Weight.Bold))
+        painter.setFont(bold_font(7))
         painter.drawText(
             _QRectF(cx - radius, cy - radius, radius * 2, radius * 2),
             Qt.AlignmentFlag.AlignCenter,
-            str(score),
+            text,
         )
         painter.restore()
 

@@ -23,7 +23,7 @@ ROLE_LABELS = {"claim": "Claim", "evidence": "Evidence", "reasoning": "Reasoning
 FIELD_QUERY = {"entity_type": "entity_types", "artifact_type": "artifact_types",
                "review_state": "review_states", "argument_role": "argument_roles",
                "tag": "tag_filters", "source_tag": "source_tags", "research_focus": "research_focus"}
-FOCUS_LABELS = {"focus": "★ Research focus", "other": "Not a focus"}
+FOCUS_LABELS = {"focus": "Research focus", "other": "Not a focus"}
 VERBATIM_FIELDS = {"tag", "source_tag"}      # user-made names, shown as written
 DEFAULT_CHOICES = {"review_state": ["unreviewed", "verified", "corrected"]}
 

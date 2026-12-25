@@ -14,6 +14,7 @@ from chromadb.config import Settings
 import pandas as pd
 import requests
 
+from core.utils.app_paths import copy_once
 from .law_tags_db import LocalLawsTagDB
 
 
@@ -47,11 +48,11 @@ def _canonical_key_municipal(state: str, city: str, header: str) -> str:
 class LocalLawManager:
     def __init__(self, api):
         self.api = api
-        self.plugin_dir = os.path.dirname(os.path.abspath(__file__))
-        self.download_dir = os.path.join(self.plugin_dir, "dbs", "downloads")
+        self.db_path = os.path.join(api.storage.data_dir(), "dbs")
+        # Earlier versions kept the databases inside the plugin folder; the original stays there.
+        copy_once(os.path.join(os.path.dirname(os.path.abspath(__file__)), "dbs"), self.db_path)
+        self.download_dir = os.path.join(self.db_path, "downloads")
         os.makedirs(self.download_dir, exist_ok=True)
-
-        self.db_path = os.path.join(self.plugin_dir, "dbs")
         self.client = chromadb.PersistentClient(
             path=self.db_path,
             settings=Settings(anonymized_telemetry=False),
@@ -59,7 +60,7 @@ class LocalLawManager:
         self._records_cache = {}
         self._db_lock = threading.RLock()
 
-        tag_db_path = os.path.join(self.plugin_dir, "dbs", "law_tags.db")
+        tag_db_path = os.path.join(self.db_path, "law_tags.db")
         self.tag_db = LocalLawsTagDB(tag_db_path)
         # LocalLawsTagDB is internally thread-safe (WAL + per-call connections + RLock).
         # No additional wrapper needed here.
@@ -166,7 +167,7 @@ class LocalLawManager:
     @staticmethod
     def _mark_index_complete(parquet_path: str) -> None:
         try:
-            open(parquet_path + ".done", "w").close()
+            open(parquet_path + ".done", "w", encoding="utf-8").close()
         except Exception:
             pass
 

@@ -12,11 +12,13 @@ from PySide6.QtGui import QFont, QFontMetrics, QPalette
 from PySide6.QtWidgets import QStyle, QStyledItemDelegate, QStyleOptionViewItem
 
 from gui.docks.todo.todo_model import ROLE_DATA, ROLE_FLAT, ROLE_KIND, ROLE_PROGRESS
+from gui.icons import draw, resolve
 
 CHECK_W = 22
 ROW_H = 24
 PAD = 6
-GLYPH = {"todo": "☐", "ongoing": "▶", "waiting": "⏸", "done": "☑", "dropped": "☒"}
+ICON, ICON_SMALL, ICON_GAP = 16, 13, 5
+GLYPH = {"todo": "todo", "ongoing": "play", "waiting": "pause", "done": "todo_done", "dropped": "dropped"}
 
 
 class TodoDelegate(QStyledItemDelegate):
@@ -52,13 +54,18 @@ class TodoDelegate(QStyledItemDelegate):
     # ----------------------------------------------------------------- parts
     def _paint_group(self, painter, option, index):
         group = index.data(ROLE_DATA) or {}
-        title = f"{group.get('icon') or ''} {group.get('title') or ''}".strip()
+        symbol, title = group.get("icon") or "", str(group.get("title") or "")
+        if not resolve(symbol):
+            title = f"{symbol} {title}".strip()
         count = f"  ({group.get('open_count', 0)} open)"
         font = QFont(option.font)
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(option.palette.color(QPalette.ColorRole.Text))
         rect = option.rect.adjusted(PAD, 0, -PAD, 0)
+        if resolve(symbol):
+            draw(painter, self._icon_rect(rect), resolve(symbol), option.palette.color(QPalette.ColorRole.Text))
+            rect = rect.adjusted(ICON + ICON_GAP, 0, 0, 0)
         painter.drawText(rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, title)
         width = QFontMetrics(font).horizontalAdvance(title)
         painter.setFont(option.font)
@@ -71,13 +78,13 @@ class TodoDelegate(QStyledItemDelegate):
         closed = status in ("done", "dropped")
         rect = option.rect
         check = self.check_rect(rect)
-        painter.setPen(option.palette.color(
-            QPalette.ColorRole.Highlight if status == "ongoing" else QPalette.ColorRole.Text))
-        painter.drawText(check, Qt.AlignmentFlag.AlignCenter, GLYPH.get(status, "☐"))
+        draw(painter, self._icon_rect(check.adjusted((CHECK_W - ICON) // 2, 0, 0, 0)), GLYPH.get(status, "todo"),
+             option.palette.color(QPalette.ColorRole.Highlight if status == "ongoing" else QPalette.ColorRole.Text))
         badges = self._badges(row, index, option)
         right = rect.right() - PAD
-        for text, role in reversed(badges):
-            width = QFontMetrics(option.font).horizontalAdvance(text) + 10
+        for name, text, role in reversed(badges):
+            lead = (ICON_SMALL + (ICON_GAP if text else 0)) if name else 0
+            width = QFontMetrics(option.font).horizontalAdvance(text) + 10 + lead
             box = QRect(right - width, rect.top() + 3, width, rect.height() - 6)
             if role == "pill":
                 painter.setPen(Qt.PenStyle.NoPen)
@@ -85,7 +92,9 @@ class TodoDelegate(QStyledItemDelegate):
                 painter.drawRoundedRect(box, 6, 6)
                 role = QPalette.ColorRole.Text
             painter.setPen(option.palette.color(role))
-            painter.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
+            if name:
+                draw(painter, self._icon_rect(box.adjusted(5, 0, 0, 0), ICON_SMALL), name, option.palette.color(role))
+            painter.drawText(box.adjusted(lead, 0, 0, 0), Qt.AlignmentFlag.AlignCenter, text)
             right -= width + 4
         title_rect = QRect(check.right() + 4, rect.top(), max(0, right - check.right() - 8), rect.height())
         role = QPalette.ColorRole.PlaceholderText if closed else QPalette.ColorRole.Text
@@ -94,24 +103,28 @@ class TodoDelegate(QStyledItemDelegate):
     def _badges(self, row, index, option):
         badges = []
         if index.data(ROLE_FLAT) and row.get("group_title"):
-            badges.append((f"{row.get('group_icon') or ''} {row['group_title']}".strip(), "pill"))
+            badges.append((resolve(row.get("group_icon")), row["group_title"], "pill"))
         suggestion = row.get("suggestion") or {}
         if suggestion.get("reason") and row.get("status") not in ("done", "dropped"):
-            badges.append(("✓ looks done", QPalette.ColorRole.Link))
+            badges.append(("check", "looks done", QPalette.ColorRole.Link))
         progress = index.data(ROLE_PROGRESS)
         if progress:
-            badges.append((f"{progress[0]}/{progress[1]}", QPalette.ColorRole.PlaceholderText))
+            badges.append(("", f"{progress[0]}/{progress[1]}", QPalette.ColorRole.PlaceholderText))
         if row.get("priority"):
-            badges.append(("!" * int(row["priority"]), QPalette.ColorRole.Highlight))
+            badges.append(("", "!" * int(row["priority"]), QPalette.ColorRole.Highlight))
         if row.get("due"):
             overdue = row["due"] < date.today().isoformat() and row.get("status") not in ("done", "dropped")
-            badges.append((f"due {row['due'][5:]}",
+            badges.append(("", f"due {row['due'][5:]}",
                            QPalette.ColorRole.Highlight if overdue else QPalette.ColorRole.PlaceholderText))
         if row.get("status") == "waiting" and row.get("status_reason"):
-            badges.append((f"⏸ {row['status_reason'][:24]}", QPalette.ColorRole.PlaceholderText))
+            badges.append(("pause", f"{row['status_reason'][:24]}", QPalette.ColorRole.PlaceholderText))
         if (row.get("link") or {}).get("ref"):
-            badges.append(("↗", QPalette.ColorRole.PlaceholderText))
+            badges.append(("external", "", QPalette.ColorRole.PlaceholderText))
         return badges
+
+    @staticmethod
+    def _icon_rect(rect: QRect, size: int = ICON) -> QRect:
+        return QRect(rect.left(), rect.top() + (rect.height() - size) // 2, size, size)
 
     @staticmethod
     def _paint_text(painter, option, rect, text, role, *, strike=False, italic=False):

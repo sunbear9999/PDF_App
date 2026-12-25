@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 from core.events.event_bus import EventBus
 from gui.utils.document_helpers import active_pdf_paths
 from core.events.domains.tool_events import CitationIntent, CitationPayload
+from gui.icons import with_icon
 
 if TYPE_CHECKING:
     from core.project_manager import ProjectManager
@@ -266,9 +267,9 @@ class ZoteroSyncDialog(QDialog):
         self._assign_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         center_lay.addWidget(self._assign_table, 1)
         btn_row = QHBoxLayout()
-        self._auto_btn = QPushButton("✨ Auto-Match")
+        self._auto_btn = with_icon(QPushButton("Auto-Match"), "sparkles")
         self._auto_btn.clicked.connect(self._do_auto_match)
-        self._remove_btn = QPushButton("✕ Remove Selected")
+        self._remove_btn = with_icon(QPushButton("Remove Selected"), "close")
         self._remove_btn.clicked.connect(self._remove_selected_assignment)
         self._outbound_btn = QPushButton("Add PDFs to Zotero")
         self._outbound_btn.clicked.connect(self._sync_pdfs_to_zotero)
@@ -432,9 +433,9 @@ class ZoteroSyncDialog(QDialog):
         self._rebuild_table()
         self._update_summary()
         if changed == 0:
-            self._summary_lbl.setText("No new auto-matches found (already assigned or no match above threshold).")
+            with_icon(self._summary_lbl, "", "No new auto-matches found (already assigned or no match above threshold).")
         else:
-            self._summary_lbl.setText(f"✓ Auto-matched {changed} PDF{'s' if changed != 1 else ''}.")
+            with_icon(self._summary_lbl, "check", f"Auto-matched {changed} PDF{'s' if changed != 1 else ''}.")
 
     def _remove_selected_assignment(self):
         rows = self._assign_table.selectedItems()
@@ -460,7 +461,7 @@ class ZoteroSyncDialog(QDialog):
         collection_name = self._outbound_collection_name
         summary_lbl = self._summary_lbl
 
-        self._summary_lbl.setText("Syncing to Zotero…")
+        with_icon(self._summary_lbl, "", "Syncing to Zotero…")
 
         class _SyncWorker(QThread):
             finished = Signal(str)
@@ -480,8 +481,8 @@ class ZoteroSyncDialog(QDialog):
         worker = _SyncWorker(self)
         # Keep a reference so the thread isn't GC'd mid-run
         self._zotero_sync_worker = worker
-        worker.finished.connect(lambda msg: summary_lbl.setText(f"✅  {msg}"))
-        worker.errored.connect(lambda err: summary_lbl.setText(f"⚠  Sync error: {err}"))
+        worker.finished.connect(lambda msg: with_icon(summary_lbl, "success", f"{msg}"))
+        worker.errored.connect(lambda err: with_icon(summary_lbl, "warning", f"Sync error: {err}"))
         worker.finished.connect(lambda _: setattr(self, "_zotero_sync_worker", None))
         worker.errored.connect(lambda _: setattr(self, "_zotero_sync_worker", None))
         worker.start()
@@ -542,10 +543,9 @@ class ZoteroSyncDialog(QDialog):
     def _update_summary(self):
         n = len(self._assignments)
         if n == 0:
-            self._summary_lbl.setText("")
+            with_icon(self._summary_lbl, "", "")
         else:
-            self._summary_lbl.setText(
-                f"{n} assignment{'s' if n != 1 else ''} will be applied on OK."
+            with_icon(self._summary_lbl, "", f"{n} assignment{'s' if n != 1 else ''} will be applied on OK."
             )
 
     # ------------------------------------------------------------------

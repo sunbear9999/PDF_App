@@ -22,6 +22,7 @@ from gui.docks.unified_research.components.note_bubble import NoteBubbleWidget
 from gui.utils.document_helpers import active_pdf_paths
 from gui.components.artifact_tasks import ArtifactTaskRunner
 from core.utils.analysis_helpers import MASTER_CHUNK_SENTINEL, PAGES_PER_CHUNK
+from gui.icons import icon, with_icon
 
 
 class AnalysisResultCard(QFrame):
@@ -103,7 +104,7 @@ class AnalysisResultCard(QFrame):
                 f"<b>{status}</b> · Origin: {html.escape(origin.title())}"
             )
             quality_label.setStyleSheet(
-                f"color: {theme.get('text_muted', '#aaa')}; font-size: 10px;"
+                f"color: {theme.get('text_muted', '#aaa')}; font-size: 11px;"
             )
             layout.addWidget(quality_label)
             if quality.get('semantic_relation_count') is not None:
@@ -153,7 +154,7 @@ class AnalysisResultCard(QFrame):
             )
             warning.setWordWrap(True)
             warning.setStyleSheet(
-                f"color: {theme.get('warning', '#ffaa00')}; font-size: 10px;"
+                f"color: {theme.get('warning', '#ffaa00')}; font-size: 11px;"
             )
             layout.addWidget(warning)
         if len(result.get("entities", [])) > len(preview):
@@ -164,7 +165,7 @@ class AnalysisResultCard(QFrame):
             )
             preview_note.setWordWrap(True)
             preview_note.setStyleSheet(
-                f"color: {theme.get('text_muted', '#aaa')}; font-size: 10px;"
+                f"color: {theme.get('text_muted', '#aaa')}; font-size: 11px;"
             )
             layout.addWidget(preview_note)
 
@@ -216,7 +217,7 @@ class AnalysisChunkCard(QFrame):
         layout.setContentsMargins(10, 8, 10, 8)
         header = QHBoxLayout()
         self.btn_toggle = QToolButton()
-        self.btn_toggle.setText("▾")
+        with_icon(self.btn_toggle, "expanded", "")
         self.btn_toggle.setCheckable(True)
         self.btn_toggle.setChecked(True)
         self.btn_toggle.clicked.connect(self._set_expanded)
@@ -300,7 +301,7 @@ class AnalysisChunkCard(QFrame):
 
     def _set_expanded(self, expanded: bool):
         self.content.setVisible(expanded)
-        self.btn_toggle.setText("▾" if expanded else "▸")
+        with_icon(self.btn_toggle, "expanded" if expanded else "collapsed", "")
 
     def _quotes_from_entities(self, entities: list) -> list:
         quotes = []
@@ -480,7 +481,7 @@ class AnalysisTab(BaseTab):
         self.combo_templates.currentIndexChanged.connect(self._load_run_existing_analysis)
         opts_layout.addWidget(self.combo_templates, 1)
 
-        self.btn_edit = QPushButton("✏️ Edit Contracts")
+        self.btn_edit = with_icon(QPushButton("Edit Contracts"), "edit")
         self.btn_edit.clicked.connect(self._open_template_editor)
         opts_layout.addWidget(self.btn_edit)
 
@@ -559,7 +560,7 @@ class AnalysisTab(BaseTab):
             "Permit one targeted model repair before deterministic fallback."
         )
         intel_layout.addWidget(self.check_analysis_repair)
-        self.btn_run_mode = QPushButton("▶ Run Analysis")
+        self.btn_run_mode = with_icon(QPushButton("Run Analysis"), "play")
         self.btn_run_mode.setToolTip(
             "Run the selected mode and graph contract through the universal intelligence pipeline."
         )
@@ -579,7 +580,7 @@ class AnalysisTab(BaseTab):
         self.run_scroll, self.results_layout = self._create_scroll_area()
         run_layout.addWidget(self.run_scroll, 1)
 
-        self.tabs.addTab(tab_run, "🔬 Run Analysis")
+        self.tabs.addTab(tab_run, icon("microscope", self.tabs), "Run Analysis")
 
         # TAB 2: ADVANCED SYNTHESIS & REVIEW
         tab_adv = QWidget()
@@ -587,9 +588,9 @@ class AnalysisTab(BaseTab):
         adv_layout.setContentsMargins(8, 8, 8, 8)
 
         mode_layout = QHBoxLayout()
-        self.btn_view_sections = QPushButton("📑 Sections")
-        self.btn_view_master = QPushButton("📚 Master Outline")
-        self.btn_compare = QPushButton("⚖️ Compare Outlines")
+        self.btn_view_sections = with_icon(QPushButton("Sections"), "contents")
+        self.btn_view_master = with_icon(QPushButton("Master Outline"), "books")
+        self.btn_compare = with_icon(QPushButton("Compare Outlines"), "balance")
         
         self.mode_group = QButtonGroup(self)
         for i, btn in enumerate([self.btn_view_sections, self.btn_view_master, self.btn_compare]):
@@ -645,7 +646,7 @@ class AnalysisTab(BaseTab):
         comp_opts.addWidget(QLabel("<b>vs</b>"))
         comp_opts.addWidget(self.comp_doc2, 1)
         
-        self.btn_gen_comp = QPushButton("⚖️ AI Comparison")
+        self.btn_gen_comp = with_icon(QPushButton("AI Comparison"), "balance")
         self.btn_gen_comp.clicked.connect(self._trigger_comparison)
         comp_opts.addWidget(self.btn_gen_comp)
         comp_layout.addLayout(comp_opts)
@@ -655,7 +656,7 @@ class AnalysisTab(BaseTab):
         self.mode_stack.addWidget(view_comp)
 
         adv_layout.addWidget(self.mode_stack, 1)
-        self.tabs.addTab(tab_adv, "📂 Review & Synthesize")
+        self.tabs.addTab(tab_adv, icon("folder_open", self.tabs), "Review & Synthesize")
 
     def _create_scroll_area(self):
         scroll = QScrollArea()

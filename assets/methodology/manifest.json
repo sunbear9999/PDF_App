@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "documents": [
+    {
+      "id": "bundled.choosing-using-sources",
+      "file": "choosing-and-using-sources.epub",
+      "title": "Choosing & Using Sources: A Guide to Academic Research",
+      "authors": [
+        "Teaching & Learning, Ohio State University Libraries"
+      ],
+      "publisher": "The Ohio State University",
+      "published": "2015; Version 4.0, updated 2025-05-30",
+      "source_url": "https://ohiostate.pressbooks.pub/choosingsources/",
+      "acquisition_url": "https://ohiostate.pressbooks.pub/choosingsources/",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "“Choosing & Using Sources: A Guide to Academic Research” by Teaching & Learning, Ohio State University Libraries, The Ohio State University, licensed CC BY 4.0.",
+      "modifications": "Images, audio, video, fonts and scripts removed (text-only edition for offline reading and search in Papyrus). The wording of the retained text is unchanged.",
+      "third_party": "Images and icons in the original carry their own licences (Noun Project, Canva, \"The Outernet\" CC BY-NC-ND) and are not included.",
+      "excluded_documents": [],
+      "share_alike": false,
+      "redistributable": true,
+      "original_sha256": "ce089173ff4a14d2e6ce66ef74e42a2055322b4e1f69e257daef1475ddeeecab",
+      "sha256": "6649f3b54e6681cb740e5a5f6dde29f99fd7dfeb2280aefbfe47043d9d622866",
+      "size": 242811,
+      "licence_evidence": "Copyright page and package metadata inside the publisher's EPUB."
+    },
+    {
+      "id": "bundled.qualitative-research-methods",
+      "file": "introduction-to-qualitative-research-methods.epub",
+      "title": "Introduction to Qualitative Research Methods",
+      "authors": [
+        "Allison Hurst"
+      ],
+      "publisher": "Oregon State University",
+      "published": "2023-03-21; updated 2026-03-26 (ISBN 978-1-955101-36-3)",
+      "source_url": "https://open.oregonstate.education/qualresearchmethods/",
+      "acquisition_url": "https://open.oregonstate.education/qualresearchmethods/",
+      "licence": "CC BY-SA 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "attribution": "“Introduction to Qualitative Research Methods” by Allison Hurst, Oregon State University, licensed CC BY-SA 4.0.",
+      "modifications": "Images, audio, video, fonts and scripts removed (text-only edition for offline reading and search in Papyrus). The wording of the retained text is unchanged.",
+      "third_party": "Figure 3.1 (CC BY-NC-SA) and the images marked \"Used with permission\" (Figure 8.1 and a chapter 16 photograph) are not included.",
+      "excluded_documents": [],
+      "share_alike": true,
+      "redistributable": true,
+      "original_sha256": "6bd5b96efb9ed441300495edf878eb049d7f8d740ec36aa02b5f0be9c5c9b8a2",
+      "sha256": "a9ceb4622dba2f339fbf662c907762bf16de3e1c0ac8240a32c2a8fe227eed2d",
+      "size": 371361,
+      "licence_evidence": "Copyright page and package metadata inside the publisher's EPUB."
+    },
+    {
+      "id": "bundled.literature-reviews",
+      "file": "literature-reviews-education-nursing.epub",
+      "title": "Literature Reviews for Education and Nursing Graduate Students",
+      "authors": [
+        "Linda Frederiksen",
+        "Sue F. Phelps"
+      ],
+      "publisher": "Rebus Community",
+      "published": "2020",
+      "source_url": "https://press.rebus.community/literaturereviewsedunursing/",
+      "acquisition_url": "https://press.rebus.community/literaturereviewsedunursing/",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "“Literature Reviews for Education and Nursing Graduate Students” by Linda Frederiksen, Sue F. Phelps, Rebus Community, licensed CC BY 4.0.",
+      "modifications": "Images, audio, video, fonts and scripts removed (text-only edition for offline reading and search in Papyrus). The wording of the retained text is unchanged. The appendix is omitted.",
+      "third_party": "The appendix is left out because it presents sample articles licensed CC BY-NC and CC BY-NC-ND. Images, including Figure 8.3 (\"Used with permission\"), are not included.",
+      "excluded_documents": [
+        "back-matter-001-appendix.html"
+      ],
+      "share_alike": false,
+      "redistributable": true,
+      "original_sha256": "6a7edbe2327dca4734c58ae234bc3a01db0c29e1d1e91b885b7905d452ece824",
+      "sha256": "a397c21efd6d513d890a71afd4375d6805e4cf89b9d91729c41209bff7fba018",
+      "size": 112320,
+      "licence_evidence": "Copyright page and package metadata inside the publisher's EPUB."
+    }
+  ],
+  "not_included": [
+    {
+      "id": "catalogue.doing-research",
+      "title": "Doing Research: A New Researcher's Guide",
+      "authors": [
+        "James Hiebert",
+        "Jinfa Cai",
+        "Stephen Hwang",
+        "Anne K Morris",
+        "Charles Hohensee"
+      ],
+      "publisher": "Springer",
+      "published": "2023",
+      "source_url": "https://link.springer.com/book/10.1007/978-3-031-19078-0",
+      "licence": "CC BY 4.0",
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "reason": "No copy was available when the bundled books were prepared, so its licence page was not checked and the text is not included. Download it from the publisher and import it to add it."
+    }
+  ],
+  "meaning_index": {
+    "file": "meaning_index.npz",
+    "sha256": "f40c3e92ccf838c26e478958ce6a07283c36fa116495c915ab2eaea300ad02a1",
+    "size": 1700739,
+    "passages": 1186,
+    "identity": "nomic-embed-text|241f5e8d550bab3a",
+    "index_version": "text1.chunk1.epub1.0",
+    "versions": [
+      "mv:6649f3b54e6681cb740e5a5f",
+      "mv:a9ceb4622dba2f339fbf662c",
+      "mv:a397c21efd6d513d890a71af"
+    ]
+  }
+}

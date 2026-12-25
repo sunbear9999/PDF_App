@@ -48,7 +48,7 @@ class MetadataRequestDialog(QDialog):
         self._theme = theme or {}
         self._bus: EventBus = EventBus.get_instance()
 
-        self.setWindowTitle("Source Evaluator — Metadata Needed")
+        self.setWindowTitle("Source Evaluation: Details Needed")
         self.setMinimumWidth(460)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
 
@@ -73,8 +73,8 @@ class MetadataRequestDialog(QDialog):
 
         # Info banner
         banner = QLabel(
-            "The evaluator could not automatically find the following fields.\n"
-            "Providing them improves score accuracy, but you can skip either one."
+            "These details were not found in the document. With them, Papyrus can look for retraction notices "
+            "and identify the journal. You can leave any of them empty."
         )
         banner.setWordWrap(True)
         banner.setObjectName("InfoBanner")
@@ -92,6 +92,7 @@ class MetadataRequestDialog(QDialog):
 
         self._doi_edit: Optional[QLineEdit] = None
         self._journal_edit: Optional[QLineEdit] = None
+        self._issn_edit: Optional[QLineEdit] = None
 
         if "doi" in self._missing:
             self._doi_edit = QLineEdit(prefill_doi or "")
@@ -102,13 +103,15 @@ class MetadataRequestDialog(QDialog):
             self._journal_edit = QLineEdit(prefill_journal or "")
             self._journal_edit.setPlaceholderText("e.g. Nature, PLOS ONE")
             form.addRow("Journal Name:", self._journal_edit)
+            self._issn_edit = QLineEdit()
+            self._issn_edit.setPlaceholderText("e.g. 0028-0836; tells journals of the same name apart")
+            form.addRow("ISSN:", self._issn_edit)
 
         root.addLayout(form)
 
         # Disclaimer
         disclaimer = QLabel(
-            "<i>Note: supplied values are used for this evaluation only and "
-            "are not stored permanently in the document record.</i>"
+            "<i>These values are kept with this source's evaluation. The citation record is not changed.</i>"
         )
         disclaimer.setWordWrap(True)
         disclaimer.setObjectName("DisclaimerLabel")
@@ -178,5 +181,6 @@ class MetadataRequestDialog(QDialog):
                 correlation_id=self._correlation_id,
                 doi=doi,
                 journal=journal,
+                issn=(self._issn_edit.text().strip() if self._issn_edit else None) or None,
             ),
         )

@@ -15,6 +15,7 @@ from core.registries.intelligence_view_registry import ENTITY_SORTS, SORT_LABELS
 from gui.components.send_to_workspace import emit_graph, send_runner
 from gui.theme.theme import ThemeManager
 from gui.utils.dialog_helpers import style_dialog_with_theme
+from gui.utils.window_fit import fit_to_screen
 
 PAGE = 25
 SEARCH_DELAY_MS = 250
@@ -196,5 +197,5 @@ class WorkspaceEntityPicker(QDialog):
 def open_entity_picker(ctx, parent=None):
     dialog = WorkspaceEntityPicker(ctx, parent)
     dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
-    dialog.show()
+    fit_to_screen(dialog).show()
     return dialog

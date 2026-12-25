@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QCheckBox, QDoubleSpinBox, QHBoxLayout, QLineEdit
 
 from core.services.intelligence import similarity_defaults as defaults
 from core.services.intelligence.reading_list.models import MAX_TERM_CHARS, MAX_TERMS, SCOPE_ENTITIES, SCOPE_GENERAL
+from gui.icons import with_icon
 
 GENERAL_TIP = ("Ticked: match any passage close in meaning to these words. "
                "Unticked: match only registered entities (names, aliases, and names close in meaning).")
@@ -46,14 +47,14 @@ class ConceptRow(QWidget):
         self.override.setToolTip(OVERRIDE_TIP)
         self.override.setAccessibleName("Similarity for this concept")
         self.star = QToolButton(self)
-        self.star.setText("★")
+        with_icon(self.star, "focus", "")
         self.star.setToolTip("Save this concept as a research focus (★): it is listed first and can be loaded again.")
         self.todo = QToolButton(self)
-        self.todo.setText("☐")
+        with_icon(self.todo, "todo", "")
         self.todo.setToolTip("Explore this concept later: add it to the To-do list under Concepts to explore, "
                              "with a button that runs the Reading List on it.")
         self.remove = QToolButton(self)
-        self.remove.setText("✕")
+        with_icon(self.remove, "close", "")
         self.remove.setToolTip("Remove this concept.")
         for widget, stretch in ((self.text, 1), (self.general, 0), (self.override, 0), (self.star, 0), (self.todo, 0),
                                 (self.remove, 0)):

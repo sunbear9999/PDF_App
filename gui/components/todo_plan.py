@@ -19,6 +19,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from gui.components.flow_layout import FlowLayout
 from gui.components.todo_widgets import _button, _frame, _label, register_widget
+from gui.icons import with_icon
 
 Runner = Callable[[Any, str, Dict[str, Any]], bool]
 _COMMANDS: Dict[str, Tuple[Runner, Callable[[str], str]]] = {}
@@ -45,7 +46,7 @@ def unregister_command(prefix: str) -> None:
 def command_label(command: str) -> str:
     prefix, _sep, argument = str(command or "").partition(":")
     entry = _COMMANDS.get(prefix)
-    return f"▶ {entry[1](argument)}" if entry else "▶ Run"
+    return entry[1](argument) if entry else "Run"
 
 
 def run_command(app_context, command: str, item: Optional[Dict[str, Any]] = None) -> bool:
@@ -156,7 +157,7 @@ def show_me(app_context, guide: Dict[str, Any], hook_id: str = "") -> bool:
 def guide_buttons(app_context, guide: Dict[str, Any]) -> List[Tuple[str, str]]:
     """(label, hook id) pairs for a guide's "Show me" buttons; AI-only hooks hide when AI is off."""
     if guide.get("target_id"):
-        return [("👁 Show me", "")]
+        return [("Show me", "")]
     step = next((s for s in _walkthrough(app_context).steps if s.id == guide.get("walkthrough_step")), None)
     if step is None:
         return []
@@ -164,8 +165,8 @@ def guide_buttons(app_context, guide: Dict[str, Any]) -> List[Tuple[str, str]]:
     wanted = guide.get("hooks") or [h.id for h in step.hooks]
     hooks = [h for h in step.hooks if h.id in wanted and (ai_on or not h.ai_only)]
     if not hooks:
-        return [("👁 Show me", "")] if step.target_id else []
-    return [(f"👁 {h.label}", h.id) for h in hooks[:MAX_GUIDE_BUTTONS]]
+        return [("Show me", "")] if step.target_id else []
+    return [(h.label, h.id) for h in hooks[:MAX_GUIDE_BUTTONS]]
 
 
 # -------------------------------------------------------------------- widgets
@@ -174,12 +175,12 @@ def plan_step_widget(app_context, item, parent):
     frame, layout = _frame(parent)
     row = FlowLayout()
     if item.get("command"):
-        row.addWidget(_button(command_label(item["command"]), "Do this step now.", frame,
-                              lambda: run_command(app_context, item["command"], item)))
+        row.addWidget(with_icon(_button(command_label(item["command"]), "Do this step now.", frame,
+                                        lambda: run_command(app_context, item["command"], item)), "play"))
     guide = spec.get("guide") or {}
     for label, hook_id in guide_buttons(app_context, guide) if guide else []:
-        row.addWidget(_button(label, "Highlight where to do this, without doing it for you.", frame,
-                              lambda h=hook_id: show_me(app_context, guide, h)))
+        row.addWidget(with_icon(_button(label, "Highlight where to do this, without doing it for you.", frame,
+                                        lambda h=hook_id: show_me(app_context, guide, h)), "eye"))
     layout.addLayout(row)
     frame.setAccessibleName("Plan step")
     return frame
@@ -189,9 +190,9 @@ def concept_chip(app_context, item, parent):
     spec = item.get("widget") or {}
     term = str(spec.get("term") or (item.get("link") or {}).get("term") or "")
     frame, layout = _frame(parent)
-    layout.addWidget(_label(f"★ {term}", frame, bold=True))
-    layout.addWidget(_button("▶ Run Reading List", "Open the Reading list with this concept and build it.", frame,
-                             lambda: run_reading_list(app_context, term)))
+    layout.addWidget(with_icon(_label(term, frame, bold=True), "focus"))
+    layout.addWidget(with_icon(_button("Run Reading List", "Open the Reading list with this concept and build it.", frame,
+                                       lambda: run_reading_list(app_context, term)), "play"))
     frame.setAccessibleName("Concept")
     return frame
 

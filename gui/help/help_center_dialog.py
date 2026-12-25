@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from gui.base.core import UnifiedThemedMixin
+from gui.icons import set_help_markdown, with_icon
 
 if TYPE_CHECKING:
     from gui.app_context import AppContext
@@ -93,7 +94,7 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
 
         text_col = QVBoxLayout()
         text_col.setSpacing(2)
-        title = QLabel("<b>🧭 Recommended: Guided Research Walkthrough</b>", banner)
+        title = with_icon(QLabel("<b>Recommended: Guided Research Walkthrough</b>", banner), "compass")
         desc = QLabel(
             "Step through a real research workflow—from framing a question and checking "
             "contradictions to drafting with verified page pinpoints.",
@@ -164,7 +165,7 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
         self._topic_body.setObjectName("HelpTopicBody")
         self._topic_body.setOpenExternalLinks(False)
         right_layout.addWidget(self._topic_body, stretch=1)
-        self._tutorial_btn = QPushButton("▶  Start Related Tutorial")
+        self._tutorial_btn = with_icon(QPushButton("Start Related Tutorial"), "play")
         self._tutorial_btn.setObjectName("HelpTutorialBtn")
         self._tutorial_btn.hide()
         self._tutorial_btn.clicked.connect(self._on_start_tutorial)
@@ -195,7 +196,7 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
 
         btn_row = QHBoxLayout()
         btn_row.addStretch()
-        self._launch_tut_btn = QPushButton("▶  Start Selected Tutorial", page)
+        self._launch_tut_btn = with_icon(QPushButton("Start Selected Tutorial", page), "play")
         self._launch_tut_btn.setObjectName("HelpTutorialBtn")
         self._launch_tut_btn.clicked.connect(self._on_launch_selected_tutorial)
         btn_row.addWidget(self._launch_tut_btn)
@@ -213,8 +214,9 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
             return
         for tut in reg.all_tutorials():
             done = store.is_completed(tut.id) if store else False
-            prefix = "✓ " if done else ""
-            item = QListWidgetItem(f"{prefix}{tut.title}  ({tut.estimated_minutes} min — {tut.category})")
+            item = QListWidgetItem(f"{tut.title}  ({tut.estimated_minutes} min — {tut.category}{', done' if done else ''})")
+            if done:
+                with_icon(item, "check")
             item.setData(Qt.ItemDataRole.UserRole, tut.id)
             self._tutorials_list.addItem(item)
         if self._tutorials_list.count() > 0:
@@ -316,11 +318,7 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
         self._current_topic = topic
         self._topic_title.setText(f"<b>{topic.title}</b>")
         body_text = topic.body
-        # Render markdown if QTextBrowser supports it (PySide6 ≥ 6.4)
-        if hasattr(self._topic_body, "setMarkdown"):
-            self._topic_body.setMarkdown(body_text)
-        else:
-            self._topic_body.setPlainText(body_text)
+        set_help_markdown(self._topic_body, body_text)
         if topic.tutorial_ids:
             self._tutorial_btn.setProperty("_tutorial_ids", topic.tutorial_ids)
             self._tutorial_btn.show()

@@ -46,6 +46,8 @@ from gui.base.core import FALLBACK_THEME, UnifiedThemedMixin
 from core.models.pack_models import CATEGORY_DISPLAY_NAMES, CATEGORY_ORDER, PackItem
 from core.services.packs.dependency_analysis import UNSAFE_CATEGORIES
 from core.services.notifications import notify
+from gui.icons import with_icon
+from gui.utils.window_fit import fit_to_screen
 
 if TYPE_CHECKING:
     from gui.app_context import AppContext
@@ -398,7 +400,7 @@ class _SecurityWarningDialog(QDialog):
         layout.setSpacing(12)
         layout.setContentsMargins(16, 16, 16, 16)
 
-        warn_lbl = QLabel("⚠  This pack contains executable content")
+        warn_lbl = with_icon(QLabel("This pack contains executable content"), "warning")
         warn_lbl.setStyleSheet(
             f"color: {warn_color}; font-size: 14px; font-weight: bold;"
         )
@@ -778,8 +780,10 @@ class _ExportPanel(QWidget, UnifiedThemedMixin):
         bus,
         theme: dict,
         parent: Optional[QWidget] = None,
+        app_context=None,
     ) -> None:
         super().__init__(parent)
+        self._ctx = app_context
         self._pack_service = pack_service
         self._bus = bus
         self._theme = {**FALLBACK_THEME, **theme}
@@ -910,13 +914,20 @@ class _ExportPanel(QWidget, UnifiedThemedMixin):
 
         if dep_warnings:
             dlg = _ExportDepDialog(dep_warnings, self._theme, self)
-            if dlg.exec() == QDialog.DialogCode.Accepted:
+            if fit_to_screen(dlg).exec() == QDialog.DialogCode.Accepted:
                 # Auto-add the missing deps to the selection and re-check the tree
                 extra = dlg.get_extra_selection()
                 for cat, ids in extra.items():
                     self._tree.add_ids_to_selection(cat, ids)
                 # Re-read selection after updating the tree
                 selection = self._tree.get_selection()
+
+        # Methodology documents the user added are shared as files only with their confirmation.
+        from core.services.methodology.pack import PACK_CATEGORY as METHODOLOGY_PROFILES
+        if METHODOLOGY_PROFILES in selection:
+            from gui.components.methodology.pack_actions import confirm_documents
+            if not confirm_documents(self._ctx, selection[METHODOLOGY_PROFILES], self):
+                return
 
         name = self._name_input.text().strip() or "My Pack"
         desc = self._desc_input.text().strip()
@@ -1139,7 +1150,7 @@ class _ImportPanel(QWidget, UnifiedThemedMixin):
         unsafe_in_sel = [c for c in selection if c in UNSAFE_CATEGORIES]
         if unsafe_in_sel:
             dlg = _SecurityWarningDialog(unsafe_in_sel, self._theme, self)
-            if dlg.exec() != QDialog.DialogCode.Accepted:
+            if fit_to_screen(dlg).exec() != QDialog.DialogCode.Accepted:
                 return
 
         # 2. Conflict resolution
@@ -1153,7 +1164,7 @@ class _ImportPanel(QWidget, UnifiedThemedMixin):
 
         if conflicts:
             dlg = _ConflictDialog(conflicts, self._theme, self)
-            if dlg.exec() != QDialog.DialogCode.Accepted:
+            if fit_to_screen(dlg).exec() != QDialog.DialogCode.Accepted:
                 return
             renames, skip_ids = dlg.get_resolution()
             # Remove skipped items from selection
@@ -1176,7 +1187,7 @@ class _ImportPanel(QWidget, UnifiedThemedMixin):
 
         if dep_warnings:
             dlg = _ImportDepDialog(dep_warnings, self._theme, self)
-            if dlg.exec() != QDialog.DialogCode.Accepted:
+            if fit_to_screen(dlg).exec() != QDialog.DialogCode.Accepted:
                 return
             extra = dlg.get_extra_deps()
             for cat, ids in extra.items():
@@ -1232,7 +1243,7 @@ class ImportExportTab(QWidget, UnifiedThemedMixin):
         bus = getattr(app_context, "bus", None)
 
         self._tabs = QTabWidget()
-        self._export_panel = _ExportPanel(pack_svc, bus, self._theme, self)
+        self._export_panel = _ExportPanel(pack_svc, bus, self._theme, self, app_context=app_context)
         self._import_panel = _ImportPanel(pack_svc, bus, self._theme, self)
         self._build_ui()
 

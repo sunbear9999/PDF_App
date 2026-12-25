@@ -13,8 +13,8 @@ from core.events.domains.help_events import HelpIntent, HelpPayload
 TREE_DEFAULT_HEIGHT, INSPECTOR_DEFAULT_HEIGHT = 360, 400
 TIMELINE_FILTER_MIN_HEIGHT = 120
 TREE_MIN_HEIGHT, INSPECTOR_MIN_HEIGHT = 120, 220   # the inspector stays usable
-PANEL_ICONS = {"Verify": "✔", "Reject": "✖", "Verify date": "✔", "Reject date": "✖", "History": "🕘",
-               "Jump to source": "↗", "Rerun stage": "⟳", "Cancel source": "⏹"}
+PANEL_ICONS = {"Verify": "check", "Reject": "close", "Verify date": "check", "Reject date": "close", "History": "history",
+               "Jump to source": "external", "Rerun stage": "refresh", "Cancel source": "stop_playback"}
 PANEL_TIPS = {
     "_set_review": "Verify or reject the selected rows. Verified rows survive reprocessing; rejected rows are hidden. Undo from the inspector.",
     "_show_history": "Show earlier versions of the selected record and who changed it.",
@@ -52,7 +52,7 @@ class IntelligenceViewPanel(QWidget):
             action.setToolTip(action.toolTip() or PANEL_TIPS.get(method, label))
         if view_id in {"entities", "artifacts"}:
             for key,label in (("merge","Merge selected…"),("never_merge","Keep separate…"),("subgroup","Group under…"),("split","Split mentions…"),
-                              ("research_focus","★ Research focus"),("aliases","✎ Aliases…"),("todo","☐ To-do")):
+                              ("research_focus","Research focus"),("aliases","Aliases…"),("todo","To-do")):
                 self._action(actions,label,"intelligence.entity_"+key,getattr(self,"entity_"+key))
             from gui.components.todo_add import register_selection_provider
             register_selection_provider(self, lambda c=weakref.ref(controller): c() and c()._entity_todo_selection())
@@ -270,8 +270,8 @@ class IntelligenceViewPanel(QWidget):
             if label is not None:
                 label.setText(text)
         self.workspace_sender = attach_to_tree(self.ctx, self.tree, rows, status)
-        self._action(toolbar, "➜ Send to Workspace", "intelligence.send_to_workspace", self.send_to_workspace)
-        self._action(toolbar, "➜ With evidence", "intelligence.send_with_evidence", self.send_with_evidence)
+        self._action(toolbar, "Send to Workspace", "intelligence.send_to_workspace", self.send_to_workspace)
+        self._action(toolbar, "With evidence", "intelligence.send_with_evidence", self.send_with_evidence)
         if view_id == "entities":
             self._action(toolbar, "Choose for workspace…", "intelligence.pick_for_workspace", self.pick_for_workspace)
 

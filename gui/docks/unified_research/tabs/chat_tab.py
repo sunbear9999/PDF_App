@@ -9,6 +9,8 @@ import json
 import os 
 from gui.docks.unified_research.tabs.base_tab import BaseTab
 from gui.utils.document_helpers import active_pdf_paths, prune_doc_names
+from gui.icons import with_icon
+from gui.components.flow_layout import FlowLayout
 
 class ChatTab(BaseTab):
     def __init__(self, app_context, parent=None):
@@ -59,9 +61,11 @@ class ChatTab(BaseTab):
         self.input_field.setMaximumHeight(70)
         input_layout.addWidget(self.input_field)
 
-        action_layout = QHBoxLayout()
-        self.dynamic_options_layout = QHBoxLayout()
-        action_layout.addLayout(self.dynamic_options_layout)
+        action_layout = FlowLayout(spacing=6)              # wraps when the dock is narrow
+        options = QWidget()
+        self.dynamic_options_layout = QHBoxLayout(options)
+        self.dynamic_options_layout.setContentsMargins(0, 0, 0, 0)
+        action_layout.addWidget(options)
 
         # Built-in history context contributor — widget is embedded here
         from gui.docks.unified_research.components.tab_context import ChatHistoryContextWidget
@@ -71,7 +75,7 @@ class ChatTab(BaseTab):
         self.register_context_contributor(self._history_widget)
         action_layout.addWidget(self._history_widget)
 
-        self.btn_settings = QPushButton("⚙️")
+        self.btn_settings = with_icon(QPushButton(""), "settings")
         self.btn_settings.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_settings.clicked.connect(self._show_settings_menu)
 
@@ -90,11 +94,11 @@ class ChatTab(BaseTab):
         menu = QMenu(self)
         if self.theme: menu.setStyleSheet(f"background-color: {self.theme.get('bg_panel', '#333')}; color: {self.theme.get('text_main', '#fff')};")
             
-        filter_action = QAction("🎯 Context & Document Filters...", self)
+        filter_action = with_icon(QAction("Context & Document Filters...", self), "select_target")
         filter_action.triggered.connect(self._open_context_filter)
         menu.addAction(filter_action)
         menu.addSeparator()
-        clear_action = QAction("🗑️ Clear Chat History", self)
+        clear_action = with_icon(QAction("Clear Chat History", self), "delete")
         clear_action.triggered.connect(self._clear_history)
         menu.addAction(clear_action)
         menu.exec(self.btn_settings.mapToGlobal(self.btn_settings.rect().bottomLeft()))

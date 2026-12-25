@@ -80,13 +80,13 @@ class ChatHistoryRenderer:
             "replace_stream_text", "citation_cards", "prompt_trace_available",
             "hide_status", "manifest_updated", "manifest_update_status", "status",
             "stream_chunk", "error", "rag_context_view",
-            "rag_context_highlights", "citation_coverage_warning",
+            "rag_context_highlights", "citation_coverage_warning", "methodology_sources", "board_changes",
         }
         return any(payload.get("type") in {
             "replace_stream_text", "citation_cards", "stream_chunk",
             "manifest_updated", "manifest_update_status", "error",
             "rag_context_view", "rag_context_highlights",
-            "citation_coverage_warning",
+            "citation_coverage_warning", "methodology_sources", "board_changes",
         }
                    for payload in payloads) and all(payload.get("type") in chat_types for payload in payloads)
 

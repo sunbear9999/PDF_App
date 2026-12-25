@@ -116,7 +116,7 @@ class TodoService:
             self._list(list_id)
             row = change.save("todo_groups", {
                 "group_id": routing.new_id(), "list_id": list_id, "group_key": None,
-                "title": routing.clean_title(title), "icon": str(icon or "")[:4],
+                "title": routing.clean_title(title), "icon": str(icon or "")[:32],
                 "position": routing._next_group_position(change, list_id), "collapsed": 0, "created_at": q.now()})
         return dict(row, undo_token=change.token)
 
@@ -128,7 +128,7 @@ class TodoService:
             if title is not None:
                 row["title"] = routing.clean_title(title)
             if icon is not None:
-                row["icon"] = str(icon or "")[:4]
+                row["icon"] = str(icon or "")[:32]
             if collapsed is not None:
                 row["collapsed"] = int(bool(collapsed))
             change.save("todo_groups", row)

@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QScrollArea, QFrame)
 from core.events.event_bus import EventBus
 from core.events.domains.tool_events import OCRIntent, OCRPayload, OCRStatus, OCRStatusPayload
+from gui.components.flow_layout import FlowLayout
 class OCRTab(QWidget):
     def __init__(self, app_context=None, parent=None):
         super().__init__(parent)
@@ -31,7 +32,7 @@ class OCRTab(QWidget):
         layout.addWidget(self.header)
 
         modes_layout = QVBoxLayout()
-        mode_row_1 = QHBoxLayout()
+        mode_row_1 = FlowLayout()
         mode_row_2 = QHBoxLayout()
         self.mode_group = QButtonGroup(self)
 

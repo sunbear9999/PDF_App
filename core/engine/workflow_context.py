@@ -5,7 +5,8 @@ import os
 from typing import Any, Iterable
 
 from core.api.workspace_ai import WorkspaceAIApi
-from core.services.workspace.workspace_graph_service import WorkspaceGraphService
+from core.ontology.registry import OntologyRegistry
+from core.services.knowledge import board_card_text, project_manifest
 
 
 GLOBAL_AI_SETTING_DEFAULTS = {
@@ -26,6 +27,7 @@ _RESTRICTIVE_CONTEXT_FLAGS = {
     "include_selected_nodes",
 }
 MAX_SAVED_ANALYSIS_CONTEXT_CHARS = 20_000
+MIN_CARD_TOKENS, MAX_CARD_TOKENS = 700, 3000
 
 
 def _as_bool(value: Any) -> bool:
@@ -75,7 +77,8 @@ class WorkflowContextResolver:
         self._apply_settings(state, settings)
         if not self.project_manager or not hasattr(self.project_manager, "get_metadata"):
             state.setdefault("project_manifest", "")
-            state.setdefault("selected_nodes", "[]")
+            state.setdefault("project_manifest_text", project_manifest.render(state["project_manifest"]))
+            state.setdefault("selected_nodes", "")
             state.setdefault("analysis_context", "")
             state.setdefault("manifest_permissions", "")
             return state
@@ -83,11 +86,11 @@ class WorkflowContextResolver:
         self._hydrate_rag_filters(state)
         self._hydrate_manifest(state)
         state.setdefault("manifest_permissions", "")
-        required = self._required_contexts(blueprint)
+        required = self.required_contexts(blueprint)
         if required & {"workspace", "selected_nodes"} or state["include_selected_nodes"]:
             self._hydrate_workspace(state, required)
         else:
-            state.setdefault("selected_nodes", "[]")
+            state.setdefault("selected_nodes", "")
         if "analyses" in required:
             self._hydrate_analyses(state)
         return state
@@ -127,24 +130,28 @@ class WorkflowContextResolver:
             )
         else:
             state["project_manifest"] = ""
+        state["project_manifest_text"] = project_manifest.render(state["project_manifest"])
 
     def _hydrate_workspace(self, state: dict, required: set[str]) -> None:
         workspace = None
         if "workspace_data" not in state or "selected_nodes" in required:
             try:
-                workspace = self.project_manager.get_workspace_data()
+                workspace = self._board(state)
             except Exception:
                 workspace = None
         if "workspace_data" not in state:
             state["workspace_data"] = self._workspace_json(workspace)
 
         if not state["include_selected_nodes"]:
-            state["selected_nodes"] = "[]"
+            state["selected_nodes"] = ""
             return
         if "selected_nodes" in state:
             return
-        selected_ids = state.get("_selected_workspace_node_ids", [])
-        state["selected_nodes"] = self._selected_workspace_json(workspace, selected_ids)
+        state["selected_nodes"] = self._selected_cards(workspace, state)
+
+    def _board(self, state: dict):
+        """The board that is open in the workspace, not always the first one."""
+        return self.project_manager.get_workspace_data(int(state.get("_open_workspace_id") or 1))
 
     def _workspace_json(self, workspace) -> str:
         if workspace is None:
@@ -154,14 +161,17 @@ class WorkflowContextResolver:
         except Exception:
             return "{}"
 
-    def _selected_workspace_json(self, workspace, selected_ids: Iterable[str]) -> str:
-        if workspace is None or not selected_ids:
-            return "[]"
+    @staticmethod
+    def _selected_cards(workspace, state: dict) -> str:
+        """The selected cards as short lines, within a share of what the answer model can read."""
+        limit = int(state.get("_answer_context_tokens") or 0)
+        budget = max(MIN_CARD_TOKENS, min(MAX_CARD_TOKENS, limit // 6)) if limit else board_card_text.DEFAULT_BUDGET_TOKENS
         try:
-            subset = WorkspaceGraphService().selected_subset(workspace, selected_ids)
-            return WorkspaceAIApi(self.project_manager).build_ai_context(subset)
-        except Exception:
-            return "[]"
+            registry = OntologyRegistry()
+            return board_card_text.render(workspace, state.get("_selected_workspace_node_ids") or [], registry, budget).text
+        except Exception as exc:
+            print(f"[WorkflowContextResolver] Selected cards could not be read: {exc}")
+            return ""
 
     def _hydrate_analyses(self, state: dict) -> None:
         if not state["search_analyses"]:
@@ -203,7 +213,7 @@ class WorkflowContextResolver:
                     return "\n".join(pieces)[:MAX_SAVED_ANALYSIS_CONTEXT_CHARS]
         return "\n".join(pieces)[:MAX_SAVED_ANALYSIS_CONTEXT_CHARS]
 
-    def _required_contexts(self, blueprint) -> set[str]:
+    def required_contexts(self, blueprint) -> set[str]:
         required = set(getattr(blueprint, "active_contexts", []) or [])
 
         def collect(steps) -> None:

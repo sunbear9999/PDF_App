@@ -15,8 +15,9 @@ from __future__ import annotations
 import json
 import math
 import os
-import sys
 from typing import List, Optional
+
+from core.utils import app_paths
 
 _BBS_CLOZE_PROMPT_KEY = "LIBRA BBS Cloze Template"
 _BBS_NEUTRAL_PROMPT_KEY = "LIBRA BBS Neutral Completion"
@@ -46,15 +47,7 @@ class BiasEvaluator:
         self.project_manager = project_manager
         self.prompt_manager = prompt_manager
 
-        if getattr(sys, "frozen", False):
-            root_dir = sys._MEIPASS  # type: ignore[attr-defined]
-        else:
-            root_dir = os.path.abspath(
-                os.path.dirname(self.project_manager.templates_path)
-            )
-
-        self.datasets_dir = os.path.join(root_dir, "bias_datasets")
-        os.makedirs(self.datasets_dir, exist_ok=True)
+        self.datasets_dir = app_paths.core_resource("bias_datasets")
 
     # ------------------------------------------------------------------
     # Dataset I/O

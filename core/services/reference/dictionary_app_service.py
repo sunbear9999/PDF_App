@@ -1,5 +1,9 @@
+import os
+import threading
+
 from PySide6.QtCore import QObject, QThread, Signal
 from core.events.event_bus import EventBus
+from core.services._shared.qt_tasks import MainThreadCaller
 from core.models.dictionary_models import DictionaryDefinitionGroup
 from core.events.domains.tool_events import DictionaryEvent, DictionaryEventPayload, DictionaryIntent, DictionaryPayload
 
@@ -23,23 +27,25 @@ class DictionaryAppService(QObject):
         self.bus = EventBus.get_instance()
         self.bus.dictionary_action_requested.connect(self._handle_intent)
         self.worker = None
+        self._to_qt = MainThreadCaller(self)
 
-    @staticmethod
-    def group_results(results: list) -> list:
-        grouped = {}
-        for result in results or []:
-            word = str(result.get("word", "")).upper()
-            if not word:
-                continue
-            if word not in grouped:
-                grouped[word] = DictionaryDefinitionGroup(word=word)
-            source = result.get("dictionary")
-            if source and source not in grouped[word].sources:
-                grouped[word].sources.append(source)
-            definition = str(result.get("definition", ""))
-            bullets = [part.strip() for part in definition.replace("<br>", "\n").split("\n") if part.strip()]
-            grouped[word].definitions.extend(bullets)
-        return [group.as_dict() for group in grouped.values()]
+    def install_default(self, path: str, name: str) -> None:
+        """First start: import the bundled dictionary in the background, so the window opens at once."""
+        if self.dm.get_available_dictionaries() or not os.path.exists(path):
+            return
+        # A plain daemon thread: the import is one transaction, so closing Papyrus midway is safe.
+        threading.Thread(target=self._install, args=(path, name), daemon=True, name="default-dictionary").start()
+
+    def _install(self, path: str, name: str) -> None:
+        try:
+            self.dm.install_default(path, name)
+        except Exception as exc:
+            print(f"[Dictionary] The bundled dictionary was not added: {exc}")
+            return
+        self._to_qt.call(self._default_installed)
+
+    def _default_installed(self) -> None:
+        self._handle_intent(DictionaryIntent.FETCH_DICTS, DictionaryPayload())
 
     def _handle_intent(self, intent: DictionaryIntent, payload: DictionaryPayload):
         if intent == DictionaryIntent.FETCH_DICTS:

@@ -82,6 +82,7 @@ class StepContext:
     context_packing_service: Optional[Any] = None        # Packs retrieval results for LLM context
     model_role_service: Optional[Any] = None             # Resolves model roles to installed models
     source_intelligence_service: Optional[Any] = None     # Source/stage intelligence facade
+    methodology_service: Optional[Any] = None             # MethodologyService: app-wide research-methods library
 
     # pause primitives forwarded from the runner for USER_INPUT / AWAIT_EVENT steps
     _pause_mutex: Optional[Any] = None              # QMutex

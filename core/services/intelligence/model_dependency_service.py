@@ -17,6 +17,7 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from core.utils.subprocess_utils import can_install_python_packages
 from core.models.model_dependency_models import ModelDependencySpec
 from core.services.intelligence.model_dependency_catalog import builtin_model_specs
 from core.services.intelligence.sentence_role_model import read_role_labels
@@ -97,8 +98,7 @@ class ModelDependencyService:
                 "size_hint": spec.size_hint,
                 "installed": self.is_installed(spec.id) if probe else False,
                 "status": self.status(spec.id) if probe else 'checking',
-                "installable": spec.kind in {"spacy", "pip", "onnx_hf", "dataset"} or (
-                    spec.kind == "system" and system_installable(spec)),
+                "installable": self._installable(spec),
                 "destination": spec.dest_dir,
                 "license": spec.license,
                 "repository": spec.hf_repo,
@@ -110,7 +110,15 @@ class ModelDependencyService:
                 "setting_key": spec.setting_key,
             }
             for spec in self._specs
+            # A packaged app cannot add Python packages, so it does not offer them.
+            if spec.kind not in {"spacy", "pip"} or can_install_python_packages()
         ]
+
+    @staticmethod
+    def _installable(spec: ModelDependencySpec) -> bool:
+        if spec.kind in {"spacy", "pip"}:
+            return can_install_python_packages()
+        return spec.kind in {"onnx_hf", "dataset"} or (spec.kind == "system" and system_installable(spec))
 
     def get(self, dep_id: str) -> Optional[ModelDependencySpec]:
         return next((spec for spec in self._specs if spec.id == dep_id), None)

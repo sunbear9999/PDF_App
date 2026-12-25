@@ -1,6 +1,10 @@
 # gui/managers/workspace_builder.py
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDockWidget, QWidget, QHBoxLayout, QLabel, QPushButton
+from gui.icons import with_icon
+from gui.utils.button_fit import give_way, keep_buttons_whole
+from gui.utils.layout_helpers import make_shrinkable
+from gui.utils.window_fit import SMALLEST_DOCK, fit_dock
 
 
 class WorkspaceBuilder:
@@ -31,7 +35,7 @@ class WorkspaceBuilder:
 
     def _build_pdf_dock(self) -> None:
         w = self._w
-        pdf_dock = QDockWidget("📄 Source Viewer", w)
+        pdf_dock = QDockWidget("Source Viewer", w)
         pdf_dock.setObjectName("PDFViewerDock")
         pdf_dock.setWidget(w.viewer)
         pdf_dock.setMinimumSize(160, 200)
@@ -55,24 +59,27 @@ class WorkspaceBuilder:
         title_layout.setContentsMargins(6, 0, 4, 0)
         title_layout.setSpacing(2)
 
-        lbl = QLabel("📄 Source Viewer")
+        lbl = with_icon(QLabel("Source Viewer"), "document")
         lbl.setStyleSheet("font-weight: bold; background: transparent;")
-        title_layout.addWidget(lbl)
-        title_layout.addStretch()
+        make_shrinkable(lbl)                # the controls stay when the viewer is narrow
+        give_way(lbl)
+        title_layout.addWidget(lbl, 1)
 
         btn_style = (
             "QPushButton { background: transparent; border: none; padding: 4px 8px; }"
             "QPushButton:hover { background: rgba(128,128,128,0.3); border-radius: 4px; }"
         )
         viewer = w.viewer
-        for label, slot in [
-            ("➖", viewer.zoom_out),
-            ("Fit Width", viewer.zoom_reset),
-            ("➕", viewer.zoom_in),
-            ("🎯 Focus", viewer.sharpen_focus),
-            ("🔃 Rotate", viewer.rotate_view),
+        for name, label, tip, slot in [
+            ("zoom_out", "", "Zoom out", viewer.zoom_out),
+            ("", "Fit Width", "Fit the page to the width", viewer.zoom_reset),
+            ("zoom_in", "", "Zoom in", viewer.zoom_in),
+            ("select_target", "Focus", "Sharpen the page at this zoom", viewer.sharpen_focus),
+            ("refresh", "Rotate", "Rotate the page", viewer.rotate_view),
         ]:
-            btn = QPushButton(label)
+            btn = with_icon(QPushButton(label), name)
+            btn.setToolTip(tip)
+            btn.setAccessibleName(tip)
             btn.setStyleSheet(btn_style)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(slot)
@@ -81,7 +88,7 @@ class WorkspaceBuilder:
         title_layout.addStretch()
 
         # Explicit close button since we override the system title bar
-        btn_close = QPushButton("✕")
+        btn_close = with_icon(QPushButton(""), "close")
         btn_close.setFixedSize(22, 22)
         btn_close.setToolTip("Close Source Viewer")
         btn_close.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -94,6 +101,8 @@ class WorkspaceBuilder:
 
         pdf_dock.setTitleBarWidget(title_bar)
 
+        pdf_dock.setMinimumSize(SMALLEST_DOCK)
+        keep_buttons_whole(pdf_dock)
         w.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, pdf_dock)
         w.pdf_dock = pdf_dock
 
@@ -107,10 +116,10 @@ class WorkspaceBuilder:
         doc_explorer = DocumentExplorer(w.app_context)
         w.doc_explorer = doc_explorer
 
-        explorer_dock = QDockWidget("📂 Documents", w)
+        explorer_dock = QDockWidget("Documents", w)
         explorer_dock.setObjectName("DocExplorerDock")
         explorer_dock.setWidget(doc_explorer)
-        explorer_dock.setMinimumSize(200, 200)
+        fit_dock(explorer_dock)
 
         # Non-closable sidebar
         explorer_dock.setFeatures(

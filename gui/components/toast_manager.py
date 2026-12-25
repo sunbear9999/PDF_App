@@ -15,11 +15,12 @@ from PySide6.QtCore import QEasingCurve, QObject, QPropertyAnimation, QRect, Qt,
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from core.services.notifications import Notification, NotificationAction
+from gui.icons import with_icon
 
 if TYPE_CHECKING:
     from gui.main_window import MainWindow
 
-LEVEL_ICONS = {"info": "ℹ", "success": "✓", "warning": "⚠", "error": "✕"}
+LEVEL_ICONS = {"info": "info", "success": "check", "warning": "warning", "error": "close"}
 LEVEL_ROLES = {"info": "accent", "success": "success", "warning": "warning", "error": "error"}
 FALLBACK_THEME = {"bg_panel": "#2b2b2b", "text_main": "#ffffff", "text_muted": "#aaaaaa",
                   "border": "#555555", "accent": "#0078D7", "success": "#00cc66",
@@ -69,7 +70,7 @@ class ToastNotification(QFrame):
         outer = QHBoxLayout(self)
         outer.setContentsMargins(10, 8, 6, 8)
         outer.setSpacing(8)
-        icon = QLabel(LEVEL_ICONS.get(item.level, "ℹ"))
+        icon = with_icon(QLabel(""), LEVEL_ICONS.get(item.level, "info"))
         icon.setObjectName("ToastIcon")
         icon.setAlignment(Qt.AlignmentFlag.AlignTop)
         outer.addWidget(icon)
@@ -88,7 +89,7 @@ class ToastNotification(QFrame):
         if buttons is not None:
             body.addLayout(buttons)
         outer.addLayout(body, 1)
-        close_btn = QPushButton("✕")
+        close_btn = with_icon(QPushButton(""), "close")
         close_btn.setFixedSize(22, 22)
         close_btn.setToolTip("Close")
         close_btn.setAccessibleName("Close notification")

@@ -15,6 +15,8 @@ from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QPushButton, QTreeW
 
 from core.services.knowledge import board_health
 from gui.workspace import argument_focus
+from gui.icons import with_icon
+from gui.utils.window_fit import fit_to_screen
 
 ROW_ROLE = Qt.ItemDataRole.UserRole + 1
 
@@ -92,7 +94,7 @@ class BoardHealthDialog(QDialog):
         self.btn_focus = QPushButton("Focus")
         self.btn_focus.setToolTip("Fade the rest of the board to the cards this issue is about. Esc on the board clears it.")
         self.btn_focus.clicked.connect(self.focus_selected)
-        self.btn_todo = QPushButton("☐ Create to-do")
+        self.btn_todo = with_icon(QPushButton("Create to-do"), "todo")
         self.btn_todo.setToolTip("Add this issue under Evidence to find in the To-do dock, with steps.")
         self.btn_todo.clicked.connect(self.todo_selected)
         self.btn_refresh = QPushButton("Refresh")
@@ -165,7 +167,7 @@ def open_board_health(view) -> BoardHealthDialog:
         view._board_health_dialog = dialog
     else:
         dialog.refresh()
-    dialog.show()
+    fit_to_screen(dialog).show()
     dialog.raise_()
     return dialog
 
@@ -180,7 +182,7 @@ def add_menu_items(menu, view, node) -> None:
     row = board_health.gap_issue(snapshot_nodes(view, [node])[0])
     if not row:
         return
-    action = menu.addAction("☐ Create To-do for This Gap")
+    action = with_icon(menu.addAction("Create To-do for This Gap"), "todo")
     action.setToolTip("Add the gap under Evidence to find, with steps for its kind.")
     action.triggered.connect(lambda _=False: create_todo(view, row))
 

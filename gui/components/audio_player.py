@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QLabel
 
 from core.events.domains.document_events import DocumentEventPayload, SourceEvent
 from gui.components.video_player import VideoPlayer
+from gui.icons import with_icon
 
 
 class AudioPlayer(VideoPlayer):
@@ -23,7 +24,7 @@ class AudioPlayer(VideoPlayer):
     def __init__(self, app_context=None, parent=None):
         super().__init__(app_context=app_context, parent=parent)
         self.video_widget.hide()
-        placeholder = QLabel("🎧 Audio")
+        placeholder = with_icon(QLabel("Audio"), "audio")
         placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
         placeholder.setMinimumHeight(120)
         placeholder.setStyleSheet("font-size: 24px; color: #9aa5b1;")

@@ -3,13 +3,14 @@ from PySide6.QtWidgets import (QFrame, QVBoxLayout, QHBoxLayout, QLabel,
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCursor, QIcon
 import json
+from gui.icons import with_icon
 
 def to_bullets(val):
     """Safely converts JSON data into readable bullet points."""
     if isinstance(val, list):
         return "\n\n".join(f"• {item}" for item in val) # Double newline for spacing
     if isinstance(val, dict):
-        return "\n\n".join(f"• {k}: {v}" for k, v in val.items())
+        return "\n\n".join(f"• {k}: {', '.join(map(str, v)) if isinstance(v, list) else v}" for k, v in val.items())
     if val is None:
         return "*(Deleted)*"
     return str(val)
@@ -44,7 +45,7 @@ class CollapsibleManifestCard(QFrame):
         # --- HEADER ---
         header_layout = QHBoxLayout()
         
-        self.btn_toggle = QPushButton("▼")
+        self.btn_toggle = with_icon(QPushButton(""), "move_down")
         self.btn_toggle.setFixedSize(24, 24)
         self.btn_toggle.setStyleSheet("background: transparent; border: none; font-weight: bold; color: #888;")
         self.btn_toggle.clicked.connect(self.toggle_collapse)
@@ -56,7 +57,7 @@ class CollapsibleManifestCard(QFrame):
             self.key_input.setStyleSheet(f"font-weight: bold; font-size: 14px; color: {self.theme.get('accent', '#b366ff')}; background: transparent; border: none;")
             header_layout.addWidget(self.key_input, 1)
             
-            btn_del = QPushButton("✖")
+            btn_del = with_icon(QPushButton(""), "close")
             btn_del.setFixedSize(24, 24)
             btn_del.setStyleSheet("background: transparent; border: none; color: #ff4444; font-weight: bold;")
             btn_del.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
@@ -95,7 +96,7 @@ class CollapsibleManifestCard(QFrame):
     def toggle_collapse(self):
         is_visible = self.content_widget.isVisible()
         self.content_widget.setVisible(not is_visible)
-        self.btn_toggle.setText("▶" if is_visible else "▼")
+        with_icon(self.btn_toggle, "collapsed" if is_visible else "expanded", "")
 
     def get_data(self):
         if not self.is_editable: return None, None
@@ -115,7 +116,7 @@ class ManifestUpdateWidget(QFrame):
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(6)
 
-        self.lbl_header = QLabel("<b>✓ Project manifest updated</b>")
+        self.lbl_header = with_icon(QLabel("<b>Project manifest updated</b>"), "check")
         self.lbl_header.setStyleSheet(f"color: {self.theme.get('text_main', '#fff')}; margin-bottom: 4px;")
         layout.addWidget(self.lbl_header)
 
@@ -170,8 +171,7 @@ class ManifestUpdateStatusWidget(QFrame):
         layout.setSpacing(3)
 
         failed = self.status == "failed"
-        icon = "✕" if failed else "ⓘ"
-        self.lbl_header = QLabel(f"<b>{icon} {text}</b>")
+        self.lbl_header = with_icon(QLabel(f"<b>{text}</b>"), "close" if failed else "info")
         layout.addWidget(self.lbl_header)
         self.lbl_detail = None
         if detail:
@@ -202,7 +202,7 @@ class ProjectBriefDialog(QDialog):
         super().__init__(parent)
         self.pm = pm
         self.theme = theme or {}
-        self.setWindowTitle("📝 Project Manifest Control Room")
+        self.setWindowTitle("Project Manifest Control Room")
         self.resize(600, 700)
         
         self.layout = QVBoxLayout(self)
@@ -222,10 +222,10 @@ class ProjectBriefDialog(QDialog):
         self._load_manifest_data()
         
         bottom_bar = QHBoxLayout()
-        btn_add = QPushButton("➕ Add Category")
+        btn_add = with_icon(QPushButton("Add Category"), "add")
         btn_add.clicked.connect(lambda: self._create_row_ui("", ""))
         
-        btn_save = QPushButton("💾 Save Manifest")
+        btn_save = with_icon(QPushButton("Save Manifest"), "save")
         btn_save.clicked.connect(self.save_and_close)
         
         bottom_bar.addWidget(btn_add)
@@ -238,10 +238,8 @@ class ProjectBriefDialog(QDialog):
         btn_save.setStyleSheet(f"background-color: {self.theme.get('accent', '#b366ff')}; color: white; padding: 6px 12px; font-weight: bold; border-radius: 4px;")
 
     def _load_manifest_data(self):
-        raw = self.pm.get_metadata("project_manifest", "{}")
-        try: data = json.loads(raw) if raw.strip() else {}
-        except: data = {"main_goal": str(raw)} 
-        
+        from core.services.knowledge import project_manifest
+        data = project_manifest.cleaned(project_manifest.load(self.pm.get_metadata("project_manifest", "{}")))
         if not data:
             data = {"main_goal": "", "key_claims": []}
             

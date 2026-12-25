@@ -3,7 +3,7 @@ core/help/guidance.py
 
 Tutorials teach; they do not act for the user. A step's ``open_dock`` and
 ``select_tab`` actions become guided steps placed before it: the overlay
-highlights the control that does it ("Click 🔬 Research Assistant") and the
+highlights the control that does it ("Click Research Assistant") and the
 tutorial continues by itself once the user has done it. Actions with no
 registered guide keep their old behaviour, so no tutorial breaks.
 

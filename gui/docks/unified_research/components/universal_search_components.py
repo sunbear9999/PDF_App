@@ -4,13 +4,17 @@ from PySide6.QtGui import QCursor
 from gui.components.base import BaseCard, BaseSearchBar
 from gui.components.flow_layout import FlowLayout
 from html import escape
+from gui.components.external_search import engine_button
+from gui.icons import with_icon
 
 
 class UniversalSearchBar(BaseSearchBar):
     """A highly reusable search bar that can accept custom action buttons."""
 
-    def __init__(self, title="🔍 Quick Search:", placeholder="Type query...", buttons=None, theme=None, parent=None):
+    def __init__(self, title="Quick Search:", placeholder="Type query...", buttons=None, theme=None, parent=None):
         super().__init__(title=title, placeholder=placeholder, buttons=buttons, theme=theme, parent=parent)
+        for button, (label, engine_id) in zip(self.action_buttons, self.buttons_config):
+            engine_button(button, label, engine_id)
 
 
 class ReusableCitationCard(BaseCard):
@@ -23,11 +27,12 @@ class ReusableCitationCard(BaseCard):
         self.metadata = metadata or {}
 
         score_str = f" (Relevance {float(score):.3f})" if score is not None else ""
-        self.add_title(f"<b>📄 {escape(str(doc_name))}</b>{score_str}")
+        with_icon(self.add_title(f"<b>{escape(str(doc_name))}</b>{score_str}"), "document")
         self.lbl_text = self.add_body_text(f"<i>\"{escape(str(text))}\"</i>", muted=True)
         self.setToolTip("Retrieval relevance is a ranking score, not a calibrated probability.")
 
-        self.btn_jump = self.add_action_button("🔗 Jump to Document", "jump", {"doc_name": self.doc_name, "text": self.text})
+        self.btn_jump = with_icon(self.add_action_button("Jump to Document", "jump",
+                                                         {"doc_name": self.doc_name, "text": self.text}), "link")
         self.btn_jump.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.reference_widget = None
         if app_context is not None:
@@ -78,7 +83,7 @@ class ReusableTermCard(BaseCard):
         self.action_buttons = []
         btn_layout = FlowLayout()
         for label, engine_id in self.buttons_config:
-            btn = QPushButton(label, self)
+            btn = engine_button(QPushButton(self), label, engine_id)
             btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             btn.clicked.connect(
                 lambda checked=False, e=engine_id: self.action_requested.emit(
@@ -96,7 +101,7 @@ class ReusableTermCard(BaseCard):
         self.action_buttons.append(self.btn_copy)
         self.btn_todo = None
         if todo_button:
-            self.btn_todo = QPushButton("☐ To-do", self)
+            self.btn_todo = with_icon(QPushButton("To-do", self), "todo")
             self.btn_todo.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             self.btn_todo.setToolTip("Save this search card to your To-do list under Searches to try, buttons and all."
                                      "\nShift+click to choose the list or group and add a note.")

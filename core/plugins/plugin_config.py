@@ -2,7 +2,7 @@
 core/plugins/plugin_config.py
 
 Thread-safe, JSON-backed per-plugin key-value store.
-Values are persisted to ~/.papyrus/plugin_configs/<plugin_id>.json.
+Values are persisted to <user data>/plugin_configs/<plugin_id>.json.
 """
 from __future__ import annotations
 

@@ -1,31 +1,37 @@
 # gui/docks/slideshow_dock.py
 import os
-import sys
 import json
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QStackedWidget
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWebEngineCore import QWebEngineSettings, QWebEngineProfile, QWebEnginePage
+from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtCore import QUrl, Qt, QObject, Slot
 
-TEMPLATES_FILE_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'papyrus_custom_templates.json'))
-class SafeWebEnginePage(QWebEnginePage):
-    """Intercepts JS popups to prevent PySide6 from freezing."""
-    def javaScriptAlert(self, securityOrigin, msg):
-        print(f"[OpenDeck Alert Shield] {msg}")
+from core.services.notifications import notify
+from core.utils import app_paths
+from core.utils.file_ops import atomic_replace
+from gui.docks.opendeck_web import DeckPage, shared_profile
 
-    def javaScriptConfirm(self, securityOrigin, msg):
-        print(f"[OpenDeck Confirm Shield] {msg}")
-        return True
+TEMPLATES_FILE = "opendeck_templates.json"
 
-    def javaScriptPrompt(self, securityOrigin, msg, defaultValue):
-        print(f"[OpenDeck Prompt Shield] Blocked prompt: {msg}")
-        # Automatically returns a safe string so the old cached JS doesn't crash
-        return True, "Custom Layout"
+
+def templates_file() -> str:
+    path = os.path.join(app_paths.user_data_dir(), TEMPLATES_FILE)
+    app_paths.copy_once(app_paths.resource("papyrus_custom_templates.json"), path)
+    return path
+
+
 class PapyrusOpenDeckBridge(QObject):
-    def __init__(self, project_manager):
+    def __init__(self, project_manager, guard=None):
         super().__init__()
         self.project_manager = project_manager
+        self._guard = guard
+
+    @Slot()
+    def allowOnlineImage(self):
+        """The user clicked "Random photo (online)"."""
+        if self._guard is not None:
+            self._guard.allow_image()
 
     @Slot(str)
     def logToPython(self, message):
@@ -39,8 +45,9 @@ class PapyrusOpenDeckBridge(QObject):
             
             # 1. Load existing templates
             existing_templates = []
-            if os.path.exists(TEMPLATES_FILE_PATH):
-                with open(TEMPLATES_FILE_PATH, 'r') as f:
+            target = templates_file()
+            if os.path.exists(target):
+                with open(target, 'r', encoding='utf-8') as f:
                     try:
                         existing_templates = json.load(f)
                     except json.JSONDecodeError:
@@ -50,17 +57,21 @@ class PapyrusOpenDeckBridge(QObject):
             existing_templates.append(template_data)
             
             # 3. Save it back to the hard drive safely
-            with open(TEMPLATES_FILE_PATH, 'w') as f:
-                json.dump(existing_templates, f, indent=4)
+            with open(target + ".tmp", 'w', encoding='utf-8') as f:
+                json.dump(existing_templates, f, indent=4, ensure_ascii=False)
+            atomic_replace(target + ".tmp", target)
                 
             print(f"[OpenDeck] Successfully saved custom template: {template_data.get('name')}")
             
         except Exception as e:
             print(f"[OpenDeck Error] Failed to save custom template: {e}")
+            notify(f"The slide template was not saved: {e}", "error", title="Slides")
 
     @Slot(str)
     def requestLLMSlideGeneration(self, prompt):
         print(f"LLM requested to build slide based on: {prompt}")
+
+
 class SlideshowTab(QWidget):
     def __init__(self, project_manager, parent=None):
         super().__init__(parent)
@@ -75,24 +86,16 @@ class SlideshowTab(QWidget):
         self.loading_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.stack.addWidget(self.loading_label)
 
-        # Profile setup - Critical for OpenDeck's LocalStorage saves
-        # Profile setup - Critical for OpenDeck's LocalStorage saves
-        profile = QWebEngineProfile.defaultProfile()
-        
-        # 🔥 NUKE THE STUBBORN CACHE 🔥
-        profile.clearHttpCache()
-        
-        self.web_view = QWebEngineView(profile)
-        
-        # 🔥 APPLY THE ANTI-FREEZE SHIELD 🔥
-        self.custom_page = SafeWebEnginePage(profile, self.web_view)
+        profile = shared_profile()
+        self.web_view = QWebEngineView(self)
+        self.custom_page = DeckPage(profile, self.web_view)
         self.web_view.setPage(self.custom_page)
-        
+
         settings = self.web_view.settings()
         settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True)
         settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True)
         settings.setAttribute(QWebEngineSettings.WebAttribute.LocalStorageEnabled, True)
-        self.bridge = PapyrusOpenDeckBridge(self.project_manager)
+        self.bridge = PapyrusOpenDeckBridge(self.project_manager, profile.guard)
         self.channel = QWebChannel()
         self.channel.registerObject("papyrusBridge", self.bridge)
         self.web_view.page().setWebChannel(self.channel)
@@ -104,12 +107,7 @@ class SlideshowTab(QWidget):
 
     def _load_opendeck(self):
         # Resolve path to opendeck index.html based on execution environment
-        if getattr(sys, 'frozen', False):
-            root_dir = sys._MEIPASS
-        else:
-            root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-            
-        index_path = os.path.join(root_dir, "assets", "opendeck", "index.html")
+        index_path = app_paths.resource("assets", "opendeck", "index.html")
         
         if os.path.exists(index_path):
             self.web_view.load(QUrl.fromLocalFile(index_path))
@@ -131,9 +129,10 @@ class SlideshowTab(QWidget):
             self.stack.setCurrentWidget(self.web_view)
             
             # 1. Read the saved templates from the hard drive
-            if os.path.exists(TEMPLATES_FILE_PATH):
+            saved = templates_file()
+            if os.path.exists(saved):
                 try:
-                    with open(TEMPLATES_FILE_PATH, 'r') as f:
+                    with open(saved, 'r', encoding='utf-8') as f:
                         templates_json = f.read()
                         
                     # 2. Inject them into OpenDeck's JavaScript

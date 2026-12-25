@@ -1,6 +1,5 @@
 # gui/docks/essay_dock.py
 import os
-import sys
 import uuid
 import json
 import tempfile
@@ -10,6 +9,10 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWebEngineCore import QWebEngineSettings, QWebEngineProfile
 from PySide6.QtCore import QUrl, Qt, QMarginsF
 from PySide6.QtGui import QPageLayout, QPageSize
+
+from core.utils import app_paths
+from gui.icons import with_icon
+from gui.components.flow_layout import FlowLayout, flow_policy
 
 class EssayTab(QWidget):
     def __init__(self, project_manager, parent=None):
@@ -23,8 +26,8 @@ class EssayTab(QWidget):
 
         # --- 1. COMPACT TOP BAR ---
         self.top_bar = QWidget()
-        self.top_bar.setMaximumHeight(45)
-        self.top_layout = QHBoxLayout(self.top_bar)
+        self.top_layout = FlowLayout(self.top_bar)          # wraps when the dock is narrow
+        flow_policy(self.top_bar)
         self.top_layout.setContentsMargins(8, 6, 8, 6)
         self.top_layout.setSpacing(8)
         
@@ -33,7 +36,7 @@ class EssayTab(QWidget):
         self.essay_selector.currentIndexChanged.connect(self._on_selector_changed)
         self.top_layout.addWidget(self.essay_selector)
         
-        btn_new = QPushButton("➕ New")
+        btn_new = with_icon(QPushButton("New"), "add")
         btn_new.clicked.connect(self._create_new_essay)
         self.top_layout.addWidget(btn_new)
         
@@ -50,7 +53,7 @@ class EssayTab(QWidget):
         self.zoom_selector.currentTextChanged.connect(self._on_zoom_changed)
         self.top_layout.addWidget(self.zoom_selector)
         
-        btn_export = QPushButton("📄 Export PDF")
+        btn_export = with_icon(QPushButton("Export PDF"), "document")
         btn_export.clicked.connect(self.export_to_pdf)
         self.top_layout.addWidget(btn_export)
         
@@ -129,10 +132,7 @@ class EssayTab(QWidget):
         self.save_essay_state(callback_after=spawn_new)
 
     def _init_editor(self):
-        if getattr(sys, 'frozen', False):
-            root_dir = sys._MEIPASS
-        else:
-            root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+        root_dir = app_paths.program_dir()
         
         js_path = os.path.join(root_dir, "assets", "quill", "quill.js")
         css_path = os.path.join(root_dir, "assets", "quill", "quill.snow.css")

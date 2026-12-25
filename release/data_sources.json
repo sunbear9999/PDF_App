@@ -1,0 +1,882 @@
+{
+ "dictionary": {
+  "data_date": "2026-12-10",
+  "file": "dictionary/english.json",
+  "files": [
+   {
+    "bytes": 9392609,
+    "name": "wordnet.zip",
+    "sha256": "126d271824ccfb57a991bbdfdf4d73b2662bda54b461a010b1aed83eb2a04597",
+    "url": "https://github.com/globalwordnet/english-wordnet/releases/download/2026-edition/english-wordnet-2026-json.zip"
+   }
+  ],
+  "output_bytes": 25225805,
+  "output_sha256": "e8ab418d77c18af8bc5803b24ea3bd5af6629457ed3cd966093e02f3810f0e8a",
+  "retrieved": "2026-12-24",
+  "rows": 136018,
+  "version": "2026-edition"
+ },
+ "doaj": {
+  "data_date": "2026-11-23",
+  "file": "journal_data/doaj_journals.sqlite",
+  "files": [
+   {
+    "bytes": 26173845,
+    "name": "doaj.csv",
+    "sha256": "0b6e76cce8f13c5c8a570871ee4931edef45dba91ac44689a7769da7d4348a0d",
+    "url": "https://doaj.org/csv"
+   }
+  ],
+  "output_bytes": 5541888,
+  "output_sha256": "85b06450209e6bb0b5f5fb18fe746631d507038c40f8fa981ed65255976b99d8",
+  "retrieved": "2026-12-24",
+  "rows": 23790,
+  "snapshot": "doaj_journalcsv_20261123_2321_utf8.csv",
+  "version": "2026-11-23"
+ },
+ "openalex": {
+  "data_date": "2026-10-14",
+  "file": "journal_data/openalex_journals.sqlite",
+  "files": [
+   {
+    "bytes": 661372,
+    "name": "openalex/2026-02-09_part_0000.parquet",
+    "sha256": "3b4714430f431993ce4af08801e9cf350238f6168665bcea6292db7e0cf32e19",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-02-09/part_0000.parquet"
+   },
+   {
+    "bytes": 47638,
+    "name": "openalex/2026-02-10_part_0000.parquet",
+    "sha256": "74f7748237a10f1a0120574f854898462ce614c6f84073ca7ff15bcf350a770a",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-02-10/part_0000.parquet"
+   },
+   {
+    "bytes": 20948,
+    "name": "openalex/2026-02-14_part_0000.parquet",
+    "sha256": "052e1bcef2292bcf648de45f33f0d805791e01eadbb5427c2986dafddfabcaf4",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-02-14/part_0000.parquet"
+   },
+   {
+    "bytes": 20899,
+    "name": "openalex/2026-02-18_part_0000.parquet",
+    "sha256": "09e35e5ac6b02cbb831aa2b66c617507eaa621ba42822ebb167961a1ff8a5935",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-02-18/part_0000.parquet"
+   },
+   {
+    "bytes": 181234,
+    "name": "openalex/2026-02-26_part_0000.parquet",
+    "sha256": "438253d55eaa4fab726365d643003b5b4a94ae7bfd7033bc1cdfe0a4b7c37c34",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-02-26/part_0000.parquet"
+   },
+   {
+    "bytes": 21396,
+    "name": "openalex/2026-02-28_part_0000.parquet",
+    "sha256": "c5203738df671828da41fa8f251dec349ac582f7b02449cae325231163333b74",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-02-28/part_0000.parquet"
+   },
+   {
+    "bytes": 32604,
+    "name": "openalex/2026-03-02_part_0000.parquet",
+    "sha256": "20f62d865d80f29359f6828c35c881173450a9df47a0cedeed15aac6c653404d",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-03-02/part_0000.parquet"
+   },
+   {
+    "bytes": 20926,
+    "name": "openalex/2026-03-08_part_0000.parquet",
+    "sha256": "e7a38287a5158a2810b97b1a1b16dd257ea080e2460567319d68c403602cb7cd",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-03-08/part_0000.parquet"
+   },
+   {
+    "bytes": 23495,
+    "name": "openalex/2026-03-11_part_0000.parquet",
+    "sha256": "acea5285a65a87e0fe4641082a06a58ce18fcdb52b29d7a240f71b5bb4b04985",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-03-11/part_0000.parquet"
+   },
+   {
+    "bytes": 21357,
+    "name": "openalex/2026-03-12_part_0000.parquet",
+    "sha256": "fce598df6d7f09d583c4b4f1422b5c6dcfae3518392d739530c3fb10f1cd884e",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-03-12/part_0000.parquet"
+   },
+   {
+    "bytes": 21488,
+    "name": "openalex/2026-03-14_part_0000.parquet",
+    "sha256": "321735b4db0a5cbdb7583e50fce139c1ddb9692cc5a5ae46a30b37b08ff82bc1",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-03-14/part_0000.parquet"
+   },
+   {
+    "bytes": 21463,
+    "name": "openalex/2026-03-15_part_0000.parquet",
+    "sha256": "436b2b46b29fb0121179d433970db2644af08cb2ab94498776fc56752b886e9e",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-03-15/part_0000.parquet"
+   },
+   {
+    "bytes": 22259,
+    "name": "openalex/2026-03-17_part_0000.parquet",
+    "sha256": "235e2fb84b539d143557301bb330baa2626f73f30a35cf195b18c1b946082afb",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-03-17/part_0000.parquet"
+   },
+   {
+    "bytes": 21968,
+    "name": "openalex/2026-03-18_part_0000.parquet",
+    "sha256": "ae726038056ec5205cfbb4d7814ccf29bae007ac06122477d3cd026aa3eec30e",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-03-18/part_0000.parquet"
+   },
+   {
+    "bytes": 28876,
+    "name": "openalex/2026-03-21_part_0000.parquet",
+    "sha256": "a97e77271fc6b28eef9c573204b5679a0edaaed1648d003ba373b3689b23b7dc",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-03-21/part_0000.parquet"
+   },
+   {
+    "bytes": 20970,
+    "name": "openalex/2026-03-22_part_0000.parquet",
+    "sha256": "00a3642af2efaee3deb83168f19aeca6fee35602ad483929b44331f8c2344b90",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-03-22/part_0000.parquet"
+   },
+   {
+    "bytes": 21739,
+    "name": "openalex/2026-03-28_part_0000.parquet",
+    "sha256": "d032b56a75dbef3a5f1f10efda363da234f5c84ef107723e89c2bf2a780e8eac",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-03-28/part_0000.parquet"
+   },
+   {
+    "bytes": 21816,
+    "name": "openalex/2026-03-29_part_0000.parquet",
+    "sha256": "cfd50acbaa40c6ab0183cb15b97fab59c4c5c4c3a9706b65908a5ba60e34f16c",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-03-29/part_0000.parquet"
+   },
+   {
+    "bytes": 21333,
+    "name": "openalex/2026-04-03_part_0000.parquet",
+    "sha256": "f1c631048230f3e32757f2f7384b89598921b02dd3012468738b98b866e5b31a",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-04-03/part_0000.parquet"
+   },
+   {
+    "bytes": 30690,
+    "name": "openalex/2026-04-04_part_0000.parquet",
+    "sha256": "2ec6fe2ff5955298edc384a5663b65f9f35cfc3917f094a368cc505a177fb45e",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-04-04/part_0000.parquet"
+   },
+   {
+    "bytes": 24587,
+    "name": "openalex/2026-04-05_part_0000.parquet",
+    "sha256": "9dee8138ceaa878647fd5fb7e81b3d1104a1c65f99438a50a419d5229d102e83",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-04-05/part_0000.parquet"
+   },
+   {
+    "bytes": 21973,
+    "name": "openalex/2026-04-11_part_0000.parquet",
+    "sha256": "087a01cc1dbea32627e1a1ad1c4b1880fcc5b0094cef2d2aa0f46ab030635fd3",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-04-11/part_0000.parquet"
+   },
+   {
+    "bytes": 21462,
+    "name": "openalex/2026-04-18_part_0000.parquet",
+    "sha256": "2089be62f3f065af6f2549508e34fab884ba6fb168554f387bb18a66769f30a3",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-04-18/part_0000.parquet"
+   },
+   {
+    "bytes": 21497,
+    "name": "openalex/2026-04-21_part_0000.parquet",
+    "sha256": "466f0b653ce538e2f0d5d977c45b5db499e0598447e9603f5668c6e27809c2cd",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-04-21/part_0000.parquet"
+   },
+   {
+    "bytes": 21611,
+    "name": "openalex/2026-04-22_part_0000.parquet",
+    "sha256": "8277942c054521f6c73b552f57d6fb7b7837510ad4b76063663486ea45c2d97e",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-04-22/part_0000.parquet"
+   },
+   {
+    "bytes": 21284,
+    "name": "openalex/2026-04-23_part_0000.parquet",
+    "sha256": "3dbc2495df7eae3dbdcd3ef871dce60c31ce6e1ed619dff93f26811f230c0db3",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-04-23/part_0000.parquet"
+   },
+   {
+    "bytes": 21040,
+    "name": "openalex/2026-05-01_part_0000.parquet",
+    "sha256": "8b6122588c6d0ce8de42b2ad2befc6ee99475987bf004068c1e2838060c79220",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-05-01/part_0000.parquet"
+   },
+   {
+    "bytes": 21685,
+    "name": "openalex/2026-05-02_part_0000.parquet",
+    "sha256": "cd46b6abb27f040440f97f54028e5ba5e9f56a1690606b1863d737eb49b0c927",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-05-02/part_0000.parquet"
+   },
+   {
+    "bytes": 20899,
+    "name": "openalex/2026-05-05_part_0000.parquet",
+    "sha256": "195b0ea47cf1afe82502a2f2b213830357ea1e3f4a934cb406adb069d6d87f80",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-05-05/part_0000.parquet"
+   },
+   {
+    "bytes": 21291,
+    "name": "openalex/2026-05-07_part_0000.parquet",
+    "sha256": "a99959f79cf4755efd2f9ef69ab6d4388d4bae86ac54e007a29e3737ed2bd1b0",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-05-07/part_0000.parquet"
+   },
+   {
+    "bytes": 21069,
+    "name": "openalex/2026-05-09_part_0000.parquet",
+    "sha256": "f93552e92b15f342ded92f657167f072736c7e001f560fc098085f4c5e003757",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-05-09/part_0000.parquet"
+   },
+   {
+    "bytes": 21576,
+    "name": "openalex/2026-05-12_part_0000.parquet",
+    "sha256": "6533d57c9df4b2d1435bd9ee537dc3514ee22a4fb22269fbc1a981fa14dddf17",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-05-12/part_0000.parquet"
+   },
+   {
+    "bytes": 21325,
+    "name": "openalex/2026-05-13_part_0000.parquet",
+    "sha256": "1cd7b274470cf94319e51ac7b8b24bf44b721b455d8abaabe5794dfbe2014846",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-05-13/part_0000.parquet"
+   },
+   {
+    "bytes": 21909,
+    "name": "openalex/2026-05-15_part_0000.parquet",
+    "sha256": "f6218293b294d7836f0235e8914ec9e3853a3760823eb1ff0600fde28db6190c",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-05-15/part_0000.parquet"
+   },
+   {
+    "bytes": 20949,
+    "name": "openalex/2026-05-17_part_0000.parquet",
+    "sha256": "c27b7a679a0a072f3d55c01f6cab0fef365792cf2cd8444cde300efe57bb4afd",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-05-17/part_0000.parquet"
+   },
+   {
+    "bytes": 21601,
+    "name": "openalex/2026-05-31_part_0000.parquet",
+    "sha256": "a63def9633d71652c34878c65196cf83c33d42433f2be9ab89309d8029b90f2f",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-05-31/part_0000.parquet"
+   },
+   {
+    "bytes": 21425,
+    "name": "openalex/2026-06-03_part_0000.parquet",
+    "sha256": "18f2a25231328294b118853d04a325083f44c8b9cc7698644c7fb02be5c4f930",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-03/part_0000.parquet"
+   },
+   {
+    "bytes": 21534,
+    "name": "openalex/2026-06-04_part_0000.parquet",
+    "sha256": "f55b5b623c25054445f60bfdca8fcb4ef91c0c957f07bdc4290ef5cdf0274c4f",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-04/part_0000.parquet"
+   },
+   {
+    "bytes": 22040,
+    "name": "openalex/2026-06-06_part_0000.parquet",
+    "sha256": "17501e7a5945e7de305dc795100e91d157a0d70f7ca213db28e23bb33fd05a02",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-06/part_0000.parquet"
+   },
+   {
+    "bytes": 20893,
+    "name": "openalex/2026-06-07_part_0000.parquet",
+    "sha256": "956f20263fec174724601a2cf49d1befa18a1ea19d79b05656b525e80071f1a4",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-07/part_0000.parquet"
+   },
+   {
+    "bytes": 22288,
+    "name": "openalex/2026-06-11_part_0000.parquet",
+    "sha256": "bd7aa6e7674026cb1bc86be26db9cad9f4e41f14c1c7fc20a0eea8ae65bbbb65",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-11/part_0000.parquet"
+   },
+   {
+    "bytes": 22450,
+    "name": "openalex/2026-06-12_part_0000.parquet",
+    "sha256": "4e29d164c27aa36af4b7a3fc6209b76084498534f8d3d64f54b3d30ad5e037f1",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-12/part_0000.parquet"
+   },
+   {
+    "bytes": 21448,
+    "name": "openalex/2026-06-14_part_0000.parquet",
+    "sha256": "2cdf86bcc67d4aae3ec0b96a53b64e468f535e9d996a8a78bc1c5853d962e247",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-14/part_0000.parquet"
+   },
+   {
+    "bytes": 24484,
+    "name": "openalex/2026-06-15_part_0000.parquet",
+    "sha256": "ebc81fd378009fc47653a5f4f8b24d7b56eba1103f5df61aeff5dd001a6df42a",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-15/part_0000.parquet"
+   },
+   {
+    "bytes": 23203,
+    "name": "openalex/2026-06-20_part_0000.parquet",
+    "sha256": "2635ef1d35114cef54dbd4fac2af6042ccdc344317f452e422f64a2559021837",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-20/part_0000.parquet"
+   },
+   {
+    "bytes": 21512,
+    "name": "openalex/2026-06-21_part_0000.parquet",
+    "sha256": "990e707b8d892c4fbbfd5a3aaeb9d4877ee608c53e3f33ce60b07c8f64338126",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-21/part_0000.parquet"
+   },
+   {
+    "bytes": 22020,
+    "name": "openalex/2026-06-22_part_0000.parquet",
+    "sha256": "8e047e4befedaa59277913e341cfc3b705625a4d3b29e4d8a476a461528cb1e6",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-22/part_0000.parquet"
+   },
+   {
+    "bytes": 21424,
+    "name": "openalex/2026-06-23_part_0000.parquet",
+    "sha256": "3ccfa576600b9a7dd356c8cdd8a990e1422b88d62e4d4b7a858c2f88ca6b52f2",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-23/part_0000.parquet"
+   },
+   {
+    "bytes": 25066,
+    "name": "openalex/2026-06-24_part_0000.parquet",
+    "sha256": "d357e898f8e98c677712a2507eb2999ff82c367a8124b09884d29eec8cacf26e",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-24/part_0000.parquet"
+   },
+   {
+    "bytes": 21114,
+    "name": "openalex/2026-06-25_part_0000.parquet",
+    "sha256": "748b067d38606885a185cff04fb253c89321061bd8b405a9d690f62e0a2b724a",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-25/part_0000.parquet"
+   },
+   {
+    "bytes": 21545,
+    "name": "openalex/2026-06-26_part_0000.parquet",
+    "sha256": "bc52659f422c83ccdd490116f0b89b3a7b6537fca0b63df0b7b0995a12490e77",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-26/part_0000.parquet"
+   },
+   {
+    "bytes": 22487,
+    "name": "openalex/2026-06-30_part_0000.parquet",
+    "sha256": "a4047d8bee5ebaf4c8e9778390a1506a8528521b2241e5af39d564ba307e93c0",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-06-30/part_0000.parquet"
+   },
+   {
+    "bytes": 23047,
+    "name": "openalex/2026-07-02_part_0000.parquet",
+    "sha256": "59b2c86f2109506bc764076e6363407cf677f976da274cb5075370506fde6cd6",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-02/part_0000.parquet"
+   },
+   {
+    "bytes": 20927,
+    "name": "openalex/2026-07-03_part_0000.parquet",
+    "sha256": "c8b485f5f048aca07acbc7e04dc6e1d0e1fa6c4eb5ec2dd30b7d6689d0d05b38",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-03/part_0000.parquet"
+   },
+   {
+    "bytes": 21017,
+    "name": "openalex/2026-07-05_part_0000.parquet",
+    "sha256": "5c52f3c2576ab9b76639a4c18a5fc952a156b14397ffd6af6809940195b3b9ae",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-05/part_0000.parquet"
+   },
+   {
+    "bytes": 20948,
+    "name": "openalex/2026-07-06_part_0000.parquet",
+    "sha256": "0d15b09184b2e87ce11ae502ae8d8c99f521b83c9e715476e5be6cdde96a795c",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-06/part_0000.parquet"
+   },
+   {
+    "bytes": 36536,
+    "name": "openalex/2026-07-07_part_0000.parquet",
+    "sha256": "76ec2cebf3aa7f1754c841af281ecbd75757f681fcb7251c8378b4673541c58a",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-07/part_0000.parquet"
+   },
+   {
+    "bytes": 21717,
+    "name": "openalex/2026-07-08_part_0000.parquet",
+    "sha256": "f3b7bee258a0fac730bef8905199948a93dcb1b6c94a1675a3390753542fbce5",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-08/part_0000.parquet"
+   },
+   {
+    "bytes": 21748,
+    "name": "openalex/2026-07-09_part_0000.parquet",
+    "sha256": "df254991373d10bbf1130c0d6c41f5b58999d3ce7ac613332592f0227bb44186",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-09/part_0000.parquet"
+   },
+   {
+    "bytes": 21425,
+    "name": "openalex/2026-07-10_part_0000.parquet",
+    "sha256": "6dc00622c7bae18c03694c17fbe27963cce9905b96a81d0fc4187569bf102204",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-10/part_0000.parquet"
+   },
+   {
+    "bytes": 21369,
+    "name": "openalex/2026-07-11_part_0000.parquet",
+    "sha256": "13feecf9fe6e1be586675d24370dc3009f86495b7ed0218db30b89ebf88b8b57",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-11/part_0000.parquet"
+   },
+   {
+    "bytes": 40324,
+    "name": "openalex/2026-07-12_part_0000.parquet",
+    "sha256": "9f1fa8bc9dd3a7dc839f6d6ca4ee21df45bd25035eb2668396e43b655d331a6a",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-12/part_0000.parquet"
+   },
+   {
+    "bytes": 21594,
+    "name": "openalex/2026-07-14_part_0000.parquet",
+    "sha256": "e916c3d868435de7338e562c24b71ae2abb18fc83937d9f86f4823bfb89ab904",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-14/part_0000.parquet"
+   },
+   {
+    "bytes": 21759,
+    "name": "openalex/2026-07-17_part_0000.parquet",
+    "sha256": "2988184973d4330bf7ce778709a72e968056ae68eda070baec31eb024c7474c9",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-17/part_0000.parquet"
+   },
+   {
+    "bytes": 21611,
+    "name": "openalex/2026-07-18_part_0000.parquet",
+    "sha256": "18042255fce19ee395553cab92d9ea70ae39ac7b9bb50b9e60ae4318e930ebf3",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-18/part_0000.parquet"
+   },
+   {
+    "bytes": 22659,
+    "name": "openalex/2026-07-20_part_0000.parquet",
+    "sha256": "b4dfcad5d4d0f174f7f9a71f6f6122ade02836cc6c0be116ce3de1e2f01abc91",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-20/part_0000.parquet"
+   },
+   {
+    "bytes": 21585,
+    "name": "openalex/2026-07-21_part_0000.parquet",
+    "sha256": "65d5b7293d3e88dd3a50dc550fc4a3b1560cd91087f89c7f74f3624e145d4fbd",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-21/part_0000.parquet"
+   },
+   {
+    "bytes": 23992,
+    "name": "openalex/2026-07-23_part_0000.parquet",
+    "sha256": "09528fae3124041d99f354bc13a62203ab3353b75ccb9662ae9923765e8860de",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-23/part_0000.parquet"
+   },
+   {
+    "bytes": 23604,
+    "name": "openalex/2026-07-24_part_0000.parquet",
+    "sha256": "3cade01c778cfd03f3ee67e504913e12f6ffd8d477dc44e7131c172e7e2e0650",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-24/part_0000.parquet"
+   },
+   {
+    "bytes": 24253,
+    "name": "openalex/2026-07-26_part_0000.parquet",
+    "sha256": "fe0e0b2bf7b012ec8fffad7218bf4ddc137275df0ffc40d3260683f3ab705d2c",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-26/part_0000.parquet"
+   },
+   {
+    "bytes": 40187,
+    "name": "openalex/2026-07-27_part_0000.parquet",
+    "sha256": "66f988a2859305ef4a5635cca9fcaba8a2aef528dc7fd928de36d0b909c650b4",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-27/part_0000.parquet"
+   },
+   {
+    "bytes": 22320,
+    "name": "openalex/2026-07-29_part_0000.parquet",
+    "sha256": "a0c66eb2c4bf59ba92a2b4af5c0d3789ba5aa56da6b0595b0ce377c373572b5a",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-29/part_0000.parquet"
+   },
+   {
+    "bytes": 21430,
+    "name": "openalex/2026-07-31_part_0000.parquet",
+    "sha256": "e867a9e2a3a06a0c2ffe46d7969f541e791bbf0d5b2ce37b1a43187241036d2b",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-07-31/part_0000.parquet"
+   },
+   {
+    "bytes": 21984,
+    "name": "openalex/2026-08-03_part_0000.parquet",
+    "sha256": "50b929a1dfc93b4e1a411198db78b1baebe165e775b6a719b89976800fe60e1a",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-03/part_0000.parquet"
+   },
+   {
+    "bytes": 25042,
+    "name": "openalex/2026-08-04_part_0000.parquet",
+    "sha256": "56be6b716fe1430f02fd8b8f7c03a8d900b82c02934bc789a22145d4c95ffd90",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-04/part_0000.parquet"
+   },
+   {
+    "bytes": 21083,
+    "name": "openalex/2026-08-05_part_0000.parquet",
+    "sha256": "4dfe6d0370661ff4606f9d7a99f1d09b530920903a56d6304dd4382d0899df78",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-05/part_0000.parquet"
+   },
+   {
+    "bytes": 21673,
+    "name": "openalex/2026-08-06_part_0000.parquet",
+    "sha256": "5b86c404dc48c5be9bcb58b8f03018b9868ca862184215f721d01af3311cb27a",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-06/part_0000.parquet"
+   },
+   {
+    "bytes": 134705,
+    "name": "openalex/2026-08-08_part_0000.parquet",
+    "sha256": "a265c8690b93b55e99f4c2563bfdb3f479327fb5b20d2844d323d90c66622fed",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-08/part_0000.parquet"
+   },
+   {
+    "bytes": 21071,
+    "name": "openalex/2026-08-09_part_0000.parquet",
+    "sha256": "9a445dc0982e67f5c25f867d71093a98b390f6802e7b18c833cc145dfe84c401",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-09/part_0000.parquet"
+   },
+   {
+    "bytes": 21301,
+    "name": "openalex/2026-08-10_part_0000.parquet",
+    "sha256": "fb0c936bb16255dfa2578208e10fca160e4d36133b0f94ceb517b24179728274",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-10/part_0000.parquet"
+   },
+   {
+    "bytes": 27988,
+    "name": "openalex/2026-08-11_part_0000.parquet",
+    "sha256": "c91ac471983baa2aebe61d89bd150dd332674d09116f617f01ff844ad34ca5b8",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-11/part_0000.parquet"
+   },
+   {
+    "bytes": 21851,
+    "name": "openalex/2026-08-12_part_0000.parquet",
+    "sha256": "3ff327e9770013be3ba1892426a9ef7fd309f27aea78281470f2895938ca66c1",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-12/part_0000.parquet"
+   },
+   {
+    "bytes": 50965,
+    "name": "openalex/2026-08-13_part_0000.parquet",
+    "sha256": "b36fa0e81cae81cb095225f651e2b17c46e5692cefd0abf1be04435cd2b2e6d5",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-13/part_0000.parquet"
+   },
+   {
+    "bytes": 22518,
+    "name": "openalex/2026-08-14_part_0000.parquet",
+    "sha256": "ab90c77c628eb56ac2577f552928a258ba2d8c35ce5a6a77f943c40feb1c308b",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-14/part_0000.parquet"
+   },
+   {
+    "bytes": 34725,
+    "name": "openalex/2026-08-15_part_0000.parquet",
+    "sha256": "11799c7356955c0310c85ce2d8cfd46159f6930768871286060423d11064a043",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-15/part_0000.parquet"
+   },
+   {
+    "bytes": 23636,
+    "name": "openalex/2026-08-17_part_0000.parquet",
+    "sha256": "1b2b6665cf3de5d3ec0ce44ec59788db0d28fd07a962ebbc8dedc14316b54f25",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-17/part_0000.parquet"
+   },
+   {
+    "bytes": 25169,
+    "name": "openalex/2026-08-18_part_0000.parquet",
+    "sha256": "781411e98b8b1970c0e906036af5957f636ffc2334b80c97d77124dafa85c42e",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-18/part_0000.parquet"
+   },
+   {
+    "bytes": 28343,
+    "name": "openalex/2026-08-19_part_0000.parquet",
+    "sha256": "a0536b1d6c66954ce759f337105e786aae3952fa3a23613e379aab3719ea97a6",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-19/part_0000.parquet"
+   },
+   {
+    "bytes": 28804,
+    "name": "openalex/2026-08-20_part_0000.parquet",
+    "sha256": "bdf326dff0d0240581a6422b9d1aa184f3a083d479d04a307359471f61eba370",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-20/part_0000.parquet"
+   },
+   {
+    "bytes": 24490,
+    "name": "openalex/2026-08-21_part_0000.parquet",
+    "sha256": "e5698d7140a34f581d65138cf2267737865713fec627c9ba37176b006d512d34",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-21/part_0000.parquet"
+   },
+   {
+    "bytes": 21895,
+    "name": "openalex/2026-08-22_part_0000.parquet",
+    "sha256": "0afd42ca1756c1d2fa8c7dc83b5ab281fc12f632bd31bb274c37884c77f1e585",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-22/part_0000.parquet"
+   },
+   {
+    "bytes": 21146,
+    "name": "openalex/2026-08-25_part_0000.parquet",
+    "sha256": "ff89e32319afbd187279d26c1700d7e64f1a20d86079c72ba58efa2b80355328",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-25/part_0000.parquet"
+   },
+   {
+    "bytes": 22008,
+    "name": "openalex/2026-08-27_part_0000.parquet",
+    "sha256": "fa3b1211cdc1347beb066e6e21a8088bce3f9b65deb0cef3097088a8dc77359e",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-27/part_0000.parquet"
+   },
+   {
+    "bytes": 23896,
+    "name": "openalex/2026-08-28_part_0000.parquet",
+    "sha256": "27d61fb605aa73a145a347f25a4e66264ae00e89036acfa524bc95e659caa8fa",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-28/part_0000.parquet"
+   },
+   {
+    "bytes": 29144,
+    "name": "openalex/2026-08-29_part_0000.parquet",
+    "sha256": "9c5e2daf19553e16d04d4e909fa00a2e5f6e675fd887b6f644449c5ccc815493",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-29/part_0000.parquet"
+   },
+   {
+    "bytes": 22735,
+    "name": "openalex/2026-08-30_part_0000.parquet",
+    "sha256": "79d05c43c6a95bee6e04583eb9d2df1dc5080bb6e4e8345acbceed3bfdc47c3d",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-30/part_0000.parquet"
+   },
+   {
+    "bytes": 26732,
+    "name": "openalex/2026-08-31_part_0000.parquet",
+    "sha256": "80fc450d9b71f3e425155e3aa8afd7489217f52027aec50cd461b822dc85de2a",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-08-31/part_0000.parquet"
+   },
+   {
+    "bytes": 25257,
+    "name": "openalex/2026-09-01_part_0000.parquet",
+    "sha256": "bde65c233b2fc82c1e6adafc9f1060216de0660e7b623eb54314bcd0cb090e93",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-01/part_0000.parquet"
+   },
+   {
+    "bytes": 25463,
+    "name": "openalex/2026-09-02_part_0000.parquet",
+    "sha256": "cef991ced7c21cef18d205cdd1c52a1b27bdda01778edd055e46bfcbd675d5fc",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-02/part_0000.parquet"
+   },
+   {
+    "bytes": 28591,
+    "name": "openalex/2026-09-03_part_0000.parquet",
+    "sha256": "1cb8f0ae0db59c932309406f98b8368fc28d9423673b430983a994ff8a22cb68",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-03/part_0000.parquet"
+   },
+   {
+    "bytes": 21866,
+    "name": "openalex/2026-09-04_part_0000.parquet",
+    "sha256": "33cc98783b32ae8aa1dd6b4a2d5333014ff4944b4eb96dae4cab0332fb4c9d4d",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-04/part_0000.parquet"
+   },
+   {
+    "bytes": 31457,
+    "name": "openalex/2026-09-05_part_0000.parquet",
+    "sha256": "a7963de6312036f152486d44a9edbb7856df5bcd9d7886e833e8dc4961d0cdc1",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-05/part_0000.parquet"
+   },
+   {
+    "bytes": 26830,
+    "name": "openalex/2026-09-06_part_0000.parquet",
+    "sha256": "d1eee801303dc37e2c3395a747ea47973432361d25ac65fe9e67680220f8157b",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-06/part_0000.parquet"
+   },
+   {
+    "bytes": 22118,
+    "name": "openalex/2026-09-07_part_0000.parquet",
+    "sha256": "11b3de94af365cf2814434a18b19edea400bc86304725272c0adb43de2adbe02",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-07/part_0000.parquet"
+   },
+   {
+    "bytes": 22402,
+    "name": "openalex/2026-09-08_part_0000.parquet",
+    "sha256": "30e1b63ad9f8a585d12e87c3a4f4230c3a22b6c1ceebfb16739642fc87008cfb",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-08/part_0000.parquet"
+   },
+   {
+    "bytes": 23778,
+    "name": "openalex/2026-09-09_part_0000.parquet",
+    "sha256": "7d946b68878b0e0f9c95171c9463c393b11195bacc203366bd188b509aeeb5ed",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-09/part_0000.parquet"
+   },
+   {
+    "bytes": 22357,
+    "name": "openalex/2026-09-10_part_0000.parquet",
+    "sha256": "f6562269db8b9a231d4671ad13dc6933b552a41825c18ea99a4d90bc2c9a3e02",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-10/part_0000.parquet"
+   },
+   {
+    "bytes": 22121,
+    "name": "openalex/2026-09-11_part_0000.parquet",
+    "sha256": "a298527434048e52dc9fe36e2065da08ef04ed1308254d36fad9794b87b266f3",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-11/part_0000.parquet"
+   },
+   {
+    "bytes": 34185,
+    "name": "openalex/2026-09-12_part_0000.parquet",
+    "sha256": "01bb6285940cf4772cbb53986310f74042184bcbd7810062699c403712f8e8db",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-12/part_0000.parquet"
+   },
+   {
+    "bytes": 24983,
+    "name": "openalex/2026-09-15_part_0000.parquet",
+    "sha256": "4f4afb03b64e5517d1af2a2acc011c28e637b7c63944ebeb098bea1f4c746969",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-15/part_0000.parquet"
+   },
+   {
+    "bytes": 96379,
+    "name": "openalex/2026-09-17_part_0000.parquet",
+    "sha256": "910d7c10f75516253ff088cf7cb3eeaaf315011d2b31c8eb8694463ef95701cf",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-17/part_0000.parquet"
+   },
+   {
+    "bytes": 21586,
+    "name": "openalex/2026-09-18_part_0000.parquet",
+    "sha256": "cddcede28a514a91d618b0fd6d2c4494f3367e11e3f2324634a27598efdf0b7f",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-18/part_0000.parquet"
+   },
+   {
+    "bytes": 52905,
+    "name": "openalex/2026-09-19_part_0000.parquet",
+    "sha256": "f594122b0aff8dd4d7aed3af611e85ecaa86c33208d768819729567f27a3a9de",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-19/part_0000.parquet"
+   },
+   {
+    "bytes": 21703,
+    "name": "openalex/2026-09-20_part_0000.parquet",
+    "sha256": "cbd80debfde9c8e71b5804c50ef1655f652736e1853e1df69c785457f0e8f920",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-20/part_0000.parquet"
+   },
+   {
+    "bytes": 21058,
+    "name": "openalex/2026-09-21_part_0000.parquet",
+    "sha256": "716d9addd99774203f2ccbba614a0a22c4609a28953b9c3ea85c75d5242a15cf",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-21/part_0000.parquet"
+   },
+   {
+    "bytes": 28724,
+    "name": "openalex/2026-09-22_part_0000.parquet",
+    "sha256": "2c01ad2d109bf5564480b7e7460ad834f032c58d8af5bd30a7fb46012fa48b16",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-22/part_0000.parquet"
+   },
+   {
+    "bytes": 21869,
+    "name": "openalex/2026-09-23_part_0000.parquet",
+    "sha256": "4c6992083de712557b293b07b8499a059a6436f4405b3ebf17c2099574cd2c5f",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-23/part_0000.parquet"
+   },
+   {
+    "bytes": 42316,
+    "name": "openalex/2026-09-25_part_0000.parquet",
+    "sha256": "9d58f10eaed0977bbe0417226185770de77f7528047176bb38dc543c8a9cc1f1",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-25/part_0000.parquet"
+   },
+   {
+    "bytes": 22328,
+    "name": "openalex/2026-09-26_part_0000.parquet",
+    "sha256": "17d4780c42487a9d335fca5c8f41dec59c33cec545a129a0102f94fd1b5bff61",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-26/part_0000.parquet"
+   },
+   {
+    "bytes": 20934,
+    "name": "openalex/2026-09-27_part_0000.parquet",
+    "sha256": "ae44236ebe5912ef6c04a602c5c78f9a5a1c28f48497c5ed5948800afca7c56e",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-27/part_0000.parquet"
+   },
+   {
+    "bytes": 33636,
+    "name": "openalex/2026-09-28_part_0000.parquet",
+    "sha256": "af0109dbfaf02cda0b72742d6eb45d73a5553af34c4e387ba54154a754fbfa7d",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-28/part_0000.parquet"
+   },
+   {
+    "bytes": 22503,
+    "name": "openalex/2026-09-29_part_0000.parquet",
+    "sha256": "c4538557cb783105c9e2785ad58e83300f6dde78a3891594c215e3eb3020e3ea",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-29/part_0000.parquet"
+   },
+   {
+    "bytes": 40808,
+    "name": "openalex/2026-09-30_part_0000.parquet",
+    "sha256": "7adc01111abb40927e249e2a4718a74a77e04da38932cb00a869a022e5a1c538",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-09-30/part_0000.parquet"
+   },
+   {
+    "bytes": 23664,
+    "name": "openalex/2026-10-01_part_0000.parquet",
+    "sha256": "3a96e4de63de4433aeffd6679e10f95adcc0df19c0c345f6686bb479ed57a189",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-10-01/part_0000.parquet"
+   },
+   {
+    "bytes": 22170,
+    "name": "openalex/2026-10-02_part_0000.parquet",
+    "sha256": "6e9847cafbcfc46cc401ccdacc10ad48d734bb37fcee4d9b1e9ad9b0c04d3892",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-10-02/part_0000.parquet"
+   },
+   {
+    "bytes": 37228,
+    "name": "openalex/2026-10-04_part_0000.parquet",
+    "sha256": "847cab2541d63c27560eba761be64aa34b7dcf948728e7a2549460987bef2893",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-10-04/part_0000.parquet"
+   },
+   {
+    "bytes": 51026049,
+    "name": "openalex/2026-10-05_part_0000.parquet",
+    "sha256": "b75c7df43bbfc16a0719ee33bf63edeb7a35a97bc43d179f1b506fd55c34c5ab",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-10-05/part_0000.parquet"
+   },
+   {
+    "bytes": 6628238,
+    "name": "openalex/2026-10-06_part_0000.parquet",
+    "sha256": "6621e848a7d875db6c71cafcfeb96f80b30e9bbcaf9e3592fcd67722c3fc5df2",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-10-06/part_0000.parquet"
+   },
+   {
+    "bytes": 3232192,
+    "name": "openalex/2026-10-07_part_0000.parquet",
+    "sha256": "fb35979bbf2e1cbf4e1ec802a4d816ef6ab48a217965ea4a6a150878ca870c55",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-10-07/part_0000.parquet"
+   },
+   {
+    "bytes": 5368231,
+    "name": "openalex/2026-10-08_part_0000.parquet",
+    "sha256": "b36b7f1a91b75236f07616ef24840e481609e991457e25e24026699b8dba4ca2",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-10-08/part_0000.parquet"
+   },
+   {
+    "bytes": 5833186,
+    "name": "openalex/2026-10-09_part_0000.parquet",
+    "sha256": "479aac85c0786d8275220dc58d33784c7093cd389eccea4e0466aab95727d259",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-10-09/part_0000.parquet"
+   },
+   {
+    "bytes": 2398879,
+    "name": "openalex/2026-10-10_part_0000.parquet",
+    "sha256": "7d7e75edee4fad2ca0eaa2ac9865924555e8c29520272c291e3aa6008bcc7c90",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-10-10/part_0000.parquet"
+   },
+   {
+    "bytes": 1451225,
+    "name": "openalex/2026-10-11_part_0000.parquet",
+    "sha256": "ddea1934d93d5dce142b1c0722e9dd28f30b7d7b2d90c1671ac4c9b894971c49",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-10-11/part_0000.parquet"
+   },
+   {
+    "bytes": 40540094,
+    "name": "openalex/2026-10-12_part_0000.parquet",
+    "sha256": "9e873ba6e7fcb1f4c3d9d2d48d6043e164df63a7393562e104fe82d50e9e19f8",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-10-12/part_0000.parquet"
+   },
+   {
+    "bytes": 35118460,
+    "name": "openalex/2026-10-13_part_0000.parquet",
+    "sha256": "14c2781a81c887acb3ab1c0be752391dfadfee6449cb25bc86bc10978003e9fb",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-10-13/part_0000.parquet"
+   },
+   {
+    "bytes": 34304,
+    "name": "openalex/2026-10-14_part_0000.parquet",
+    "sha256": "21833086ea7790e1f7246cd5190c6354df2a5c6df3e7e504cfac6b6061708a61",
+    "url": "https://openalex.s3.amazonaws.com/data/parquet/sources/updated_date=2026-10-14/part_0000.parquet"
+   }
+  ],
+  "output_bytes": 36429824,
+  "output_sha256": "021417a6c4488208d6929aa5f4b3566e400c822fb0e3f2f4b99fe4a124205520",
+  "records": 268629,
+  "retrieved": "2026-12-24",
+  "rows": 176557,
+  "version": "2026-10-14"
+ },
+ "retractions": {
+  "data_date": "2026-12-24",
+  "file": "journal_data/retraction_watch.sqlite",
+  "files": [
+   {
+    "bytes": 69224835,
+    "name": "retraction_watch.csv",
+    "sha256": "5c84931f842b092594bd87b3125cc96f8df8bb2be53ce82d02340b53cc62bdd5",
+    "url": "https://gitlab.com/crossref/retraction-watch-data/-/raw/fd02de51641b7a45082217e496bbc7122b53c9c9/retraction_watch.csv"
+   }
+  ],
+  "output_bytes": 10039296,
+  "output_sha256": "d0f70c509c3a3c42ff7e1e4dcc3dca4b7bb3750c1ef48ca969026918fabb6d13",
+  "retrieved": "2026-12-24",
+  "rows": 69024,
+  "version": "fd02de51641b"
+ }
+}

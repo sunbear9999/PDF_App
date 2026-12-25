@@ -152,6 +152,14 @@ def get_global_stylesheet(theme: dict) -> str:
             background-color: {theme.get('bg_input', '#333333')};
             border-bottom: 2px solid {theme.get('accent', '#0078d7')};
         }}
+        QTabBar::scroller {{
+            width: 64px;
+        }}
+        QTabBar QToolButton {{
+            background-color: {theme.get('bg_input', '#333333')};
+            border: 1px solid {theme.get('accent', '#0078d7')};
+            padding: 0px;
+        }}
         QScrollArea {{
             border: 0;
             background-color: {theme.get('bg_panel', '#2b2b2b')};

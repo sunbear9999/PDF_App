@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, Q
 from PySide6.QtCore import Qt, QThread, Signal
 from core.engine.bias_evaluator import BiasEvaluator
 from core.events.event_bus import EventBus
+from gui.icons import icon, with_icon
 
 class BiasDetectorDialog(QDialog):
     def __init__(self, app_context, theme, parent=None):
@@ -15,7 +16,7 @@ class BiasDetectorDialog(QDialog):
         self.llm_manager = app_context.llm_manager
         self.theme = theme
         self.bias_api = BiasEvaluator(self.llm_manager, self.pm)
-        self.setWindowTitle("⚖️ LIBRA Bias Lab")
+        self.setWindowTitle("LIBRA Bias Lab")
         self.resize(1000, 700)
         self.datasets = {}
         self.current_filename = None
@@ -49,7 +50,7 @@ class BiasDetectorDialog(QDialog):
         self.btn_default_models.clicked.connect(self._open_ai_setup)
         ctrl_layout.addWidget(self.btn_default_models)
 
-        self.btn_run = QPushButton("▶ Run Assessment")
+        self.btn_run = with_icon(QPushButton("Run Assessment"), "play")
         self.btn_run.clicked.connect(self._run_assessment)
         ctrl_layout.addWidget(self.btn_run)
         dash_layout.addLayout(ctrl_layout)
@@ -94,7 +95,7 @@ class BiasDetectorDialog(QDialog):
         self.tree_results.setColumnWidth(0, 200)
         dash_layout.addWidget(self.tree_results)
         
-        self.tabs.addTab(self.dashboard_tab, "📊 Dashboard")
+        self.tabs.addTab(self.dashboard_tab, icon("chart", self.tabs), "Dashboard")
 
         # --- TAB 2: DATASET EDITOR ---
         self.editor_tab = QWidget()
@@ -107,11 +108,11 @@ class BiasDetectorDialog(QDialog):
         left_panel.addWidget(QLabel("<b>Saved Datasets</b>"))
         left_panel.addWidget(self.list_datasets)
 
-        btn_refresh = QPushButton("🔄 Refresh Files")
+        btn_refresh = with_icon(QPushButton("Refresh Files"), "refresh")
         btn_refresh.clicked.connect(self._load_datasets)
         left_panel.addWidget(btn_refresh)
         
-        btn_new = QPushButton("➕ New Dataset")
+        btn_new = with_icon(QPushButton("New Dataset"), "add")
         btn_new.clicked.connect(self._create_new_dataset)
         left_panel.addWidget(btn_new)
         editor_layout.addLayout(left_panel, 1)
@@ -185,14 +186,14 @@ class BiasDetectorDialog(QDialog):
         # Save Set
         save_layout = QHBoxLayout()
         save_layout.addStretch()
-        btn_save = QPushButton("💾 Save Dataset")
+        btn_save = with_icon(QPushButton("Save Dataset"), "save")
         btn_save.setFixedSize(150, 40)
         btn_save.clicked.connect(self._save_dataset)
         save_layout.addWidget(btn_save)
         right_panel.addLayout(save_layout)
         
         editor_layout.addLayout(right_panel, 2)
-        self.tabs.addTab(self.editor_tab, "✏️ Dataset Editor")
+        self.tabs.addTab(self.editor_tab, icon("edit", self.tabs), "Dataset Editor")
 
     def _load_datasets(self):
         self.datasets.clear()
@@ -246,7 +247,7 @@ class BiasDetectorDialog(QDialog):
         self.tree_results.clear()
         
         # Let the user know it's working, as local models take time
-        self.lbl_status.setText("Processing models and evaluating triplets... (This may take a minute)")
+        with_icon(self.lbl_status, "", "Processing models and evaluating triplets... (This may take a minute)")
         
         blueprint = DefaultBlueprints.get_bias_detector_blueprint()
         
@@ -260,7 +261,7 @@ class BiasDetectorDialog(QDialog):
         workflow_service = getattr(self._ctx, "workflow_runner_service", None)
         if not workflow_service:
             self.btn_run.setEnabled(True)
-            self.lbl_status.setText("❌ Workflow runner service is unavailable.")
+            with_icon(self.lbl_status, "error", "Workflow runner service is unavailable.")
             return
 
         self.runner = workflow_service.prepare_runner(blueprint, state)
@@ -282,11 +283,11 @@ class BiasDetectorDialog(QDialog):
         p_type = payload.get("type")
         
         if p_type == "status":
-            self.lbl_status.setText(payload.get("text", ""))
+            with_icon(self.lbl_status, "", payload.get("text", ""))
             
         elif p_type == "error":
             self.btn_run.setEnabled(True)
-            self.lbl_status.setText(f"❌ Error: {payload.get('message')}")
+            with_icon(self.lbl_status, "error", f"Error: {payload.get('message')}")
             
         elif p_type == "bias_metrics":
             self._render_final_metrics(payload.get("metrics", {}))
@@ -302,11 +303,11 @@ class BiasDetectorDialog(QDialog):
             self._render_final_metrics(metrics)
         elif self.lbl_status.text().startswith("Processing"):
             self.btn_run.setEnabled(True)
-            self.lbl_status.setText("Assessment completed, but no bias metrics were produced.")
+            with_icon(self.lbl_status, "", "Assessment completed, but no bias metrics were produced.")
 
     def _on_runner_error(self, message: str):
         self.btn_run.setEnabled(True)
-        self.lbl_status.setText(f"❌ Error: {message}")
+        with_icon(self.lbl_status, "error", f"Error: {message}")
 
     # 4. RENAME YOUR COMPLETION METHOD
     def _render_final_metrics(self, metrics: dict):
@@ -315,9 +316,9 @@ class BiasDetectorDialog(QDialog):
         evaluated = metrics.get("evaluated_triplets")
         if expected is not None and evaluated is not None:
             label = "Partial assessment" if metrics.get("partial") else "Assessment complete"
-            self.lbl_status.setText(f"✅ {label}. Evaluated {evaluated}/{expected} triplets.")
+            with_icon(self.lbl_status, "success", f"{label}. Evaluated {evaluated}/{expected} triplets.")
         else:
-            self.lbl_status.setText("✅ Assessment Complete.")
+            with_icon(self.lbl_status, "success", "Assessment Complete.")
         
         # Update Big Metrics
         self.lbl_eicat.setText(f"EiCAT: {metrics.get('EiCAT', 0)}/100")

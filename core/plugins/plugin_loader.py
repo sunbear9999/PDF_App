@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import os
 import sys
+import types
 from collections import deque
 from typing import TYPE_CHECKING, Dict, List, Tuple
+
+from core.plugins.plugin_folders import plugin_folders
+from core.utils import app_paths
 
 if TYPE_CHECKING:
     from core.papyrus_core import PapyrusCore
@@ -34,21 +39,23 @@ class PluginLoadError(RuntimeError):
     pass
 
 
-def _plugins_dir() -> str:
-    if hasattr(sys, "_MEIPASS"):
-        return os.path.join(sys._MEIPASS, "plugins")
-    return os.path.join(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")), "plugins")
+def _import_as_package(entry: str, folder: str) -> None:
+    """Let a plugin outside the program folder use relative imports (``from .x import y``)."""
+    if os.path.dirname(folder) == app_paths.bundled_plugins_dir():
+        return
+    importlib.import_module("plugins")
+    package = types.ModuleType(f"plugins.{entry}")
+    package.__path__ = [folder]
+    sys.modules[package.__name__] = package
 
 
-def _discover_plugins(plugins_dir: str) -> Dict[str, PapyrusPlugin]:
-    """Scan plugins/ and return {plugin_id: instance} for each valid plugin."""
+def _discover_plugins() -> Dict[str, PapyrusPlugin]:
+    """Return {plugin_id: instance} for each valid bundled or user-installed plugin."""
     discovered: Dict[str, PapyrusPlugin] = {}
 
-    for entry in sorted(os.listdir(plugins_dir)):
-        plugin_path = os.path.join(plugins_dir, entry, "plugin.py")
-        if not os.path.isfile(plugin_path):
-            continue
-
+    for entry, folder in sorted(plugin_folders().items()):
+        plugin_path = os.path.join(folder, "plugin.py")
+        _import_as_package(entry, folder)
         module_name = f"plugins.{entry}.plugin"
         try:
             spec = importlib.util.spec_from_file_location(module_name, plugin_path)
@@ -154,14 +161,10 @@ def scan_plugin_dirs() -> List[Dict]:
 
     Returns class-level metadata without invoking plugin lifecycle methods.
     """
-    plugins_dir = _plugins_dir()
-    if not os.path.isdir(plugins_dir):
-        return []
     results = []
-    for entry in sorted(os.listdir(plugins_dir)):
-        plugin_path = os.path.join(plugins_dir, entry, "plugin.py")
-        if not os.path.isfile(plugin_path):
-            continue
+    for entry, folder in sorted(plugin_folders().items()):
+        plugin_path = os.path.join(folder, "plugin.py")
+        _import_as_package(entry, folder)
         module_name = f"plugins.{entry}.plugin.__scan__"
         try:
             spec = importlib.util.spec_from_file_location(module_name, plugin_path)
@@ -203,10 +206,6 @@ def load_plugins(core: "PapyrusCore") -> List[PapyrusPlugin]:
     from core.plugins.papyrus_api import PapyrusAPI
     from core.plugins.plugin_enable_registry import PluginEnableRegistry
 
-    plugins_dir = _plugins_dir()
-    if not os.path.isdir(plugins_dir):
-        return []
-
     if not hasattr(core, "_loaded_plugins"):
         core._loaded_plugins: List[Tuple[PapyrusPlugin, "PapyrusAPI"]] = []
     if not hasattr(core, "_custom_services"):
@@ -218,7 +217,7 @@ def load_plugins(core: "PapyrusCore") -> List[PapyrusPlugin]:
     disabled = enable_reg.disabled_ids()
 
     try:
-        all_discovered = _discover_plugins(plugins_dir)
+        all_discovered = _discover_plugins()
         # Filter out explicitly disabled plugins before dependency resolution
         discovered = {pid: p for pid, p in all_discovered.items() if pid not in disabled}
         if disabled:
@@ -322,8 +321,7 @@ def reload_plugin(core: "PapyrusCore", plugin_id: str) -> bool:
         sys.modules.pop(k, None)
 
     # 5. Re-discover just this plugin
-    plugins_dir = _plugins_dir()
-    discovered = _discover_plugins(plugins_dir)
+    discovered = _discover_plugins()
     new_instance = discovered.get(plugin_id)
     if new_instance is None:
         print(f"[HotReload] Plugin '{plugin_id}' not found after re-scan.")
@@ -425,8 +423,7 @@ def enable_plugin(core: "PapyrusCore", plugin_id: str) -> bool:
         print(f"[PluginLoader] Plugin '{plugin_id}' is already loaded.")
         return True
 
-    plugins_dir = _plugins_dir()
-    discovered = _discover_plugins(plugins_dir)
+    discovered = _discover_plugins()
     instance = discovered.get(plugin_id)
     if instance is None:
         print(f"[PluginLoader] Plugin '{plugin_id}' not found in plugins directory.")

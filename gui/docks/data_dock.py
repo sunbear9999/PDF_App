@@ -39,6 +39,8 @@ from core.models.workspace_models import NodeModel, WorkspaceModel
 from gui.base import BaseDialog
 from gui.base.core import BaseDock, UnifiedThemedMixin
 from gui.docks.data_dock_chart import DataChartWidget
+from gui.icons import with_icon
+from gui.components.flow_layout import FlowLayout
 
 #: How long dock teardown waits for a background extraction thread to stop.
 THREAD_SHUTDOWN_WAIT_MS = 3000
@@ -282,7 +284,7 @@ class DataDockView(BaseDock, UnifiedThemedMixin):
         root.setContentsMargins(6, 6, 6, 6)
         root.setSpacing(4)
 
-        row1 = QHBoxLayout()
+        row1 = FlowLayout()                # both rows wrap when the dock is narrow
         row1.setSpacing(4)
         self.dataset_combo = QComboBox()
         self.dataset_combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -306,17 +308,15 @@ class DataDockView(BaseDock, UnifiedThemedMixin):
         self.btn_jump_pdf = QPushButton("Source")
         self.btn_jump_pdf.setToolTip("Open the source document and jump to this dataset's original location.")
         self.btn_jump_pdf.clicked.connect(self.jump_to_source)
-        self.btn_more = QPushButton("☰")
+        self.btn_more = with_icon(QPushButton(""), "menu")
         self.btn_more.setToolTip("Dataset management actions.")
         self.btn_more.setFixedWidth(32)
         self.btn_more.clicked.connect(self._show_more_menu)
         for btn in (self.btn_new, self.btn_save, self.btn_jump_pdf, self.btn_more):
-            if btn is not self.btn_more:
-                btn.setMaximumWidth(92)
             row1.addWidget(btn)
         root.addLayout(row1)
 
-        row2 = QHBoxLayout()
+        row2 = FlowLayout()
         row2.setSpacing(4)
         self._edit_target = QComboBox()
         self._edit_target.addItems(["Row", "Column"])
@@ -334,12 +334,10 @@ class DataDockView(BaseDock, UnifiedThemedMixin):
         row2.addWidget(self._separator())
         self.actions_btn = QPushButton("Tools")
         self.actions_btn.setToolTip("Clean, reshape, and repair imported table data.")
-        self.actions_btn.setMaximumWidth(82)
         self.actions_btn.clicked.connect(self._show_data_tools_menu)
         row2.addWidget(self.actions_btn)
         self.metrics_btn = QPushButton("Metrics")
         self.metrics_btn.setToolTip("Add a computed metric row or column from the selected data.")
-        self.metrics_btn.setMaximumWidth(82)
         self.metrics_btn.clicked.connect(self._show_metrics_menu)
         row2.addWidget(self.metrics_btn)
         self.btn_fill_pdf = QPushButton("Fill from PDF")
@@ -349,7 +347,6 @@ class DataDockView(BaseDock, UnifiedThemedMixin):
         row2.addStretch()
         self.btn_extract_pdf = QPushButton("Extract PDF")
         self.btn_extract_pdf.setToolTip("Scan the open PDF for tables only and import them into Data Dock.")
-        self.btn_extract_pdf.setMaximumWidth(120)
         self.btn_extract_pdf.clicked.connect(self.extract_open_pdf)
         row2.addWidget(self.btn_extract_pdf)
         root.addLayout(row2)
@@ -451,23 +448,23 @@ class DataDockView(BaseDock, UnifiedThemedMixin):
 
         chart_grid.addWidget(QLabel("Chart"), 0, 0)
         chart_grid.addWidget(self.chart_type, 0, 1)
-        chart_grid.addWidget(QLabel("X"), 0, 2)
-        chart_grid.addWidget(self.x_field, 0, 3)
-        chart_grid.addWidget(QLabel("Y"), 0, 4)
-        chart_grid.addWidget(self.y_field, 0, 5)
-        chart_grid.addWidget(self.chart_title, 1, 0, 1, 2)
-        chart_grid.addWidget(self.x_title, 1, 2, 1, 2)
-        chart_grid.addWidget(self.y_title, 1, 4, 1, 2)
-        chart_grid.addWidget(QLabel("Palette"), 2, 0)
-        chart_grid.addWidget(self.palette_combo, 2, 1)
-        chart_grid.addWidget(self.show_labels, 2, 2)
-        chart_grid.addWidget(self.multi_series, 2, 3)
-        chart_grid.addWidget(self.show_grid, 2, 4)
-        chart_grid.addWidget(self.btn_export_chart, 2, 5)
-        chart_grid.addWidget(QLabel("Series"), 3, 0)
-        chart_grid.addWidget(self.series_fields, 3, 1, 1, 5)
-        chart_grid.addWidget(self.btn_data_node, 4, 0, 1, 3)
-        chart_grid.addWidget(self.btn_chart_node, 4, 3, 1, 3)
+        chart_grid.addWidget(QLabel("X"), 1, 0)
+        chart_grid.addWidget(self.x_field, 1, 1)
+        chart_grid.addWidget(QLabel("Y"), 1, 2)
+        chart_grid.addWidget(self.y_field, 1, 3)
+        chart_grid.addWidget(self.chart_title, 2, 0, 1, 4)
+        chart_grid.addWidget(self.x_title, 3, 0, 1, 2)
+        chart_grid.addWidget(self.y_title, 3, 2, 1, 2)
+        chart_grid.addWidget(QLabel("Palette"), 0, 2)
+        chart_grid.addWidget(self.palette_combo, 0, 3)
+        chart_grid.addWidget(self.show_labels, 5, 0, 1, 2)
+        chart_grid.addWidget(self.multi_series, 5, 2, 1, 2)
+        chart_grid.addWidget(self.show_grid, 6, 0, 1, 2)
+        chart_grid.addWidget(self.btn_export_chart, 6, 2, 1, 2)
+        chart_grid.addWidget(QLabel("Series"), 4, 0)
+        chart_grid.addWidget(self.series_fields, 4, 1, 1, 3)
+        chart_grid.addWidget(self.btn_data_node, 7, 0, 1, 2)
+        chart_grid.addWidget(self.btn_chart_node, 7, 2, 1, 2)
         for col in range(6):
             chart_grid.setColumnStretch(col, 1 if col in (1, 3, 5) else 0)
         root.addWidget(chart_panel, 0)

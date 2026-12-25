@@ -3,6 +3,7 @@ from PySide6.QtCore import Signal, Qt
 from PySide6.QtGui import QCursor
 from gui.components.base import BaseCard
 from html import escape
+from gui.icons import with_icon
 
 
 class NoteBubbleWidget(BaseCard):
@@ -22,12 +23,10 @@ class NoteBubbleWidget(BaseCard):
         self.setObjectName("UniversalNoteBubble")
 
         # Header: Document Name
-        icon = "🎬" if self.source_meta.get("source_type") == "video" else "📄"
         number = self.source_meta.get("citation_number")
         prefix = f"[{number}] " if number not in (None, "") else ""
-        self.lbl_doc = self.add_title(
-            f"<b>{escape(prefix)}{icon} {escape(str(doc_name))}</b>"
-        )
+        self.lbl_doc = with_icon(self.add_title(f"<b>{escape(prefix)}{escape(str(doc_name))}</b>"),
+                                 "video" if self.source_meta.get("source_type") == "video" else "document")
 
         # Body: The Exact Quote (Styled as a blockquote)
         self.lbl_quote = self.add_body_text(f"<i>\"{escape(str(quote))}\"</i>", muted=True)
@@ -48,11 +47,11 @@ class NoteBubbleWidget(BaseCard):
         self.btn_save.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_save.clicked.connect(lambda: self.save_requested.emit(self.quote, self.note_edit.toPlainText(), self.doc_name))
 
-        self.btn_jump = QPushButton("🔗 Jump to Source")
+        self.btn_jump = with_icon(QPushButton("Jump to Source"), "link")
         self.btn_jump.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_jump.clicked.connect(self._emit_jump)
 
-        self.btn_similar = QPushButton("🔍 Find Similar")
+        self.btn_similar = with_icon(QPushButton("Find Similar"), "search")
         self.btn_similar.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_similar.clicked.connect(lambda: self.search_requested.emit(self.quote))
 

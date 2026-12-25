@@ -24,6 +24,7 @@ from gui.theme.theme import ThemeManager
 from gui.utils.dialog_helpers import style_dialog_with_theme
 from gui.workspace import connection_inspector as CI
 from gui.workspace.type_pickers import node_title
+from gui.icons import with_icon
 
 FOLLOW_UP = RelationType.FOLLOW_UP.value
 DESCRIPTION_KEY = "description"
@@ -120,7 +121,7 @@ class ConnectionEditor(QDialog):
         self.form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
         layout.addWidget(self.form_host)
         row = QHBoxLayout()
-        self.swap_button = QPushButton("⇄ Swap direction", self)
+        self.swap_button = with_icon(QPushButton("Swap direction", self), "swap")
         self.swap_button.setToolTip("Point the connection the other way. The connection keeps its identity.")
         self.swap_button.clicked.connect(self._swap)
         row.addWidget(self.swap_button)

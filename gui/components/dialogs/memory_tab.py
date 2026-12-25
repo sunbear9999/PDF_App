@@ -26,6 +26,7 @@ from gui.components.memory_donut_widget import MemoryDonutWidget, memory_slices
 from gui.components.settings_styles import (
     btn_default, btn_primary, card_style, divider, label_style, section_header, theme_value,
 )
+from gui.icons import with_icon
 
 HELP_TOPIC = "core.memory.manager"
 PALETTE_MOUNT = "command_palette"
@@ -38,8 +39,8 @@ MODE_CHOICES = (("Balanced (recommended)", ManagerMode.BALANCED.value),
                 ("Off — monitor only", ManagerMode.OFF.value))
 PRELOAD_CHOICES = (("When memory allows", PreloadPolicy.WHEN_MEMORY_ALLOWS.value),
                    ("Always", PreloadPolicy.ALWAYS.value), ("Never", PreloadPolicy.NEVER.value))
-PRESSURE_TEXT = {"normal": ("● Normal", "success"), "elevated": ("● Elevated", "warning"),
-                 "critical": ("● Critical", "error")}
+PRESSURE_TEXT = {"normal": ("Normal", "success"), "elevated": ("Elevated", "warning"),
+                 "critical": ("Critical", "error")}
 ENV_OVERRIDES = ("PAPYRUS_OLLAMA_KEEP_ALIVE", "PAPYRUS_OLLAMA_EMBED_KEEP_ALIVE", "PAPYRUS_PRELOAD_AI")
 
 
@@ -284,7 +285,7 @@ class MemoryTab(QWidget):
     def _fill_legend(self, slices, total: int) -> None:
         """Rows are reused across snapshots (every 2 s while visible)."""
         while len(self._legend_rows) < len(slices):
-            row = (QLabel("■"), QLabel(), QLabel())
+            row = (with_icon(QLabel(""), "swatch"), QLabel(), QLabel())
             row[1].setStyleSheet(label_style(self.t, size=12))
             row[2].setStyleSheet(label_style(self.t, muted=True, size=12))
             for column, widget in enumerate(row):

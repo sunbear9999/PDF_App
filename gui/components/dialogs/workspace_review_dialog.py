@@ -4,12 +4,13 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QPushButton,
                              QLabel, QFrame, QTextEdit)
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCursor
+from gui.icons import with_icon
 
 class WorkspaceReviewDialog(QDialog):
     def __init__(self, ai_json_str, theme=None, parent=None):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.setWindowTitle("🛡️ Review AI Changes")
+        self.setWindowTitle("Review AI Changes")
         self.setMinimumSize(400, 300)
         self.theme = theme
         self.ai_json_str = ai_json_str
@@ -51,16 +52,16 @@ class WorkspaceReviewDialog(QDialog):
         summary_layout = QVBoxLayout(summary_frame)
         
         if self.stats["error"]:
-            lbl_err = QLabel(f"⚠️ <b>Warning:</b> The AI returned malformed data.<br><i>{self.stats['error']}</i>")
+            lbl_err = with_icon(QLabel(f"<b>Warning:</b> The AI returned malformed data.<br><i>{self.stats['error']}</i>"), "warning")
             lbl_err.setStyleSheet("color: #ff4444;")
             summary_layout.addWidget(lbl_err)
         else:
             if self.stats["nodes"] > 0:
-                summary_layout.addWidget(QLabel(f"✨ <b>Add / Update:</b> {self.stats['nodes']} Nodes"))
+                summary_layout.addWidget(with_icon(QLabel(f"<b>Add / Update:</b> {self.stats['nodes']} Nodes"), "sparkles"))
             if self.stats["edges"] > 0:
-                summary_layout.addWidget(QLabel(f"🔗 <b>Connect:</b> {self.stats['edges']} Edges"))
+                summary_layout.addWidget(with_icon(QLabel(f"<b>Connect:</b> {self.stats['edges']} Edges"), "link"))
             if self.stats["deletes"] > 0:
-                lbl_del = QLabel(f"🗑️ <b>Delete:</b> {self.stats['deletes']} Nodes")
+                lbl_del = with_icon(QLabel(f"<b>Delete:</b> {self.stats['deletes']} Nodes"), "delete")
                 if self.theme: lbl_del.setStyleSheet(f"color: {self.theme.get('error', '#ff4444')};")
                 summary_layout.addWidget(lbl_del)
                 
@@ -70,7 +71,7 @@ class WorkspaceReviewDialog(QDialog):
         layout.addWidget(summary_frame)
 
         # Advanced / Raw JSON View (Optional toggle for power users)
-        self.btn_raw = QPushButton("▶ Show Raw Data")
+        self.btn_raw = with_icon(QPushButton("Show Raw Data"), "collapsed")
         self.btn_raw.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_raw.clicked.connect(self._toggle_raw)
         layout.addWidget(self.btn_raw)
@@ -86,11 +87,11 @@ class WorkspaceReviewDialog(QDialog):
         # Action Buttons
         btn_layout = QHBoxLayout()
         
-        self.btn_reject = QPushButton("❌ Discard")
+        self.btn_reject = with_icon(QPushButton("Discard"), "error")
         self.btn_reject.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_reject.clicked.connect(self.reject)
         
-        self.btn_approve = QPushButton("✅ Approve & Apply")
+        self.btn_approve = with_icon(QPushButton("Approve & Apply"), "success")
         self.btn_approve.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_approve.clicked.connect(self.accept)
         
@@ -103,7 +104,7 @@ class WorkspaceReviewDialog(QDialog):
     def _toggle_raw(self):
         visible = not self.raw_view.isVisible()
         self.raw_view.setVisible(visible)
-        self.btn_raw.setText("▼ Hide Raw Data" if visible else "▶ Show Raw Data")
+        with_icon(self.btn_raw, "expanded" if visible else "collapsed", "Hide Raw Data" if visible else "Show Raw Data")
 
     def _apply_theme(self):
         if not self.theme: return
