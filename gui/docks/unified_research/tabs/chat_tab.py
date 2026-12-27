@@ -88,6 +88,7 @@ class ChatTab(BaseTab):
         action_layout.addWidget(self.btn_send)
 
         input_layout.addLayout(action_layout)
+        layout.addWidget(self.gate_run("ai.chat", [self.btn_send, self.input_field]))
         layout.addWidget(self.input_wrapper)
 
     def _show_settings_menu(self):

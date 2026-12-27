@@ -6,6 +6,7 @@ from core.services.intelligence.model_installation import (
     install_system_dependency, system_installable, system_status,
 )
 
+import gc
 import importlib.util
 import hashlib
 import json
@@ -17,6 +18,8 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from core.utils.cancellation import InstallerStillRunning, OperationCancelled, is_cancelled, raise_if_cancelled
+from core.utils.file_ops import atomic_replace, file_error_reason, restore_interrupted_swap, swap_folder
 from core.utils.subprocess_utils import can_install_python_packages
 from core.models.model_dependency_models import ModelDependencySpec
 from core.services.intelligence.model_dependency_catalog import builtin_model_specs
@@ -25,6 +28,7 @@ from core.services.intelligence.model_validation import (  # noqa: F401  (re-exp
     check_files, check_labels as _check_labels, sha256 as _sha256, validate_model,
 )
 from core.services.intelligence.dataset_installation import dataset_digest, dataset_status, install_dataset
+from core.services.intelligence.model_download import clean_leftovers, fetch_model, forget_downloads, installed_sizes
 from core.services.intelligence.model_transforms import apply_transform
 
 
@@ -151,7 +155,7 @@ class ModelDependencyService:
                     read_role_labels(spec.dest_dir)
                 except (OSError, ValueError, KeyError, TypeError):
                     return "broken"
-            if not self._marker_valid(spec):
+            if not self._marker_valid(spec) or not self._sizes_match(spec):
                 return "broken"
             runtime_missing = [
                 module for module in spec.runtime_modules
@@ -162,6 +166,14 @@ class ModelDependencyService:
             cached = self._validation_cache.get(dep_id)
             return "broken" if cached and not cached[0] else "ready"
         return "missing"
+
+    def _sizes_match(self, spec: ModelDependencySpec) -> bool:
+        """Models installed before sizes were recorded are compared with the catalog instead."""
+        sizes = self._marker(spec).get("file_sizes") or ({} if spec.transform else spec.file_sizes)
+        try:
+            return all(os.path.getsize(os.path.join(spec.dest_dir, name)) == size for name, size in sizes.items())
+        except OSError:
+            return False
 
     def is_installed(self, dep_id: str) -> bool:
         return self.status(dep_id) == "ready"
@@ -189,6 +201,8 @@ class ModelDependencyService:
         spec = self.get(dep_id)
         log = log or (lambda _message: None)
         progress = progress or (lambda _current, _total, _message: None)
+        given = cancel_check
+        cancel_check = lambda: is_cancelled(given)  # noqa: E731  (also stops when the running job is cancelled)
         if not spec:
             return {"ok": False, "error": f"Unknown dependency '{dep_id}'"}
         try:
@@ -204,14 +218,14 @@ class ModelDependencyService:
                     log, cancel_check,
                 )
             elif spec.kind == "system":
-                result = install_system_dependency(spec, log, cancel_check or (lambda: False))
+                result = install_system_dependency(spec, log, cancel_check)
             elif spec.kind == "dataset":
                 result = install_dataset(spec, self.models_root, self._activate_staging, log, progress,
-                                         cancel_check or (lambda: False))
+                                         cancel_check)
             elif spec.kind == "onnx_hf":
-                result = ensure_runtimes(spec, log, cancel_check or (lambda: False))
+                result = ensure_runtimes(spec, log, cancel_check)
                 if result.get("ok"):
-                    result = self._download_onnx(spec, log, progress, cancel_check or (lambda: False))
+                    result = self._download_onnx(spec, log, progress, cancel_check)
             else:
                 result = {
                     "ok": False,
@@ -220,6 +234,12 @@ class ModelDependencyService:
                         f"'{spec.dest_dir}'."
                     ),
                 }
+        except InstallerStillRunning as exc:
+            result = {"ok": False, "cancelled": True, "error": str(exc), "still_running": exc.pids}
+        except OperationCancelled as exc:
+            result = {"ok": False, "cancelled": True, "error": str(exc)}
+        except OSError as exc:
+            result = {"ok": False, "error": file_error_reason(exc, str(exc.filename or spec.dest_dir))}
         except Exception as exc:
             result = {"ok": False, "error": str(exc)}
         self._states.pop(dep_id, None)
@@ -243,7 +263,14 @@ class ModelDependencyService:
         if destination == root or root not in destination.parents:
             return {"ok": False, "error": "Refusing to remove an unsafe model path."}
         if destination.exists():
-            shutil.rmtree(destination)
+            self._release_files(dep_id)
+            trash = Path(tempfile.mkdtemp(prefix=f".{dep_id}-", dir=root)) / "removed"
+            try:
+                atomic_replace(str(destination), str(trash))     # all of it goes, or none of it
+            except OSError as exc:
+                return {"ok": False, "error": file_error_reason(exc, str(destination))}
+            finally:
+                shutil.rmtree(trash.parent, ignore_errors=True)
         self._validation_cache.pop(dep_id, None)
         self._states.pop(dep_id, None)
         for callback in self._reload_callbacks.get(dep_id, []):
@@ -311,82 +338,32 @@ class ModelDependencyService:
         return run_package_command(cmd, log, cancel_check)
 
     def _download_onnx(self, spec, log, progress, cancel_check) -> Dict[str, Any]:
-        try:
-            from huggingface_hub import hf_hub_download  # type: ignore
-        except Exception:
-            return {
-                "ok": False,
-                "error": "huggingface_hub is required to download ONNX models.",
-            }
-        missing_modules = [
-            module for module in spec.runtime_modules
-            if importlib.util.find_spec(module) is None
-        ]
-        if missing_modules:
-            return {
-                "ok": False,
-                "error": "Missing runtime modules: " + ", ".join(missing_modules),
-            }
         root = Path(self.models_root)
         root.mkdir(parents=True, exist_ok=True)
         if not os.access(root, os.W_OK):
-            return {"ok": False, "error": f"Model directory is not writable: {root}"}
-        required_bytes = sum(spec.file_sizes.values()) or 150 * 1024 * 1024
-        if shutil.disk_usage(root).free < required_bytes * 2:
-            return {"ok": False, "error": "Not enough free space for download and validation."}
+            return {"ok": False, "error": f"Papyrus cannot write to its model folder: {root}"}
         staging = Path(tempfile.mkdtemp(prefix=f".{spec.id}-", dir=root))
-        # A transformed model's source is not kept: it is downloaded into staging.
-        cache_dir = staging / ".hf-cache" if spec.transform else root / ".download-cache"
-        total = len(spec.hf_files)
         try:
-            for index, (local_name, candidates) in enumerate(spec.hf_files.items(), 1):
-                if cancel_check():
-                    return {"ok": False, "error": "Installation cancelled."}
-                paths = candidates if isinstance(candidates, (list, tuple)) else [candidates]
-                downloaded = None
-                last_error = ""
-                for hf_path in paths:
-                    try:
-                        message = f"Downloading {spec.hf_repo}/{hf_path}"
-                        log(message)
-                        progress(index - 1, total, message)
-                        downloaded = hf_hub_download(
-                            repo_id=spec.hf_repo,
-                            filename=hf_path,
-                            revision=spec.hf_revision or None,
-                            cache_dir=str(cache_dir),
-                            token=False,
-                        )
-                        break
-                    except Exception as exc:
-                        last_error = str(exc)
-                if not downloaded:
-                    return {
-                        "ok": False,
-                        "error": (
-                            f"Could not download {local_name} from "
-                            f"{spec.hf_repo}: {last_error}"
-                        ),
-                    }
-                target = staging / local_name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(downloaded, target)
-                progress(index, total, f"Downloaded {local_name}")
+            fetch_model(spec, root, staging, log, progress, cancel_check)
             self._states[spec.id] = "validating"
             staged = ModelDependencySpec(**{**spec.__dict__, "dest_dir": str(staging)})
             if spec.transform:
-                shutil.rmtree(cache_dir, ignore_errors=True)
+                progress(1, 1, "Preparing the model. This can take a few minutes")
                 staged, error = self._transform(staged, staging, log)
                 if staged is None:
                     return {"ok": False, "error": error}
-            progress(total, total, "Validating tokenizer and ONNX inference")
+            raise_if_cancelled(cancel_check)
+            progress(1, 1, "Checking that the model works")
             ok, error = self._validate_onnx(staged)
             if not ok:
+                forget_downloads(spec, root)        # whatever is wrong, the next try starts clean
                 return {"ok": False, "error": error}
+            raise_if_cancelled(cancel_check)
             self._write_validation_marker(staged)
             self._write_extra_files(spec, staging)
             self._activate_staging(staging, Path(spec.dest_dir))
-            progress(total, total, "Ready")
+            forget_downloads(spec, root)
+            progress(1, 1, "Ready")
             return {"ok": True}
         finally:
             # Only the installer-owned staging path is ever removed.
@@ -395,21 +372,29 @@ class ModelDependencyService:
     def _validate_onnx(self, spec: ModelDependencySpec) -> tuple[bool, str]:
         return validate_model(spec)
 
-    @staticmethod
-    def _activate_staging(staging: Path, destination: Path) -> None:
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        backup = destination.with_name(f".{destination.name}.previous")
-        if backup.exists():
-            shutil.rmtree(backup, ignore_errors=True)
-        if destination.exists():
-            os.replace(destination, backup)
+    def _activate_staging(self, staging: Path, destination: Path) -> None:
+        """Swap the new folder in. The installed model stays, and returns if the swap fails."""
+        self._release_files(next((spec.id for spec in self._specs if Path(spec.dest_dir) == destination), ""))
+        swap_folder(str(staging), str(destination))
+
+    def _release_files(self, dep_id: str) -> None:
+        """Let go of a loaded model: Windows cannot replace files that are open."""
+        for callback in self._reload_callbacks.get(dep_id, []):
+            callback()
+        gc.collect()
+
+    def recover(self) -> None:
+        """At startup: undo half-finished swaps and remove leftovers of interrupted installations."""
+        for spec in self._specs:
+            if spec.dest_dir:
+                try:
+                    restore_interrupted_swap(spec.dest_dir)
+                except OSError as exc:
+                    print(f"[Models] Could not restore {spec.id}: {exc}")
         try:
-            os.replace(staging, destination)
-        except Exception:
-            if backup.exists() and not destination.exists():
-                os.replace(backup, destination)
-            raise
-        shutil.rmtree(backup, ignore_errors=True)
+            clean_leftovers(Path(self.models_root), [spec.id for spec in self._specs])
+        except OSError as exc:
+            print(f"[Models] Could not clean the model folder: {exc}")
 
     @staticmethod
     def _write_validation_marker(spec: ModelDependencySpec) -> None:
@@ -420,6 +405,9 @@ class ModelDependencyService:
             "files": sorted((spec.hf_files or {}).keys()),
             "validated_runtime": "onnxruntime-cpu",
         }
+        # The marker is the last file written; the sizes reveal a file cut short later.
+        marker["file_sizes"] = {path.name: path.stat().st_size for path in Path(spec.dest_dir).glob("model.onnx*")}
+        marker["file_sizes"].update(installed_sizes(Path(spec.dest_dir), spec.hf_files or {}))
         if spec.transform:
             marker.update(transform=spec.transform, file_sha256=dict(spec.file_sha256))
         path = Path(spec.dest_dir) / ".papyrus-model.json"

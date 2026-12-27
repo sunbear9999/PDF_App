@@ -26,7 +26,8 @@
 !core/analysis_templates.json
 !core/bias_datasets/*.json
 !core/help/content/*.json
-!core/help/content/*.yaml
+!core/help/content/walkthroughs/*.yaml
+!core/help/content/topics/*.yaml
 !gui/**/*.py
 !gui/components/examples/*.gif
 !plugins/**/*.py

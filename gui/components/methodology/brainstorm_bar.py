@@ -10,6 +10,7 @@ from typing import Any, Dict, Optional
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QMenu, QToolButton, QWidget
 
+from core.registries import release_availability as release
 from gui.components.artifact_actions import bind_artifact_action
 from gui.components.artifact_tasks import ArtifactTaskRunner
 from gui.components.methodology.commands import SERVICE, EditQueue, open_library, service_of
@@ -41,7 +42,7 @@ class MethodologyBar(QWidget):
     def _build(self) -> None:
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 4)
-        self.grounding = QCheckBox("Methods guidance", self)
+        self.grounding = QCheckBox(release.label(release.METHODS_GUIDANCE, "Methods guidance"), self)
         self.profile = QComboBox(self)
         self.profile.setMinimumWidth(110)
         self.profile.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)

@@ -25,6 +25,7 @@ from core.events.domains.project_events import ProjectEvent
 from gui.utils.document_helpers import active_pdf_paths, prune_doc_names
 from gui.icons import resolve, split_symbol, with_icon
 
+TAB_CHAT, TAB_AGENT, TAB_ANALYSIS, TAB_TOOLS, TAB_EDITOR = 0, 1, 4, 5, 6       # positions in the sidebar and the stack
 
 # Indexing is the Intelligence "Embeddings" stage (run at import, from Intelligence, or from
 # an "Index now" notice): this dock only reports coverage, it never indexes.
@@ -120,6 +121,7 @@ class UnifiedResearchDock(QDockWidget):
     def _on_project_loaded(self, event, payload):
         if event == ProjectEvent.LOADED:
             self._prune_active_docs()
+            self._apply_release()
             self.refresh_project_ui()
 
     def _prune_active_docs(self):
@@ -233,101 +235,36 @@ class UnifiedResearchDock(QDockWidget):
             self.stacked_widget.addWidget(tab)
         core_layout.addWidget(self.stacked_widget)
 
-        # Wrap core_widget + no-AI overlay in a QStackedWidget for graceful degradation
-        self._content_stack = CurrentPageStack()
-        self._content_stack.addWidget(core_widget)       # index 0 — normal view
-        self._content_stack.addWidget(self._build_no_ai_overlay())  # index 1 — setup prompt
-
-        # Show the correct page based on current AI availability (Search tab stays usable without AI)
-        self._ai_available = bool(getattr(self.llm_manager, "ai_enabled", True))
-        self._update_ai_gate()
-
+        self._apply_release()
         self.bus.ai_availability_changed.connect(self._on_ai_availability_changed)
-        self.main_layout.addWidget(self._content_stack)
-
-    _MANUAL_ALLOWED_TABS = (3,)  # SearchTab (JSTOR / Scholar / Custom links work without AI)
+        self.main_layout.addWidget(core_widget)
 
     def select_tab(self, index: int) -> None:
-        """Switch sidebar tab and update the AI-availability gate."""
+        """Switch sidebar tab. Every tab opens without a model: only what starts a run is gated."""
         btn = self.nav_group.button(index)
-        if btn is not None:
-            btn.setChecked(True)
-        self.stacked_widget.setCurrentIndex(index)
-        self._update_ai_gate()
-
-    def _update_ai_gate(self) -> None:
-        if not hasattr(self, "_content_stack"):
+        if btn is None or btn.isHidden():
             return
-        idx = self.stacked_widget.currentIndex() if hasattr(self, "stacked_widget") else 0
-        allow = getattr(self, "_ai_available", True) or idx in self._MANUAL_ALLOWED_TABS
-        self._content_stack.setCurrentIndex(0 if allow else 1)
+        btn.setChecked(True)
+        self.stacked_widget.setCurrentIndex(index)
 
-    def _build_no_ai_overlay(self) -> QWidget:
-        """Placeholder shown when no AI backend is installed."""
-        overlay = QWidget()
-        lay = QVBoxLayout(overlay)
-        lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lay.setSpacing(12)
-
-        icon = with_icon(QLabel(""), "ai")
-        icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon.setStyleSheet("font-size: 48px;")
-
-        title = QLabel("No AI Backend Installed")
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet("font-size: 18px; font-weight: 700;")
-
-        body = QLabel(
-            "AI features require a local language model backend.\n"
-            "Install Ollama or llama.cpp to get started."
-        )
-        body.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        body.setWordWrap(True)
-        body.setStyleSheet("font-size: 13px; color: #888; max-width: 320px;")
-
-        btn = QPushButton("Set Up AI Features")
-        btn.setFixedHeight(36)
-        btn.setFixedWidth(200)
-        btn.setStyleSheet(
-            "background: #0078D7; color: #fff; border: none; "
-            "border-radius: 6px; font-size: 13px; font-weight: 600;"
-        )
-        btn.clicked.connect(self._open_ai_setup)
-
-        btn_search = QPushButton("Open Search (No AI Needed)")
-        btn_search.setFixedHeight(32)
-        btn_search.setFixedWidth(220)
-        btn_search.clicked.connect(lambda: self.select_tab(3))
-
-        lay.addStretch()
-        lay.addWidget(icon)
-        lay.addWidget(title)
-        lay.addWidget(body)
-        lay.addSpacing(8)
-        lay.addWidget(btn, alignment=Qt.AlignmentFlag.AlignCenter)
-        lay.addWidget(btn_search, alignment=Qt.AlignmentFlag.AlignCenter)
-        lay.addStretch()
-        return overlay
+    def _apply_release(self) -> None:
+        """Leave out what this version does not offer; saved analyses keep their tab, to be read."""
+        from core.registries import release_availability as release
+        blueprints = release.is_available(release.BLUEPRINT_TOOLS)
+        self.btn_bias.setVisible(release.is_available(release.BIAS_LAB))
+        shown = {TAB_TOOLS: blueprints, TAB_EDITOR: blueprints,
+                 TAB_AGENT: release.is_available(release.RESEARCH_AGENT),
+                 TAB_ANALYSIS: release.is_available(release.ANALYSIS_MODE) or self.tab_analysis.has_saved_results()}
+        for index, visible in shown.items():
+            self.nav_group.button(index).setVisible(visible)
+            if not visible and self.stacked_widget.currentIndex() == index:
+                self.select_tab(TAB_CHAT)
 
     def _open_ai_setup(self) -> None:
-        from gui.components.dialogs.settings_dialog import GlobalSettingsDialog
-        dm = getattr(self.app_context, "dialog_manager", None)
-        if dm:
-            dialog = dm.show(
-                GlobalSettingsDialog,
-                key="global_settings",
-                singleton=True,
-                factory=lambda: GlobalSettingsDialog(
-                    self.app_context,
-                    parent=self.parent(),
-                ),
-            )
-            if hasattr(dialog, "focus_ai_setup"):
-                dialog.focus_ai_setup()
+        from gui.components.capability_gate import open_ai_setup
+        open_ai_setup(self.app_context, parent=self.parent())
 
     def _on_ai_availability_changed(self, available: bool) -> None:
-        self._ai_available = bool(available)
-        self._update_ai_gate()
         if available:
             self._on_active_model_changed(None, None)
 

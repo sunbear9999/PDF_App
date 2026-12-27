@@ -1,0 +1,81 @@
+id: core.walkthrough.explore_intelligence
+version: 1
+title: Explore the Intelligence dock
+subtitle: See what was found, go to the passage, and judge it
+category: Finding and connecting evidence
+order: 10
+minutes: 8
+level: beginner
+context: any_project
+prerequisites: [core.walkthrough.first_project]
+outcome: You checked one finding against its passage and recorded your judgement.
+help: [core.intelligence.overview, core.intelligence.artifact_review, core.intelligence.source_navigation]
+steps:
+- id: what
+  title: Suggestions with a source
+  text: |
+    When you add a source, Papyrus looks for names, dates, citations and claims. It does this with rules and, if you installed them, small models. No chat model is involved.
+
+    Some findings will be wrong. Each keeps the passage it came from, so you can check.
+  done_when: {condition: project.has_findings}
+  tip: If this step does not turn to done, no source has been processed yet. Do "Create a project and add a source" first.
+- id: open
+  title: Open the dock
+  text: |
+    Open {ui:Other Tools} → {ui:Intelligence}.
+
+    At the top you choose one source or the whole project. While you read, the dock can follow the open source.
+  target: intelligence.scope
+  before_actions: [{type: open_dock, dock_id: intelligence}]
+  done_when: {condition: dock_open.intelligence}
+- id: people
+  title: Who and what is it about?
+  text: |
+    Open {ui:People & Places}. The names mentioned most come first.
+
+    Look for two things: a name you did not expect, and one thing listed twice under different spellings.
+  target: dock.intelligence
+  before_actions: [{type: open_dock, dock_id: intelligence}, {type: select_tab, dock_id: intelligence, view_id: entities}]
+  done_when: {condition: intel_view.entities}
+  help: core.intelligence.browsing
+- id: claims
+  title: What does it argue?
+  text: |
+    Open {ui:Claims & Evidence}. Each row is a passage that may be a claim, evidence, reasoning or an objection.
+
+    Click one that interests you. Its details appear below the list.
+  target: dock.intelligence
+  before_actions: [{type: open_dock, dock_id: intelligence}, {type: select_tab, dock_id: intelligence, view_id: claims}]
+  done_when: {condition: intel_view.claims}
+- id: jump
+  title: Read it in its place
+  text: |
+    With the row selected, press {ui:Jump to source}. The source opens at the passage.
+
+    Read the paragraph around it. A sentence that looks like the author's claim may be a view the author goes on to reject.
+  target: dock.intelligence
+  done_when: {more: reader.jumps}
+  help: core.intelligence.source_navigation
+- id: judge
+  title: Record your judgement
+  text: |
+    Back in the list, with the same row selected:
+
+    - {ui:Verify} if it is what Papyrus says it is.
+    - {ui:Reject} if it is not.
+    - Or correct its role in the details and save.
+
+    To verify means "this was read correctly". It does not mean "this is true".
+  target: dock.intelligence
+  done_when: {event: finding.reviewed}
+  help: core.intelligence.artifact_review
+- id: end
+  title: You need not review everything
+  text: |
+    Your decisions are kept when the source is processed again. Review what you will use, and leave the rest.
+
+    - Two spellings of one name: select both rows and choose {ui:Merge selected…}.
+    - **Reading list** finds the pages that cover your concepts.
+
+    Next: **Find Evidence**.
+  help: core.intelligence.reading_list

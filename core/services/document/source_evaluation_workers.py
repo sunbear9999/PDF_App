@@ -42,7 +42,7 @@ class EvaluationJob:
 
 
 class MetadataWorker(QThread):
-    """Order: what the user entered, the stored citation, the file itself (with Crossref when online),
+    """Order: what the user entered, the stored citation, the file itself,
     the values of the previous evaluation, and last an ISSN printed on the first pages."""
 
     ready = Signal(object)

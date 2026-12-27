@@ -430,14 +430,14 @@ def build_builtin_key_specs() -> List[KeySpec]:
                 "Open help for the currently focused control",    "F1"),
         KeySpec("app.whats_this",      "What's This?",        "global",
                 "Click a control to see its help topic",          "Shift+F1"),
-        KeySpec("app.walkthrough_toggle", "Open Research Walkthrough", "global",
-                "Open the Guided Research Walkthrough dock",      ""),
+        KeySpec("app.walkthrough_toggle", "Open Guided Walkthroughs", "global",
+                "Open the Guided Walkthroughs dock where you left off", ""),
         KeySpec("app.walkthrough_show_where", "Walkthrough: Show Me Where", "global",
                 "Spotlight the control for the current walkthrough step", ""),
         KeySpec("app.walkthrough_next", "Walkthrough: Next Step", "global",
-                "Advance to the next step in the Research Walkthrough", ""),
+                "Advance to the next step of the walkthrough", ""),
         KeySpec("app.walkthrough_prev", "Walkthrough: Previous Step", "global",
-                "Return to the previous step in the Research Walkthrough", ""),
+                "Return to the previous step of the walkthrough", ""),
 
         # ── PDF Viewer ────────────────────────────────────────────────────────
         KeySpec("pdf.zoom_in",      "Zoom In",           "pdf_viewer",

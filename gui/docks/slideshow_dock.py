@@ -22,16 +22,9 @@ def templates_file() -> str:
 
 
 class PapyrusOpenDeckBridge(QObject):
-    def __init__(self, project_manager, guard=None):
+    def __init__(self, project_manager):
         super().__init__()
         self.project_manager = project_manager
-        self._guard = guard
-
-    @Slot()
-    def allowOnlineImage(self):
-        """The user clicked "Random photo (online)"."""
-        if self._guard is not None:
-            self._guard.allow_image()
 
     @Slot(str)
     def logToPython(self, message):
@@ -92,10 +85,10 @@ class SlideshowTab(QWidget):
         self.web_view.setPage(self.custom_page)
 
         settings = self.web_view.settings()
-        settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True)
+        settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
         settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True)
         settings.setAttribute(QWebEngineSettings.WebAttribute.LocalStorageEnabled, True)
-        self.bridge = PapyrusOpenDeckBridge(self.project_manager, profile.guard)
+        self.bridge = PapyrusOpenDeckBridge(self.project_manager)
         self.channel = QWebChannel()
         self.channel.registerObject("papyrusBridge", self.bridge)
         self.web_view.page().setWebChannel(self.channel)

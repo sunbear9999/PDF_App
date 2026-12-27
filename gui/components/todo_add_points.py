@@ -161,8 +161,7 @@ def attach_walkthrough_plan(panel, app_context) -> None:
     bar = QFrame(panel)
     row = QHBoxLayout(bar)
     row.setContentsMargins(0, 0, 0, 0)
-    label = QLabel("Want the steps as a checklist? Every step and its sub-steps go to your To-do list, "
-                   "with the same Show me guides.", bar)
+    label = QLabel("Prefer a checklist? The steps can go to your To-do list.", bar)
     label.setWordWrap(True)
     button = plan_button(app_context, bar, "Make this my To-do plan…", WALKTHROUGH_ID, "walkthrough.make_plan",
                          "toolbar:walkthrough", icon="todo")

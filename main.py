@@ -124,7 +124,7 @@ def main() -> int:
         return 1
     if arguments[:1] == [SELF_CHECK_FLAG]:
         from core.selfcheck import run_self_check
-        return run_self_check(arguments[1] if len(arguments) > 1 else "")
+        return run_self_check(*arguments[1:3])
     sys.excepthook = global_exception_handler
     try:
         return run_app()

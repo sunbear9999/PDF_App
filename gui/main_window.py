@@ -149,9 +149,6 @@ class MainWindow(QMainWindow):
         QApplication.instance().aboutToQuit.connect(self.dialog_manager.close_all)
 
 
-        if self.settings.value("show_help_on_startup", True, type=bool):
-            QTimer.singleShot(500, self.show_help_window)
-
         # DELAY THE STARTUP: Wait 50ms for the 0x0 window to physically draw on screen
         # before attempting to calculate tabbed dock layouts.
         QTimer.singleShot(50, self._run_startup_sequence)
@@ -424,17 +421,14 @@ class MainWindow(QMainWindow):
             if hasattr(toolbar, "btn_help"):
                 reg.register_widget("toolbar.help_btn", toolbar.btn_help,
                                     topic_id="core.help.whats_this")
-            if hasattr(toolbar, "btn_prompt_editor"):
-                reg.register_widget("toolbar.prompt_editor_btn", toolbar.btn_prompt_editor,
-                                    topic_id="core.prompt_editor.overview")
             if hasattr(toolbar, "btn_tag_manager"):
                 reg.register_widget("toolbar.tag_manager_btn", toolbar.btn_tag_manager,
                                     topic_id="core.tags.overview")
             for target_id, attr, topic in (
-                ("toolbar.research_btn", "btn_research", "core.analysis.overview"),
+                ("toolbar.research_btn", "btn_research", "core.chat.overview"),
                 ("toolbar.workspace_btn", "btn_workspaces", "core.workspace.overview"),
-                ("toolbar.essays_btn", "btn_essays", "core.help.research_walkthrough"),
-                ("toolbar.other_tools_btn", "btn_other_tools", "core.help.research_walkthrough"),
+                ("toolbar.essays_btn", "btn_essays", "core.essay.overview"),
+                ("toolbar.other_tools_btn", "btn_other_tools", "core.papyrus.overview"),
             ):
                 btn = getattr(toolbar, attr, None)
                 if btn is not None:
@@ -464,7 +458,7 @@ class MainWindow(QMainWindow):
         reg.register_resolver(
             "dock.research",
             _research,
-            topic_id="core.analysis.overview",
+            topic_id="core.chat.overview",
         )
         reg.register_resolver(
             "dock.notes",
@@ -623,6 +617,17 @@ class MainWindow(QMainWindow):
     def _load_active_ai_model(self):
         return self._get_active_ai_model()
 
+    def _greet(self):
+        """The Welcome Center, once the last project is open and no message waits for an answer."""
+        from core.events.domains.help_events import HelpIntent, HelpPayload
+        from gui.help.welcome_center import nothing_else_is_asking, shows_at_startup
+        if not shows_at_startup():
+            return
+        if nothing_else_is_asking():
+            self.bus.help_action_requested.emit(HelpIntent.SHOW_WELCOME, HelpPayload())
+        else:
+            QTimer.singleShot(1000, self, self._greet)
+
     def _run_startup_sequence(self):
         settings = QSettings("PDFMultitool", "Workspace")
         last_project_path = settings.value("last_project_path", "")
@@ -633,6 +638,7 @@ class MainWindow(QMainWindow):
         else:
             if hasattr(self, 'layout_manager'):
                 self.layout_manager.restore_last_session()
+        QTimer.singleShot(500, self, self._greet)
 
     def show_help_window(self, initial_tab_index=0):
         from core.events.domains.help_events import HelpIntent, HelpPayload
@@ -905,7 +911,8 @@ class MainWindow(QMainWindow):
                 if runner.isRunning() and not runner.wait(3000):
                     runner.terminate()
 
-        for name in ("source_relink_service", "source_evaluation_service"):
+        for name in ("install_manager", "capability_service", "source_relink_service", "example_project_service",
+                     "source_evaluation_service"):
             if getattr(self.core, name, None) is not None:
                 getattr(self.core, name).shutdown()
         if getattr(self.core, "project_app_service", None) is not None:

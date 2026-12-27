@@ -16,7 +16,7 @@ They come without any warranty. The original author is not responsible for the c
 | 2026-12-24 | `index.html`, `js/ui.js` | Analytics notice and settings removed (Papyrus has no analytics); fonts from the computer instead of Google Fonts; larger decks can be saved as `.odeck` |
 | 2026-12-24 | `og-image.png`, `sitemap.xml`, `robots.txt` | Left out; only the website needs them |
 | 2026-12-24 | `index.html` | html2canvas and jsPDF removed; nothing used them |
-| 2026-12-24 | `js/editor.js` | The random photo button says that it goes online |
+| 2026-12-25 | `js/editor.js`, `index.html` | The random photo buttons, which used picsum.photos, are removed |
 | 2026-12-24 | `js/storage.js` | One symbol in a message |
 | 2026-12-24 | `tailwind.config.js`, `tailwind-build.css` | Styles rebuilt with Tailwind CSS 3.4.1, so that every slide type is styled |
 

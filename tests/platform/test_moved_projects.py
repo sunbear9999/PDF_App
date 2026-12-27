@@ -80,6 +80,17 @@ def test_moved_project_reconnects_documents_beside_it(pm, service, tmp_path):
     assert os.path.exists(pm.project_filepath + relink.BACKUP_SUFFIX)
 
 
+def test_a_moved_document_is_still_one_source_after_reopening(pm, service, tmp_path):
+    _add(pm, tmp_path / "home" / "papers" / "a.txt")
+    entity = pm.list_source_entities()[0].id
+    _move_project(pm, tmp_path / "elsewhere")
+    assert service.check_project()["reconnected"] == 1
+    project = pm.project_filepath
+    pm._conn.close()
+    assert pm.load_project(project)
+    assert [source.id for source in pm.list_source_entities()] == [entity]
+
+
 def test_documents_above_the_project_are_found_at_the_same_relative_place(pm, service, tmp_path):
     _add(pm, tmp_path / "home" / "x.txt")
     shutil.move(tmp_path / "home" / "x.txt", tmp_path / "x.txt")

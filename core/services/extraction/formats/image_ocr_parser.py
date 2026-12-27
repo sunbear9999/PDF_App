@@ -9,10 +9,10 @@ support click-to-highlight the same way PDF word-rects do.
 from __future__ import annotations
 
 import importlib.util
-import shutil
 from typing import Any, Dict, List, Tuple
 
 from core.models.extraction_models import DocumentBlock
+from core.services.document.ocr_engine_setup import tesseract_path
 from core.services.extraction.formats._shared import make_provenance, normalize_text
 
 _EXTRACTOR_NAME = "image_ocr_parser"
@@ -28,7 +28,7 @@ class ImageOcrParser:
     def is_available() -> bool:
         return (
             importlib.util.find_spec("pytesseract") is not None
-            and shutil.which("tesseract") is not None
+            and bool(tesseract_path())
         )
 
     def parse(self, path: str, doc_id: str) -> List[DocumentBlock]:

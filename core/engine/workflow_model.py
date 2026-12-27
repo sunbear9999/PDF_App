@@ -25,6 +25,7 @@ class WorkflowNodeType:
     # Registry-dispatch: when set, _dispatch_step instantiates step_cls instead of
     # calling a legacy handler function.  None = flow-control native or legacy handler.
     step_cls: Optional["Type[CustomExecutionStep]"] = None
+    requires: tuple = ()        # requirement ids (chat_model, …); built-in types: see step_requirements
 
 
 @dataclass

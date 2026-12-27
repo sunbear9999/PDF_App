@@ -8,7 +8,10 @@ from __future__ import annotations
 
 from typing import Optional
 
+from core.help.categories import category_order, home_of
 from core.help.models import HelpTopic
+from core.help.search import SearchIndex
+from core.registries import release_availability
 
 
 class HelpRegistry:
@@ -21,6 +24,7 @@ class HelpRegistry:
 
     def __init__(self) -> None:
         self._topics: dict[str, HelpTopic] = {}
+        self._index = SearchIndex()
 
     # ------------------------------------------------------------------
     # Registration
@@ -34,7 +38,9 @@ class HelpRegistry:
                 f"HelpTopic '{topic.id}' is already owned by plugin '{existing.plugin_id}'; "
                 f"cannot overwrite from '{topic.plugin_id}'"
             )
+        topic.category, topic.subcategory = home_of(topic)
         self._topics[topic.id] = topic
+        self._index.forget(topic.id)
 
     def register_many(self, topics: list[HelpTopic]) -> None:
         for t in topics:
@@ -54,7 +60,26 @@ class HelpRegistry:
     # ------------------------------------------------------------------
 
     def get(self, topic_id: str) -> Optional[HelpTopic]:
-        return self._topics.get(topic_id)
+        """The topic with this id, or the one that replaced it."""
+        found = self._topics.get(topic_id)
+        return found or next((t for t in self._topics.values() if topic_id in t.replaces), None)
+
+    @staticmethod
+    def is_listed(topic: HelpTopic) -> bool:
+        """In the contents and in search. Others open only by F1 or a link."""
+        return topic.browsable and release_availability.is_available(topic.release)
+
+    def listed(self) -> list[HelpTopic]:
+        return [t for t in self._topics.values() if self.is_listed(t)]
+
+    def contents(self) -> list[tuple[str, list[tuple[str, list[HelpTopic]]]]]:
+        """[(category, [(subcategory, topics)])] in reading order, beginner pages first."""
+        tree: dict[str, dict[str, list[HelpTopic]]] = {}
+        for topic in self.listed():
+            tree.setdefault(topic.category, {}).setdefault(topic.subcategory, []).append(topic)
+        return [(category, [(sub, sorted(topics, key=lambda t: t.level != "beginner"))
+                            for sub, topics in tree[category].items()])
+                for category in sorted(tree, key=category_order)]
 
     def lookup_by_feature(self, feature_id: str) -> Optional[HelpTopic]:
         """Return the first topic whose feature_id matches (used by UITargetRegistry → F1)."""
@@ -82,33 +107,9 @@ class HelpRegistry:
     # Search
     # ------------------------------------------------------------------
 
-    def search(self, query: str, max_results: int = 20) -> list[HelpTopic]:
-        """
-        Simple weighted substring search across title, keywords, summary, and body.
-        Returns results ranked by descending score.
-        """
-        q = query.lower().strip()
-        if not q:
-            return list(self._topics.values())[:max_results]
-
-        scored: list[tuple[int, HelpTopic]] = []
-        for t in self._topics.values():
-            score = 0
-            if q in t.title.lower():
-                score += 10
-            if any(q in kw.lower() for kw in t.keywords):
-                score += 8
-            if q in t.summary.lower():
-                score += 5
-            if q in t.body.lower():
-                score += 2
-            if q in t.category.lower():
-                score += 3
-            if score > 0:
-                scored.append((score, t))
-
-        scored.sort(key=lambda x: x[0], reverse=True)
-        return [t for _, t in scored[:max_results]]
+    def search(self, query: str, max_results: int = 30) -> list[HelpTopic]:
+        """Best match first. Every word counts; synonyms and small typing mistakes are understood."""
+        return self._index.search(query, self.listed(), max_results)
 
     def __len__(self) -> int:
         return len(self._topics)

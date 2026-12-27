@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
+from core.plugins.learning_api import LearningApiMixin
 from core.utils import app_paths
 
 if TYPE_CHECKING:
@@ -1158,7 +1159,7 @@ class _PluginIntelligenceNamespace:
         return qualified
 
 
-class PapyrusAPI:
+class PapyrusAPI(LearningApiMixin):
     """
     Typed facade exposing the backend to plugins.
 
@@ -1291,17 +1292,17 @@ class PapyrusAPI:
 
     @property
     def help_registry(self):
-        """Register help topics contributed by this plugin. Returns HelpRegistry."""
+        """The shared HelpRegistry. New code: ``register_help_topic``, which also checks ids."""
         return self._core.help_service.help_registry
 
     @property
     def tutorial_registry(self):
-        """Register tutorials contributed by this plugin. Returns TutorialRegistry."""
+        """The older TutorialRegistry; its tutorials play in the walkthrough dock. New code: ``register_walkthrough``."""
         return self._core.help_service.tutorial_registry
 
     @property
     def ui_targets(self):
-        """Register UI target widgets for tutorial spotlighting. Returns UITargetRegistry."""
+        """The shared UITargetRegistry. New code: ``register_ui_target``, which also cleans up."""
         return self._core.help_service.ui_target_registry
 
     @property
@@ -2118,11 +2119,7 @@ class PapyrusAPI:
         if self._todo_ns is not None:
             self._todo_ns._cleanup()
         self._registered_step_types.clear()
-        # Remove plugin help content
-        hs = getattr(self._core, "help_service", None)
-        if hs is not None:
-            hs.help_registry.remove_plugin_topics(self._plugin_id)
-            hs.tutorial_registry.remove_plugin_tutorials(self._plugin_id)
+        self._cleanup_learning()
         data_registry = getattr(self._core, "data_provider_registry", None)
         if data_registry is not None and hasattr(data_registry, "remove_plugin"):
             data_registry.remove_plugin(self._plugin_id)

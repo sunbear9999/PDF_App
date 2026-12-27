@@ -565,10 +565,12 @@ class AnalysisTab(BaseTab):
             "Run the selected mode and graph contract through the universal intelligence pipeline."
         )
         self.btn_run_mode.clicked.connect(self._run_intelligence_mode)
+        self._run_notice = self.gate_run("ai.analysis", [self.btn_run_mode])
         intel_layout.addWidget(self.btn_run_mode)
         # Compatibility alias for existing event handlers and automation.
         self.btn_run = self.btn_run_mode
         run_layout.addLayout(intel_layout)
+        run_layout.addWidget(self._run_notice)
         self.template_status_label = QLabel()
         self.template_status_label.setWordWrap(True)
         self.template_status_label.setVisible(False)
@@ -648,6 +650,7 @@ class AnalysisTab(BaseTab):
         
         self.btn_gen_comp = with_icon(QPushButton("AI Comparison"), "balance")
         self.btn_gen_comp.clicked.connect(self._trigger_comparison)
+        self.run_gate.add(self.btn_gen_comp)
         comp_opts.addWidget(self.btn_gen_comp)
         comp_layout.addLayout(comp_opts)
         
@@ -956,6 +959,14 @@ class AnalysisTab(BaseTab):
         self.send_to_pipeline(bp, {"outline_1": ctx1, "outline_2": ctx2})
 
     
+
+    def has_saved_results(self) -> bool:
+        """Results made earlier stay readable while this version does not offer new runs."""
+        try:
+            return self.pm.has_document_analyses()
+        except Exception as exc:
+            print(f"[AnalysisTab] Could not look for saved analyses: {exc}")
+            return False
 
     def _render_analysis_result(self, result: dict):
         # Keep completed chunk cards visible above the final master result.

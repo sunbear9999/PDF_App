@@ -9,7 +9,10 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from typing import Optional
+import tempfile
+import time
+from dataclasses import dataclass, field
+from typing import Callable, List, Optional
 
 DEFAULT_TIMEOUT_S = 60
 PIPE, DEVNULL, STDOUT = subprocess.PIPE, subprocess.DEVNULL, subprocess.STDOUT
@@ -48,6 +51,61 @@ def popen(cmd, *, ends_with_app: bool = False, **kwargs) -> subprocess.Popen:
     if ends_with_app and sys.platform == "win32":
         _tie_to_app(process)
     return process
+
+
+STOP_WAIT_S = 3
+POLL_S = 0.1
+
+
+@dataclass
+class CommandResult:
+    returncode: Optional[int] = None
+    output: str = ""
+    cancelled: bool = False
+    timed_out: bool = False
+    # Programs that could not be stopped, e.g. an installer running as administrator.
+    still_running: List[int] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return self.returncode == 0 and not (self.cancelled or self.timed_out)
+
+
+def run_cancellable(cmd, *, cancelled: Callable[[], bool], timeout: Optional[float] = None, **kwargs) -> CommandResult:
+    """Run a program, stopping it and everything it started when cancelled or out of time."""
+    started, result = time.monotonic(), CommandResult()
+    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as output:
+        process = popen(cmd, stdout=output, stderr=STDOUT, stdin=DEVNULL, **kwargs)
+        while process.poll() is None:
+            result.cancelled = cancelled()
+            result.timed_out = timeout is not None and time.monotonic() - started > timeout
+            if result.cancelled or result.timed_out:
+                result.still_running = stop_tree(process)
+                break
+            time.sleep(POLL_S)
+        output.seek(0)
+        result.output, result.returncode = output.read().strip(), process.poll()
+    return result
+
+
+def stop_tree(process: subprocess.Popen) -> List[int]:
+    """Stop a program and its children. Returns the ones this user is not allowed to stop."""
+    import psutil
+    try:
+        root = psutil.Process(process.pid)
+        family = [*root.children(recursive=True), root]
+    except psutil.NoSuchProcess:
+        return []
+    for step, wait in (("terminate", STOP_WAIT_S), ("kill", 1)):
+        for member in family:
+            try:
+                getattr(member, step)()
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+        family = psutil.wait_procs(family, timeout=wait)[1]
+        if not family:
+            break
+    return [member.pid for member in family]
 
 
 def can_install_python_packages() -> bool:

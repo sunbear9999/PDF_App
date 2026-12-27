@@ -94,6 +94,7 @@ class BrainstormTab(BaseTab):
         self.btn_send.clicked.connect(self._send_message)
         input_layout.addWidget(self.btn_send)
 
+        layout.addWidget(self.gate_run("ai.brainstorm", [self.btn_send, self.input_field]))
         layout.addWidget(self.input_wrapper)
 
     def _send_message(self):

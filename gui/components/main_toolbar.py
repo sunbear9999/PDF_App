@@ -75,7 +75,8 @@ class MainToolbar(QToolBar):
         self.addWidget(self.btn_research)
         self.btn_essays = self._make_spawner("Writing", "write", "essays")
         self.addWidget(self.btn_essays)
-        self.addWidget(self._make_spawner("Slideshow Maker", "chart", "slides"))
+        self.btn_slides = self._make_spawner("Slideshow Maker", "chart", "slides")
+        self.addWidget(self.btn_slides)
 
         # 5. Dropdown Spawner
         self.btn_other_tools = with_icon(QPushButton("Other Tools"), "add")
@@ -125,11 +126,6 @@ class MainToolbar(QToolBar):
         self.btn_tag_manager.clicked.connect(mw._open_tag_manager)
         self.addWidget(self.btn_tag_manager)
 
-        self.btn_prompt_editor = QPushButton()
-        self._icon_button(self.btn_prompt_editor, "brain", "Prompt Editor")
-        self.btn_prompt_editor.clicked.connect(mw._open_prompt_editor)
-        self.addWidget(self.btn_prompt_editor)
-
         self.btn_settings = QPushButton()
         self._icon_button(self.btn_settings, "settings", "Settings")
         self.btn_settings.clicked.connect(mw._open_settings)
@@ -138,11 +134,15 @@ class MainToolbar(QToolBar):
         # Help Menu
         self.btn_help = QPushButton()
         self._icon_button(self.btn_help, "help", "Help")
-        self.btn_help.setToolTip("Research Walkthrough, Help Center, tutorials, and What's This? mode")
+        self.btn_help.setToolTip("Guided walkthroughs, Help Center and What's This? mode")
         _bus = mw.bus
         help_menu = QMenu(self)
+        with_icon(help_menu.addAction(
+            "Welcome Center",
+            lambda: _bus.help_action_requested.emit(HelpIntent.SHOW_WELCOME, HelpPayload()),
+        ), "launch")
         wt_action = with_icon(help_menu.addAction(
-            "Research Walkthrough (Recommended)",
+            "Guided Research Walkthrough",
             lambda: _bus.help_action_requested.emit(HelpIntent.SHOW_WALKTHROUGH, HelpPayload()),
         ), "compass")
         font = wt_action.font()
@@ -152,15 +152,13 @@ class MainToolbar(QToolBar):
         with_icon(help_menu.addAction("Help Center", lambda: _bus.help_action_requested.emit(HelpIntent.SHOW_CENTER, HelpPayload())), "book")
         self._add_artifact_guide(help_menu)
         with_icon(help_menu.addAction(
-            "Interactive Tutorials",
-            lambda: _bus.help_action_requested.emit(
-                HelpIntent.SHOW_CENTER, HelpPayload(data={"tab": "tutorials"})
-            ),
+            "All Guided Walkthroughs",
+            lambda: _bus.help_action_requested.emit(HelpIntent.SHOW_WALKTHROUGH, HelpPayload(data={"list": True})),
         ), "graduation")
         help_menu.addSeparator()
         with_icon(help_menu.addAction("What's This?  (Shift+F1)", lambda: _bus.help_action_requested.emit(HelpIntent.SHOW_WHATS_THIS, HelpPayload())), "help")
         help_menu.addSeparator()
-        with_icon(help_menu.addAction("Reset Tutorial Progress", lambda: _bus.help_action_requested.emit(HelpIntent.RESET_PROGRESS, HelpPayload())), "refresh")
+        with_icon(help_menu.addAction("Reset Walkthrough Progress", lambda: _bus.help_action_requested.emit(HelpIntent.RESET_PROGRESS, HelpPayload())), "refresh")
         help_menu.addSeparator()
         from gui.components.dialogs.about_dialog import open_about, open_diagnostics
         with_icon(help_menu.addAction("Export Diagnostics…", lambda: open_diagnostics(mw.app_context, mw)), "download")

@@ -1,0 +1,64 @@
+id: core.walkthrough.choose_setup
+version: 1
+title: Choose what to install
+subtitle: AI is optional, and it is not one thing
+category: Getting started
+order: 3
+minutes: 5
+level: beginner
+outcome: You know which extras you want, including none.
+help: [core.setup.choose, core.setup.kinds_of_processing, core.setup.hardware]
+steps:
+- id: none_needed
+  title: What works with nothing installed
+  text: |
+    Reading, highlights, notes, the board, argument maps, essays, slides, search by words and rule-based extraction work now. Many people need nothing more.
+
+    You can stop here and come back when you miss something.
+  help: core.papyrus.overview
+- id: kinds
+  title: Three different extras
+  text: |
+    | Extra | What it adds | Writes text? |
+    |---|---|---|
+    | **Embedding model** | Finds passages that say the same in other words | No |
+    | **Small models** | One job each: more names, scans, recordings, reading aloud | No |
+    | **Chat model** | Answers questions, brainstorms, drafts | Yes |
+
+    You can take any of them without the others. Installing Ollama for search by meaning does **not** install a chat model.
+
+    Everything runs on this computer.
+  checklist:
+  - {id: no_chat, label: I know that search by meaning does not need a chat model.}
+  - {id: check, label: I know that text written by a model has to be checked.}
+  help: core.setup.kinds_of_processing
+- id: open
+  title: Look at the choices
+  text: |
+    Click the {ui:Settings} button at the right of the toolbar, then the {ui:AI Setup} tab.
+
+    Open a line under *What do you want Papyrus to do?* to see what it needs, how large the download is and what is already installed.
+
+    **Nothing is downloaded until you press Install.** A download can be cancelled, and you can go on working meanwhile.
+  target: toolbar.settings_btn
+  done_when: {condition: window_open.settings}
+  help: core.setup.choose
+- id: decide
+  title: Decide, or decide later
+  text: |
+    A reasonable order:
+
+    1. **Nothing**, until you have worked with one or two sources.
+    2. **Search by meaning**, when searching by words misses too much. This is the most useful extra for many projects.
+    3. **A chat model**, if you want answers and brainstorming, and your computer has room. On a computer with 8 GB of memory or less it is slow.
+
+    Press **I did this** when you have decided. Installing nothing is a decision too.
+  done_when: {any: [{condition: capability.search.meaning}, {condition: capability.ai.chat}]}
+  help: core.setup.hardware
+- id: end
+  title: Later
+  text: |
+    - A grey button always says what it needs, with a link to the right place in AI Setup.
+    - Sources that are already processed keep their results. Papyrus offers to use a new small model in this project; it does not switch it on by itself.
+    - You can remove models in the same place. What they found stays.
+  help: core.setup.remove

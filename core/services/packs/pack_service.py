@@ -49,6 +49,7 @@ from core.services.packs.archive_safety import (
 )
 from core.plugins.plugin_folders import plugin_folders
 from core.services.packs.category_handler import PackCategoryHandler
+from core.services.packs.script_guard import carries_code
 from core.utils import app_paths
 
 if TYPE_CHECKING:
@@ -98,6 +99,7 @@ class PackService(QObject):
     pack_exported = Signal(str)
     pack_imported = Signal(dict)
     operation_failed = Signal(str)
+    left_out: List[str] = []        # what the last import refused, because it contains program code
 
     def __init__(
         self,
@@ -328,6 +330,7 @@ class PackService(QObject):
         Returns summary dict {category: count_imported}.
         """
         summary: Dict[str, int] = {}
+        self.left_out = []
         effective_renames = renames or {}
         try:
             with open_validated_archive(file_path) as zf:
@@ -838,6 +841,9 @@ class PackService(QObject):
                 key = data.pop("_pack_id", data.get("name", ""))
                 if not key or (ids and key not in ids):
                     continue
+                if carries_code(data):
+                    self.left_out.append(data.get("name") or key)
+                    continue
                 new_key = renames.get(key, key)
                 if new_key != key:
                     data["name"] = new_key
@@ -896,6 +902,9 @@ class PackService(QObject):
             if any(key.startswith(p) for p in _CORE_STEP_PREFIXES):
                 continue
             if ids and key not in ids:
+                continue
+            if carries_code(step_data):
+                self.left_out.append(key)
                 continue
             new_key = renames.get(key, key)
             try:

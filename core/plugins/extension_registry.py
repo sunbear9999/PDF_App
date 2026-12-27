@@ -254,6 +254,9 @@ class DockActionSpec:
 
     position: int = 50
     plugin_id: str = ""
+    # A capability id (core/registries/capability_registry.py). While it is not met the action is
+    # greyed out, says what is missing and links to AI Setup.
+    capability: str = ""
 
     def __post_init__(self):
         if self.mounts is None:

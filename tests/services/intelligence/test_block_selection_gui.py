@@ -88,7 +88,7 @@ def test_source_host_carries_anchor_through_open_service_without_search(ctx, blo
               'spans':[dict(selection['block_spans'][0], quote=selection['quote'])]}
     captured = []
     ctx.bus.source_action_requested.connect(lambda intent, payload: captured.append(payload))
-    host = SimpleNamespace(_ctx=ctx, bus=ctx.bus, _viewers={'txt':SimpleNamespace(show_anchor=lambda *_: None)})
+    host = SimpleNamespace(jumps=0, _ctx=ctx, bus=ctx.bus, _viewers={'txt':SimpleNamespace(show_anchor=lambda *_: None)})
     assert SourceViewerHost.navigate_to_target(host, anchor)
     assert captured[0].context['source_anchor'] == anchor
     pm = ctx.project_manager

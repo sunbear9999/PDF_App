@@ -122,14 +122,13 @@ def test_walkthrough_closed_right_after_a_theme_change_raises_nothing(app):
     calls = []
 
     class Panel(QWidget):
-        _example_card = None
-        _disclaimer_card = SimpleNamespace(refresh_style=lambda _role: None)
+        view = SimpleNamespace(intro_cards=[SimpleNamespace(refresh_style=lambda _role: None)])
 
         def _render_step(self):
             calls.append(1)
-    from gui.help.walkthrough_panel import ResearchWalkthroughPanel
+    from gui.help.walkthrough_player import WalkthroughPlayer
     panel = Panel()
-    ResearchWalkthroughPanel.update_theme(panel)
+    WalkthroughPlayer.update_theme(panel)
     panel.deleteLater()
     QApplication.sendPostedEvents(panel, QEvent.Type.DeferredDelete)
     app.processEvents()

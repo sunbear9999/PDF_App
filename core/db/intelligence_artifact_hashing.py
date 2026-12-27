@@ -62,23 +62,28 @@ def stored_semantic_hash(conn: Any, artifact_id: str, row_reader) -> Optional[st
     return artifact_payload_hash(hash_values_from_row(row)) if row else None
 
 
-def _base_prose_projection():
+def _base_prose_projection(with_location=False):
     # Keep arbitrary parser/plugin metadata. Exclude only identity and fields
     # written back by the Claims producer, never fields on a reviewed row.
+    # Where the file lies is not content: a moved project is not out of date.
     paths = ",".join(f"'$.{name}'" for name in (*MACHINE_ROLE_FIELDS, PRODUCER_METADATA_KEY))
     metadata = f"CASE WHEN json_valid(a.metadata_json) THEN json_remove(a.metadata_json,{paths}) ELSE a.metadata_json END"
-    fields = ",".join(metadata if key == "metadata_json" else f"a.{key}" for key in _HASHED_KEYS)
+    fields = ",".join(metadata if key == "metadata_json" else f"a.{key}" for key in _HASHED_KEYS if with_location or key != "source_path")
     return ("CASE WHEN a.artifact_type IN ('sentence','transcript_segment') AND "
             f"a.review_state='unreviewed' THEN json_array({fields}) END")
 
 
-def fingerprint_rows(conn, identities, row_reader, batch_size, *, base_prose=False):
-    """Project only fields that can change dependency meaning or eligibility."""
+def fingerprint_rows(conn, identities, row_reader, batch_size, *, base_prose=False,
+                     with_location=False):
+    """Project only fields that can change dependency meaning or eligibility.
+
+    ``with_location`` gives the older form, which also held the file's path.
+    """
     if not conn:
         return []
     pending = iter(dict.fromkeys(identities))
     result = []
-    prose = _base_prose_projection() if base_prose else "NULL"
+    prose = _base_prose_projection(with_location) if base_prose else "NULL"
     while batch := list(islice(pending, batch_size)):
         slots = ",".join("?" for _ in batch)
         rows = conn.execute(

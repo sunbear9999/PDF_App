@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 )
 
 from .tag_panel import TagFilterWidget, TagManagerDialog, TagChip
+from gui.components.capability_gate import CapabilityGate, blueprint_state
 from gui.icons import add_item, with_icon
 from gui.utils.window_fit import fit_to_screen
 
@@ -563,6 +564,8 @@ class LocalLawsDock(QWidget):
         self.ai_suggest_btn.clicked.connect(self._run_ai_query_assist)
         ai_target_row.addWidget(self.ai_suggest_btn)
         ai_layout.addLayout(ai_target_row)
+        self._ai_gate = CapabilityGate(self.app_context, self._ai_needs, [self.ai_suggest_btn], self)
+        ai_layout.addWidget(self._ai_gate.notice)
 
         ai_tips = QLabel(
             '<small><b>Tips:</b> mention state/circuit, legal theory, and era. '
@@ -1378,16 +1381,16 @@ class LocalLawsDock(QWidget):
     # AI Query Assistant
     # ------------------------------------------------------------------
 
+    def _ai_needs(self):
+        definition = self.api.blueprints.get(self._query_blueprint_id)
+        return blueprint_state(self.app_context, definition.create() if definition else None, "Suggest Query")
+
     def _run_ai_query_assist(self):
         issue = self.ai_issue_edit.toPlainText().strip()
         if not issue:
             self.api.notify("Please describe the legal issue first.", level="warning")
             return
-        if not self.api.llm.ai_enabled:
-            self.api.notify(
-                "AI is not available — check that Ollama is running and a model is selected.",
-                level="warning",
-            )
+        if not self._ai_gate.available:
             return
 
         bp_def = self.api.blueprints.get(self._query_blueprint_id)

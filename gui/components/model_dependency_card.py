@@ -1,11 +1,10 @@
-"""Catalog-driven model controls with the shared asynchronous installer."""
+"""Catalog-driven model controls on the application's install queue."""
 from PySide6.QtCore import Signal, Qt
-from PySide6.QtWidgets import (QGroupBox, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QApplication, QFileDialog,
+from PySide6.QtWidgets import (QGroupBox, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFileDialog,
                                QCheckBox)
-from gui.components.model_dependency_tasks import ModelDependencyWorker
 from gui.components.artifact_actions import bind_artifact_action
 from gui.components.sentence_role_setup_card import catalog_detail_labels
-from core.events.domains.intelligence_events import IntelligenceEvent, ProcessingStatePayload
+from core.services.system.install_manager import InstallState
 
 MAX_STATUS_CHARS = 320
 MAX_LOG_CHARS = 4000
@@ -17,8 +16,8 @@ class ModelDependencyCard(QGroupBox):
 
     def __init__(self, app_context, parent=None):
         super().__init__(parent)
-        self.ctx, self.dependency, self.worker = app_context, {}, None
-        self._closing = False
+        self.ctx, self.dependency = app_context, {}
+        self._closing = self._busy = False
         layout = QVBoxLayout(self)
         self.description, self.status = QLabel(self), QLabel(self)
         self.description.setWordWrap(True)
@@ -43,6 +42,8 @@ class ModelDependencyCard(QGroupBox):
         layout.addLayout(bar)
         for name, label in (("install", "Install or Repair Selected Model"), ("import_model", "Import Model Folder"), ("validate_model", "Validate Model")):
             bind_artifact_action(app_context, self, "intelligence.model." + name, label, getattr(self, name), "toolbar:intelligence:models")
+        if self._installer:
+            self._installer.installs.changed.connect(self._job_changed)
 
     def set_dependency(self, dependency):
         self.dependency = dict(dependency)
@@ -63,6 +64,9 @@ class ModelDependencyCard(QGroupBox):
             label.setStyleSheet("")
             label.setTextFormat(Qt.TextFormat.PlainText)
             self.details.addWidget(label)
+        job = self._job()
+        if job is not None and job.active:
+            self._show_job()
 
     def _show_use_box(self):
         """Read/write the project setting off-thread (ModelReadinessService owns its locks)."""
@@ -98,11 +102,11 @@ class ModelDependencyCard(QGroupBox):
             self._setting_runner().start("set_resource_enabled", setting_key=key, enabled=bool(enabled))
 
     def install(self):
-        if self.worker:
-            self.worker.cancel()
-            self.status.setText("Cancellation requested; waiting for the installer to stop.")
-            return
-        self._start("install")
+        job = self._job()
+        if job is not None and job.active:
+            self.ctx.model_install_service.cancel(self.dependency["id"])
+        else:
+            self._start("install")
 
     def import_model(self):
         folder = QFileDialog.getExistingDirectory(self, "Import model folder")
@@ -112,51 +116,45 @@ class ModelDependencyCard(QGroupBox):
     def validate_model(self):
         self._start("validate")
 
+    @property
+    def _installer(self):
+        return getattr(self.ctx, "model_install_service", None)
+
+    def _job(self):
+        return self._installer.job(self.dependency.get("id", "")) if self._installer else None
+
     def _start(self, action, folder=""):
-        service = getattr(self.ctx, "model_dependency_service", None)
-        if self._closing or self.worker or not service:
+        job = self._job()
+        if self._closing or not self._installer or (job is not None and job.active):
             return
-        self.worker = ModelDependencyWorker(service, self.dependency["id"], QApplication.instance(), action=action, source_dir=folder)
-        self.worker.done.connect(self._done, Qt.ConnectionType.QueuedConnection)
-        self.worker.progress.connect(self._progress, Qt.ConnectionType.QueuedConnection)
-        self.worker.finished.connect(self._finished, Qt.ConnectionType.QueuedConnection)
-        self.worker.log.connect(self._log, Qt.ConnectionType.QueuedConnection)
-        self.install_button.setText("Cancel" if action == "install" else "Working…")
-        self.install_button.setEnabled(action == "install")
-        self.import_button.setEnabled(False)
-        self.validate_button.setEnabled(False)
-        self.status.setText("Installing / checking model…")
-        self.busy_changed.emit(True)
-        self.worker.start()
+        self._installer.start(self.dependency["id"], action, folder)
 
-    def _done(self, identity, ok, error):
-        if self._closing:
+    def _job_changed(self, key):
+        """The queue belongs to the application; this card only shows what it says."""
+        if self._closing or not self._installer or key != self._installer.key(self.dependency.get("id", "")):
             return
-        self.status.setText("Model operation completed." if ok else error[-MAX_STATUS_CHARS:] or "Model operation failed.")
-        self.status.setToolTip(error[-MAX_LOG_CHARS:])
-        bus = getattr(self.ctx, "bus", None)
-        if bus is not None:
-            bus.intelligence_state_changed.emit(IntelligenceEvent.MODEL_DEPENDENCY_CHANGED, ProcessingStatePayload(dependency_id=identity))
-
-    def _finished(self):
-        self.worker = None
-        self.install_button.setText("Install / repair")
-        self.install_button.setEnabled(bool(self.dependency.get("installable")))
-        self.import_button.setEnabled(True)
-        self.validate_button.setEnabled(True)
-        self.busy_changed.emit(False)
-        if not self._closing:
+        self._show_job()
+        job = self._job()
+        if job is not None and not job.active:
             self.changed.emit()
 
-    def _progress(self, identity, current, total, message):
-        if not self._closing:
-            self.status.setText(f"{message} · {int(current * 100 / total) if total else 0}%")
-
-    def _log(self, identity, message):
-        if not self._closing:
-            self.status.setToolTip(str(message)[-MAX_LOG_CHARS:])
+    def _show_job(self):
+        job = self._job()
+        busy = bool(job and job.active)
+        if busy != self._busy:
+            self._busy = busy
+            self.busy_changed.emit(busy)
+        self.install_button.setText("Cancel" if busy else "Install / repair")
+        self.install_button.setEnabled(job.state is not InstallState.CANCELLING if busy
+                                       else bool(self.dependency.get("installable")))
+        self.import_button.setEnabled(not busy)
+        self.validate_button.setEnabled(not busy)
+        if job is None:
+            return
+        text = f"{job.message} · {job.percent}%" if busy and job.percent >= 0 else job.message
+        self.status.setText((text or "Working…")[:MAX_STATUS_CHARS])
+        self.status.setToolTip(job.details[-MAX_LOG_CHARS:])
 
     def shutdown(self):
+        """Closing a window does not stop an installation; it continues in the queue."""
         self._closing = True
-        if self.worker:
-            self.worker.cancel()

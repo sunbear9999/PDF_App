@@ -1,0 +1,55 @@
+id: core.walkthrough.notes_and_highlights
+version: 1
+title: Highlight and take notes
+subtitle: Mark what matters, and say why
+category: Reading and sources
+order: 10
+minutes: 5
+level: beginner
+context: any_project
+prerequisites: [core.walkthrough.first_project]
+outcome: You have a highlight with a note that you can find again.
+help: [core.annotations.highlights, core.notes.overview, core.tags.overview]
+steps:
+- id: open
+  title: Open a source
+  text: Click a document in the list on the left.
+  target: dock.explorer
+  done_when: {event: source.opened}
+  tip: Is one open already? Press "I did this".
+- id: highlight
+  title: Highlight a passage and say why
+  text: |
+    1. Select a sentence with the mouse. Take the one that carries the point, not the whole paragraph.
+    2. Right-click it and choose {ui:Highlight...} and a colour. In sources that are not PDFs it is called {ui:Highlight Selection}.
+    3. A small box opens. Write one sentence in your own words: what the passage says, or why you need it. Press **Enter**.
+
+    Click the highlight whenever you want to read or change the note. In a few weeks the note will be worth more than the colour.
+  target: dock.source_viewer
+  done_when: {more: project.notes}
+  tip: The colours have no fixed meaning. Some people use one for support and one for doubts.
+  help: core.annotations.highlights
+- id: list
+  title: Find it again
+  text: |
+    Open {ui:Other Tools} → {ui:Notes List}.
+
+    Choose {ui:Entire Project} to see the notes of all sources. Click a note to go back to its place.
+  target: notes.scope
+  before_actions: [{type: open_dock, dock_id: notes}]
+  done_when: {condition: dock_open.notes}
+  help: core.notes.overview
+- id: tags
+  title: Sort with tags
+  text: |
+    Right-click a note and choose {ui:Manage Tags}. A tag such as *method* or *doubtful* lets you filter the list, whatever source the notes are from.
+
+    You can leave this for later. Three or four tags are easier to use than thirty.
+  help: core.tags.overview
+- id: end
+  title: From notes to an argument
+  text: |
+    Highlights and notes can go onto the board, where you connect them with your claims. {ui:Inbox} on the board lists those that are not on it yet.
+
+    Next: **Connect evidence to claims**.
+  help: core.intelligence.inbox

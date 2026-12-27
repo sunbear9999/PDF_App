@@ -350,6 +350,9 @@ class DocumentDB(BaseDB):
         )
         return [{"chunk_index": r[0], "json_data": r[1]} for r in cursor.fetchall()]
     
+    def has_document_analyses(self) -> bool:
+        return bool(self._conn) and self._conn.execute("SELECT 1 FROM document_analyses LIMIT 1").fetchone() is not None
+
     def clear_document_analyses(self, doc_path, template_id):
         if not self._conn: return
         self._execute_analysis_write("DELETE FROM document_analyses WHERE doc_path = ? AND template_id = ?", (doc_path, template_id))

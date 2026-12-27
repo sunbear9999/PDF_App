@@ -1,5 +1,4 @@
 """Ship 4 canvas: argument focus, board health, section outline, stale/superseded, Connect tool, gap to-do."""
-import json
 import pathlib
 
 import pytest
@@ -299,8 +298,6 @@ def test_every_ship4_action_has_a_keyspec_and_help_topic():
     ids = {row[0] for row in _SPECS}
     assert {"workspace.connect_tool", "workspace.board_health", "workspace.argument_tree",
             "workspace.clear_focus"} <= ids
-    topics = json.loads(pathlib.Path("core/help/content/help_topics.json").read_text())
-    rows = topics if isinstance(topics, list) else topics.get("topics", list(topics.values()))
-    text = json.dumps(rows)
+    text = "".join(path.read_text(encoding="utf-8") for path in pathlib.Path("core/help/content/topics").glob("*.yaml"))
     for phrase in ("Board Health", "Argument Tree", "Connect tool", "Copy Outline with Citations", "Stale"):
         assert phrase in text, phrase

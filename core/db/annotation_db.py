@@ -79,6 +79,12 @@ class AnnotationDB(BaseDB):
                 return []
             return [(row[0], row[1]) for row in self._conn.execute("SELECT id, doc_id FROM highlights")]
 
+    def has_highlights(self) -> bool:
+        """One row at most, so the interface may ask."""
+        lock = getattr(self.manager, 'db_lock', None)
+        with lock if lock is not None else nullcontext():
+            return self._conn is not None and self._conn.execute("SELECT 1 FROM highlights LIMIT 1").fetchone() is not None
+
     def iter_highlights(self, source_path, *, cancelled=lambda: False, **filters):
         after_id = None
         while not cancelled():

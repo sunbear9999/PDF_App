@@ -48,10 +48,6 @@ class SearchTab(BaseTab):
         self.citation_runner.failed.connect(lambda error: with_icon(self.status_lbl, "", f"Citation search: {error}"))
         self.destroyed.connect(self._on_destroyed)
         bus = getattr(app_context, "bus", None)
-        self._ai_sig = getattr(bus, "ai_availability_changed", None)
-        if self._ai_sig is not None:
-            self._ai_sig.connect(self._sync_ai_state)
-        self._sync_ai_state(self._is_ai_enabled())
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
@@ -103,13 +99,8 @@ class SearchTab(BaseTab):
         header_layout.addWidget(self.btn_settings)
         layout.addLayout(header_layout)
 
-        self.ai_off_lbl = QLabel(
-            "AI is currently off. Use the manual search bar above anytime, "
-            "or enable a model in Settings → AI Setup to generate cards here."
-        )
-        self.ai_off_lbl.setWordWrap(True)
-        self.ai_off_lbl.setVisible(False)
-        layout.addWidget(self.ai_off_lbl)
+        gate_place = QVBoxLayout()
+        layout.addLayout(gate_place)
 
         self.input_goal = QTextEdit()
         self.input_goal.setPlaceholderText(
@@ -148,22 +139,13 @@ class SearchTab(BaseTab):
         options_layout.addWidget(self.chk_advanced)
         options_layout.addWidget(self.btn_generate)
         layout.addLayout(options_layout)
+        gate_place.addWidget(self.gate_run(
+            "ai.search_terms", [self.btn_generate, self.input_goal, self.term_count_slider]))
 
     def _on_term_count_changed(self, value: int) -> None:
         self.count_label.setText(f"Search cards: {value}")
         noun = "Term" if value == 1 else "Terms"
         self.btn_generate.setText(f"Generate {value} Search {noun}")
-
-    def _is_ai_enabled(self) -> bool:
-        llm = getattr(self.app_context, "llm_manager", None)
-        return True if llm is None else bool(getattr(llm, "ai_enabled", True))
-
-    def _sync_ai_state(self, available: bool) -> None:
-        enabled = bool(available)
-        self.ai_off_lbl.setVisible(not enabled)
-        self.input_goal.setEnabled(enabled)
-        self.term_count_slider.setEnabled(enabled)
-        self.btn_generate.setEnabled(enabled)
 
     def _handle_manual_search(self, engine, text):
         if not text:
@@ -225,7 +207,7 @@ class SearchTab(BaseTab):
         else:
             with_icon(self.status_lbl, "success", f"Generated {rendered} of {req} requested search cards (scroll to inspect all)"
             )
-        self.btn_generate.setEnabled(self._is_ai_enabled())
+        self.btn_generate.setEnabled(True)
         self.scroll_area.verticalScrollBar().setValue(0)
 
     def _term_card_action(self, action, data):
@@ -242,7 +224,7 @@ class SearchTab(BaseTab):
         if payload.get("type") == "search_terms":
             if not payload.get("success", True):
                 with_icon(self.status_lbl, "error", "Could not parse generated search terms.")
-                self.btn_generate.setEnabled(self._is_ai_enabled())
+                self.btn_generate.setEnabled(True)
                 return
             self.render_search_terms(payload.get("items", []))
             return
@@ -269,7 +251,7 @@ class SearchTab(BaseTab):
 
     def _trigger_ai_search(self):
         goal = self.input_goal.toPlainText().strip()
-        if not goal or not self._is_ai_enabled():
+        if not goal or not self.run_gate.available:
             return
         count = int(self.term_count_slider.value())
         self._last_requested_count = count
@@ -298,11 +280,6 @@ class SearchTab(BaseTab):
 
     def _on_destroyed(self) -> None:
         self.citation_runner.shutdown()
-        if self._ai_sig is not None:
-            try:
-                self._ai_sig.disconnect(self._sync_ai_state)
-            except (RuntimeError, TypeError):
-                pass
 
     def update_theme(self, theme):
         super().update_theme(theme)

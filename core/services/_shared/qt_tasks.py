@@ -16,9 +16,17 @@ from PySide6.QtCore import QObject, Qt, QThread, Signal
 
 
 class CallableWorker(QThread):
-    """Execute a no-argument callable on a QThread."""
+    """Execute a no-argument callable on a QThread.
 
-    finished = Signal()
+    ``finished`` is Qt's own signal: once, after success and failure alike. ``succeeded`` and ``error`` say
+    which it was. At ``finished`` the thread is still closing, so call ``wait()`` before letting a worker go.
+
+    Give a worker one owner. One that had both a parent and a pending ``deleteLater()`` was destroyed twice
+    when its service went away first (native crash, 2026-12-27): keep it in an attribute, connect a bound
+    method with a queued connection, then ``wait()`` and drop the attribute.
+    """
+
+    succeeded = Signal()
     error = Signal(str)
 
     def __init__(self, operation: Callable[[], None], parent: Optional[QObject] = None):
@@ -28,7 +36,7 @@ class CallableWorker(QThread):
     def run(self) -> None:
         try:
             self._operation()
-            self.finished.emit()
+            self.succeeded.emit()
         except Exception as exc:
             self.error.emit(f"{exc}\n{traceback.format_exc()}")
 
@@ -88,22 +96,29 @@ class WorkerSet:
 
     def start(self, worker: QThread, on_success, on_error) -> QThread:
         def success() -> None:
+            if worker not in self._workers:      # it already ended with an error
+                return
             try:
                 on_success()
             finally:
-                self._workers.discard(worker)
+                self._ended(worker)
 
         def error(message: str) -> None:
             try:
                 on_error(message)
             finally:
-                self._workers.discard(worker)
+                self._ended(worker)
 
         worker.finished.connect(success)
         worker.error.connect(error)
         self._workers.add(worker)
         worker.start()
         return worker
+
+    def _ended(self, worker: QThread) -> None:
+        if worker in self._workers:
+            worker.wait()
+            self._workers.discard(worker)
 
     def discard(self, worker: QThread) -> None:
         self._workers.discard(worker)
@@ -154,20 +169,18 @@ class SerialTaskQueue(QObject):
         if not self._pending:
             self._worker = None
             return
-        worker = CallableWorker(self._pending.popleft(), self)
+        worker = CallableWorker(self._pending.popleft())
         self._worker = worker
-        worker.finished.connect(lambda current=worker: self._advance(current))
-        worker.error.connect(lambda message, current=worker: self._failed(current, message))
+        worker.finished.connect(self._advance, Qt.ConnectionType.QueuedConnection)
+        worker.error.connect(self._failed)
         worker.start()
 
-    def _failed(self, worker: QThread, message: str) -> None:
+    def _failed(self, message: str) -> None:
         print(f"Background service task failed: {message}")
-        self._advance(worker)
 
-    def _advance(self, worker: QThread) -> None:
-        if worker is not self._worker:
+    def _advance(self) -> None:
+        worker, self._worker = self._worker, None
+        if worker is None:
             return
-        self._worker = None
-        if worker is not None:
-            worker.deleteLater()
+        worker.wait()
         self._start_next()

@@ -5,15 +5,7 @@ import os
 from PySide6.QtCore import QElapsedTimer, QEvent, QTimer, QUrl, Qt
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (
-    QComboBox,
-    QFrame,
-    QHBoxLayout,
-    QLabel,
-    QPushButton,
-    QSlider,
-    QTextEdit,
-    QVBoxLayout,
-    QWidget,
+    QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QSlider, QTextEdit, QVBoxLayout, QWidget,
 )
 
 from core.events.domains.document_events import DocumentEventPayload, SourceEvent, SourceIntent, SourcePayload, VideoEvent
@@ -22,6 +14,7 @@ from gui.components.dialogs.reference_note_dialog import open_reference_note
 from gui.components.transcript_note_selection import render_transcript, selected_segments
 from gui.components.media_export_actions import MediaExportActions
 from gui.components.flow_layout import FlowLayout, flow_policy
+from gui.components.transcribe_button import TranscribeButton
 from gui.icons import with_spec
 
 try:
@@ -152,8 +145,11 @@ class VideoPlayer(QWidget):
         controls_layout.addWidget(self.caption_btn)
         controls_layout.addWidget(self.speed_combo)
         controls_layout.addWidget(self.volume)
+        self.transcribe_btn = TranscribeButton(self._ctx, self)
+        controls_layout.addWidget(self.transcribe_btn)
         self._inject_plugin_buttons(controls_layout)
         layout.addWidget(controls)
+        layout.addWidget(self.transcribe_btn.gate.notice)
 
         self.transcript_view = QTextEdit(self)
         self.transcript_view.setReadOnly(True)
@@ -274,6 +270,7 @@ class VideoPlayer(QWidget):
     def _on_video_status(self, event: VideoEvent, payload):
         if payload.source_id != self.source_id:
             return
+        self.transcribe_btn.sync(status=payload.status or "")
         if event == VideoEvent.TRANSCRIPTION_STARTED:
             self._transcription_timer.restart()
             self._set_status(self._estimate_status())
@@ -281,6 +278,7 @@ class VideoPlayer(QWidget):
             self._set_status(self._estimate_status(progress_seconds=payload.progress))
         elif event == VideoEvent.TRANSCRIPTION_COMPLETED:
             self.segments = payload.segments or []
+            self.transcribe_btn.sync()
             self.caption_label.setText("")
             self._render_transcript()
             self._set_status("Transcription complete. Captions and video search are ready.", transient=False)
@@ -295,6 +293,7 @@ class VideoPlayer(QWidget):
         self._active_segment_index = -1
         self._render_transcript()
         status = transcript.get("status", "")
+        self.transcribe_btn.sync(status=status)
         if status == "running":
             self._set_status(self._estimate_status())
         elif status == "failed":

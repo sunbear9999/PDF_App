@@ -359,6 +359,8 @@ class PapyrusCore:
         self.project_app_service = ProjectAppService(self.project_manager, self.llm_manager)
         from core.services.project.source_relink_service import SourceRelinkService
         self.source_relink_service = SourceRelinkService(self.project_manager, self.bus)
+        from core.services.example_project.service import ExampleProjectService
+        self.example_project_service = ExampleProjectService(self.project_manager, self.bus, user_data_dir, self.llm_manager)
         self.document_app_service = DocumentAppService(self.project_manager)
         self.source_import_service = SourceImportService(
             self.project_manager,
@@ -428,6 +430,11 @@ class PapyrusCore:
         self.model_dependency_service = ModelDependencyService(
             models_root=os.path.join(user_data_dir, "models")
         )
+        self.model_dependency_service.recover()
+        from core.services.intelligence.model_install_service import ModelInstallService
+        from core.services.system.install_manager import InstallManager
+        self.install_manager = InstallManager()
+        self.model_install_service = ModelInstallService(self.install_manager, self.model_dependency_service, self.bus)
         from core.registries.intelligence_stage_registry import (
             IntelligenceStageRegistry,
             builtin_stage_specs,
@@ -781,6 +788,7 @@ class PapyrusCore:
             self.llm_manager,
             user_data_dir,
             self.bus,
+            install_manager=self.install_manager,
         )
         self.ai_setup_service.startup_check()
         self.model_role_service.ai_setup_service = self.ai_setup_service
@@ -794,6 +802,26 @@ class PapyrusCore:
         self.model_readiness_service = ModelReadinessService(self.project_manager, self.model_dependency_service,
             self.sentence_classifier_service, self.processing_policy_service, backends=self.llm_backend_registry,
             setup=self.ai_setup_service, roles=self.model_role_service, user_data_dir=self.user_data_dir)
+
+        # What can run, and what is missing for the rest: read by every dock, dialog and menu.
+        from core.registries.capability_registry import CapabilityRegistry
+        from core.services.system.capability_builtins import register_builtin_capabilities
+        from core.services.system.capability_facts import FactReader
+        from core.services.system.capability_service import CapabilityService
+        self.capability_registry = CapabilityRegistry()
+        register_builtin_capabilities(self.capability_registry, self.intelligence_stage_registry)
+        self.capability_service = CapabilityService(
+            self.capability_registry,
+            FactReader(backends=self.llm_backend_registry, llm=self.llm_manager, setup=self.ai_setup_service,
+                       roles=self.model_role_service, dependencies=self.model_dependency_service,
+                       policy=self.processing_policy_service, installs=self.install_manager,
+                       project_manager=self.project_manager, user_data_dir=self.user_data_dir),
+            self.bus, self.install_manager, stages=self.intelligence_stage_registry,
+            node_types=self.workflow_node_type_registry, step_library=self.step_manager)
+        self.workflow_runner_service.capability_service = self.capability_service
+        self.processing_plan_service.capability_service = self.capability_service
+        self._connect_walkthroughs()
+        self.capability_service.refresh()
 
         # 5. Plugin extension registry (GUI extension points for plugins)
         self.plugin_extension_registry = PluginExtensionRegistry()
@@ -833,8 +861,30 @@ class PapyrusCore:
         self.bus.project_clearing_started.connect(lambda *_: self.extraction_cache.clear_memory())
         load_plugins(self)
 
+    def _connect_walkthroughs(self) -> None:
+        """Walkthrough steps can wait for facts about the project and about what is installed."""
+        from core.help.walkthrough_conditions import install_core_conditions
+        from core.help.walkthrough_counts import install_counts
+        example = self.example_project_service
+        example.capability_service = self.capability_service
+        install_core_conditions(self.help_service.ui_target_registry, self.project_manager, self.capability_service, example)
+        install_counts(self.help_service.ui_target_registry, self.project_manager,
+                       lambda: getattr(self, "methodology_service", None))
+        self.help_service.walkthroughs.example_included = lambda: example.available
+
+        def hidden(capability_id: str) -> bool:
+            try:
+                return self.capability_service.state(capability_id).hidden
+            except KeyError:                # its plugin was removed
+                return True
+        self.help_service.walkthroughs.capability_hidden = hidden
+        self.help_service.walkthroughs.capability_known = lambda item: self.capability_registry.get(item) is not None
+
     def _register_builtin_dock_actions(self) -> None:
         """Register core built-in DockActionSpecs (not from plugins)."""
+        from core.registries import release_availability as release
+        if not release.is_available(release.BLUEPRINT_TOOLS):
+            return
         try:
             from core.engine.dock_mounts import SOURCE_VIEWER_TEXT_SELECTION
             from core.plugins.extension_registry import DockActionSpec, DockActionContext

@@ -80,10 +80,10 @@ TIPS: Dict[str, str] = {
     "intelligence.previous_page": "Show the previous page of results.",
     "intelligence.next_page": "Show the next page of results.",
     # Guided Research Walkthrough
-    "app.walkthrough_toggle": "Open the Guided Research Walkthrough: a human-led step-by-step path from question to verified draft.",
+    "app.walkthrough_toggle": "Open the Guided Walkthroughs where you left off: learn Papyrus step by step in your own project.",
     "app.walkthrough_show_where": "Dim the background and spotlight the exact control for this step. Click Got it or Escape anytime.",
-    "app.walkthrough_next": "Move to the next step in the Research Walkthrough.",
-    "app.walkthrough_prev": "Go back to the previous step in the Research Walkthrough.",
+    "app.walkthrough_next": "Move to the next step of the walkthrough.",
+    "app.walkthrough_prev": "Go back to the previous step of the walkthrough.",
 }
 
 from gui.managers.todo_key_specs import TIPS as _TODO_TIPS  # noqa: E402

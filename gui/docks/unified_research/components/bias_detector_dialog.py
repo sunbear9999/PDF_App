@@ -53,6 +53,8 @@ class BiasDetectorDialog(QDialog):
         self.btn_run = with_icon(QPushButton("Run Assessment"), "play")
         self.btn_run.clicked.connect(self._run_assessment)
         ctrl_layout.addWidget(self.btn_run)
+        from gui.components.capability_gate import CapabilityGate
+        self.run_gate = CapabilityGate(self._ctx, "ai.bias_check", [self.btn_run], self)
         dash_layout.addLayout(ctrl_layout)
         
         info_text = (
@@ -224,17 +226,8 @@ class BiasDetectorDialog(QDialog):
         return self._active_model() or "Not set"
 
     def _open_ai_setup(self) -> None:
-        from gui.components.dialogs.settings_dialog import GlobalSettingsDialog
-        dm = getattr(self._ctx, "dialog_manager", None)
-        if dm:
-            dialog = dm.show(
-                GlobalSettingsDialog,
-                key="global_settings",
-                singleton=True,
-                factory=lambda: GlobalSettingsDialog(self._ctx, parent=self.parent()),
-            )
-            if hasattr(dialog, "focus_ai_setup"):
-                dialog.focus_ai_setup()
+        from gui.components.capability_gate import open_ai_setup
+        open_ai_setup(self._ctx, parent=self.parent())
 
     def _run_assessment(self):
         from core.engine.default_blueprints import DefaultBlueprints

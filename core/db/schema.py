@@ -371,9 +371,15 @@ class DatabaseSchema(BaseDB):
         except sqlite3.Error:
             pass
 
+        # A document that was moved keeps the id made from its first path.
+        source_ids = dict(cursor.execute(
+            "SELECT origin_id, id FROM entities WHERE entity_type = 'entity.source' ORDER BY created_at DESC, rowid DESC"
+        ).fetchall())
         try:
             cursor.execute("SELECT path FROM pdfs")
             for (pdf_path,) in cursor.fetchall():
+                if pdf_path in source_ids:
+                    continue
                 source_id = self._source_entity_id(pdf_path)
                 cursor.execute(
                     """INSERT OR IGNORE INTO entities (id, entity_type, origin_id, properties, state)
@@ -424,7 +430,8 @@ class DatabaseSchema(BaseDB):
                 "node_type_id": data.get("node_type_id") or "",
             }
             if data.get("pdf_path"):
-                properties["source_id"] = self._source_entity_id(data["pdf_path"])
+                path = data["pdf_path"]
+                properties["source_id"] = source_ids.get(path) or self._source_entity_id(path)
             state = {
                 "is_verified": bool(data.get("is_verified")),
                 "ai_generated": data.get("node_origin") == "ai",

@@ -20,6 +20,8 @@ from PySide6.QtWidgets import QLabel, QPushButton, QWidget
 from gui.icons import icon_name, with_icon
 from gui.utils.hover_label import hide_label, set_theme, show_label  # noqa: F401  (set_theme: used by the view)
 
+from core.registries import release_availability as release
+
 KEEP_FULL_PROPERTY = "workspace_toolbar_full"   # set True on a button that must keep its label
 BUTTON_W, BUTTON_H = 32, 28
 FRAME_MARGIN = 15                               # the frame floats this far from the canvas corner
@@ -30,7 +32,7 @@ BUTTON_STYLE = ("QPushButton { padding: 0px; border-radius: 4px; font-size: 14px
 DESCRIPTIONS: Dict[str, tuple] = {
     "btn_add_workspace": ("New board", "Create a new board: a separate canvas in this project for another topic, "
                                        "section or draft. Switch boards with the list on the left."),
-    "btn_ai_tools": ("Generative AI tools", "Tools that use a local generative model: Draft Outline, Find Weakpoints "
+    "btn_ai_tools": (release.label(release.BOARD_AI, "Generative AI tools"), "Tools that use a local generative model: Draft Outline, Find Weakpoints "
                                             "and Suggest Groups. Every result is shown for you to check first."),
     "btn_add_main_idea": ("New card", "Add an empty card in the middle of the view; pick its type and type its text."),
     "btn_undo": ("Undo", "Undo the last change to this board."),

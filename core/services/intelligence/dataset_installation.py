@@ -13,15 +13,15 @@ import hashlib
 import json
 import shutil
 import tempfile
-import urllib.request
 from pathlib import Path
 from typing import Any, Callable, Dict
 
 from core.models.model_dependency_models import ModelDependencySpec
+from core.utils.cancellation import raise_if_cancelled
+from core.utils.resumable_download import SpeedMeter, download
 
 MARKER = ".papyrus-dataset.json"
 CHUNK = 1 << 20
-DOWNLOAD_TIMEOUT_S = 60
 MIN_FREE_BYTES = 600 * 1024 * 1024
 
 
@@ -65,16 +65,15 @@ def install_dataset(spec: ModelDependencySpec, models_root: str, activate: Calla
         files, hashes = {}, {}
         total = len(spec.dataset_urls) + 1
         for index, (name, url) in enumerate(spec.dataset_urls.items()):
-            if cancelled():
-                return {"ok": False, "error": "Installation cancelled."}
-            progress(index, total, f"Downloading {name}")
             log(f"Downloading {url}")
-            target = staging / "download" / name
-            hashes[name] = _download(url, target, cancelled)
-            if hashes[name] is None:
-                return {"ok": False, "error": "Installation cancelled."}
-            files[name] = target
-        progress(total - 1, total, "Building local index")
+            meter = SpeedMeter()
+
+            def report(done, size, part=index, name=name, meter=meter):
+                progress(part * 100 + (int(done / size * 100) if size else 0), total * 100,
+                         f"Downloading {name}: {meter.text(done, size)}")
+            files[name] = staging / "download" / name
+            hashes[name] = download(url, str(files[name]), progress=report, cancelled=cancelled)
+        progress((total - 1) * 100, total * 100, "Building the list on your computer")
         index_path = staging / "index.sqlite"
         rows = builder(files, index_path)
         shutil.rmtree(staging / "download", ignore_errors=True)
@@ -83,6 +82,7 @@ def install_dataset(spec: ModelDependencySpec, models_root: str, activate: Calla
                   "index_sha256": _sha256(index_path), "license": spec.license}
         (staging / MARKER).write_text(json.dumps(marker, indent=2, sort_keys=True), encoding="utf-8")
         log(f"Built {rows} entries.")
+        raise_if_cancelled(cancelled)
         activate(staging, Path(spec.dest_dir))
         progress(total, total, "Ready")
         return {"ok": True}
@@ -90,21 +90,6 @@ def install_dataset(spec: ModelDependencySpec, models_root: str, activate: Calla
         return {"ok": False, "error": f"Dataset installation failed: {exc}"}
     finally:
         shutil.rmtree(staging, ignore_errors=True)
-
-
-def _download(url: str, target: Path, cancelled):
-    target.parent.mkdir(parents=True, exist_ok=True)
-    digest = hashlib.sha256()
-    with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT_S) as response, target.open("wb") as out:  # noqa: S310
-        while True:
-            if cancelled():
-                return None
-            chunk = response.read(CHUNK)
-            if not chunk:
-                break
-            digest.update(chunk)
-            out.write(chunk)
-    return digest.hexdigest()
 
 
 def _sha256(path: Path) -> str:

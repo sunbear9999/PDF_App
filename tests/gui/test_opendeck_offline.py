@@ -51,10 +51,10 @@ def test_presenting_and_the_exported_file_need_no_network(used):
     assert json.loads(next(files.glob("*.odeck")).read_text(encoding="utf-8"))["data"]["slides"][13]["title"] == "Prüfung 日本"
 
 
-def test_only_the_photo_button_opens_the_way_out(used):
+def test_the_page_never_reaches_a_website(used):
     first = used[0]
     assert first["other_site"] == "refused" and not first["errors"]
-    assert not first["photo_before_click"] and not first["other_site_after_click"] and not first["private_file"]
+    assert not first["any_site"] and not first["private_file"]
 
 
 def test_questions_and_web_links_reach_the_user(used):
@@ -78,7 +78,7 @@ def test_a_second_window_does_not_touch_the_decks_of_the_first(tmp_path):
 
 
 def test_no_bundled_page_or_script_loads_from_another_site():
-    allowed = re.compile(r"https://(github\.com/chrisglaske/opendeck|opendeck\.work|picsum\.photos|fastly\.picsum\.photos|tailwindcss\.com|"
+    allowed = re.compile(r"https://(github\.com/chrisglaske/opendeck|opendeck\.work|tailwindcss\.com|"
                          r"fontawesome\.com|openfontlicense\.org)|http://www\.w3\.org/")
     for path in [DECK / "index.html", DECK / "styles.css", *DECK.glob("js/*.js"), *DECK.glob("vendor/**/*.css")]:
         text = path.read_text(encoding="utf-8")
@@ -87,8 +87,6 @@ def test_no_bundled_page_or_script_loads_from_another_site():
     page = (DECK / "index.html").read_text(encoding="utf-8")
     assert not re.search(r"<(?:script|link)[^>]+(?:src|href)=\"https?://(?!opendeck\.work/\")", page)
     assert "unsafe-eval" not in page
-    editor = (DECK / "js" / "editor.js").read_text(encoding="utf-8")
-    assert editor.count(">Random photo (online)<") == editor.count('onclick="injectRandomImage(')
 
 
 def test_changed_files_say_so_and_licences_are_there():

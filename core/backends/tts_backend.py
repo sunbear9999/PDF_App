@@ -179,7 +179,7 @@ def install_piper(progress_cb: Callable[[str, int], None], user_data_dir: str = 
                   lambda msg, pct: progress_cb(msg, 5 + int(pct * 0.8)), sha256=sha256)
     try:
         progress_cb("Extracting Piper...", 85)
-        extract_program(archive_path, target)
+        extract_program(archive_path, target, "piper.exe" if platform.system() == "Windows" else "piper")
     finally:
         os.remove(archive_path)
     program = os.path.join(target, executable_name("piper"))
@@ -260,7 +260,7 @@ def pull_voice(voice_id: str, progress_cb: Callable[[str, int], None], user_data
     os.makedirs(vd, exist_ok=True)
 
     base_url = f"https://huggingface.co/{voice.hf_repo}"
-    for i, fname in enumerate([voice.onnx_filename, voice.json_filename]):
+    for i, fname in enumerate([voice.json_filename, voice.onnx_filename]):
         url = f"{base_url}/{fname}"
         dest = os.path.join(vd, fname)
         if not os.path.exists(dest):

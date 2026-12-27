@@ -863,6 +863,7 @@ class ProjectManager:
     def save_analysis_templates(self, templates_list): return self.db_docs.save_analysis_templates(templates_list)
     def save_document_analysis(self, doc_path, template_id, chunk_index, json_data): return self.db_docs.save_document_analysis(doc_path, template_id, chunk_index, json_data)
     def get_document_analyses(self, doc_path, template_id): return self.db_docs.get_document_analyses(doc_path, template_id)
+    def has_document_analyses(self): return self.db_docs.has_document_analyses()
     def clear_document_analyses(self, doc_path, template_id): return self.db_docs.clear_document_analyses(doc_path, template_id)
 
     # Evidence quote storage (hierarchical analysis pipeline)

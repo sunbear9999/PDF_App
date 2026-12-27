@@ -11,6 +11,8 @@ from typing import Dict, Tuple
 
 from core.utils import app_paths
 
+# The plugins inside the installed program (main.spec). The others stay in the source code.
+BUNDLED = ("zotero",)
 _VERSION = re.compile(r"""^\s*version(?:\s*:\s*\w+)?\s*=\s*["']([^"']+)["']""", re.M)
 
 

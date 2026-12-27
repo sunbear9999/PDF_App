@@ -1,0 +1,253 @@
+# Help pages. Markdown in "body"; additions are described in core/help/markup.py.
+# Check your changes: pytest -q tests/services/help
+
+- id: core.setup.choose
+  title: Choosing what to install
+  summary: Decide by what you want to do. Installing nothing is a good answer too.
+  category: AI Setup and Settings
+  subcategory: Models
+  level: beginner
+  keywords: [ai setup, install, download, what do i need, recommended, requirements, disk space, memory]
+  related_topics: [core.setup.kinds_of_processing, core.setup.embeddings, core.setup.small_models, core.llm.overview]
+  capabilities: [search.meaning, source.ocr, source.transcription, reading.aloud, ai.chat]
+  tutorial_ids: [core.walkthrough.choose_setup]
+  body: |
+    Open {icon:settings} **Settings** → {ui:AI Setup}. It starts with *What do you want Papyrus to do?* Each answer lists what it needs, with sizes.
+
+    | You want to | Install | Download |
+    |---|---|---|
+    | Read, annotate, search by words, map arguments, write | Nothing | – |
+    | Search by meaning | Ollama and an embedding model | About 2.1 GB (2.4 GB on Windows) |
+    | Read scans | Tesseract | About 30 MB |
+    | Turn recordings into text | Whisper | About 490 MB |
+    | Hear text read aloud | Piper and a voice | Under 100 MB |
+    | Recognise more names and places | The small models you choose | 15 MB to 1.2 GB each |
+    | Chat and brainstorm | Ollama and a chat model | About 4.6 GB, plus Ollama |
+
+    You can start with nothing and add one thing when you miss it. Greyed-out buttons name what they need and link to it.
+
+    Installed models work without internet.
+
+- id: core.setup.embeddings
+  title: Search by meaning (embeddings)
+  summary: A small model turns each passage into numbers, so passages that say the same in other words can be found.
+  category: AI Setup and Settings
+  subcategory: Models
+  level: beginner
+  keywords: [embedding, embeddings, vector, semantic, index, indexing, nomic, meaning search, unindexed]
+  related_topics: [core.search.overview, core.setup.choose, core.intelligence.reading_list]
+  capabilities: [search.meaning]
+  tutorial_ids: [core.walkthrough.search_sources]
+  body: |
+    An embedding model does not write anything. It gives each passage a position; passages with similar meaning lie close together. "The harvest failed" can then be found with "crop shortage".
+
+    ## Set it up
+
+    1. In [AI Setup](settings:model:nomic-embed-text), open *Search by meaning* and install what is missing.
+    2. New sources are indexed when you add them. For sources you already have, right-click the source → {ui:Intelligence} → {ui:Run missing passes}.
+
+    Indexing a long book can take several minutes. It happens once per source.
+
+    **You do not need a chat model for this.**
+
+    <!-- more -->
+    An index belongs to the model that made it. If you change the embedding model, or switch between Ollama and llama.cpp, sources have to be indexed again. Until then Papyrus searches by words and says so.
+
+- id: core.setup.small_models
+  title: Small models for one task each
+  summary: Optional helpers for names, places, languages, scans, recordings and sorting results.
+  category: AI Setup and Settings
+  subcategory: Models
+  level: beginner
+  keywords: [gliner, geonames, glotlid, nli, reranker, tesseract, whisper, small model, optional, accuracy, pipeline models]
+  related_topics: [core.setup.choose, core.intelligence.entity_resources, core.setup.remove]
+  capabilities: [stage.entities, source.ocr, source.transcription]
+  body: |
+    None of these writes text, and none needs Ollama.
+
+    | Name | What it adds |
+    |---|---|
+    | **GLiNER** | Finds more people, organisations and places, in many languages |
+    | **GeoNames** | Checks places against a world list |
+    | **GlotLID** | Recognises the language of each passage |
+    | **Agreement checker** | Suggests which passages support or contradict each other |
+    | **Reranker** | Puts the best search results first |
+    | **Tesseract** | Reads scanned pages |
+    | **Whisper** | Writes out recordings |
+
+    ## After installing
+
+    GLiNER, GeoNames and GlotLID are switched on per project. Their card in [AI Setup](settings:dependency:gliner_multi) offers {ui:Use in this project}. Sources you already processed keep their results until you run their old steps again.
+
+    More is not always better: another model can also add wrong names. Try it on one source first.
+
+- id: core.llm.overview
+  title: Chat models, Ollama and Gemma
+  summary: A chat model writes text. It runs on your computer through a program called Ollama.
+  category: AI Setup and Settings
+  subcategory: Models
+  level: beginner
+  keywords: [ollama, gemma, llm, chat model, llama.cpp, api key, gpt, claude, generative, local model, how ai works]
+  related_topics: [core.setup.choose, core.setup.hardware, core.privacy, core.limits]
+  capabilities: [ai.chat]
+  body: |
+    Chat, brainstorming, suggested search terms and a few workspace tools need a **chat model**. Papyrus uses models on your own computer. There are no accounts, keys or costs per question, and your text is not sent to a company.
+
+    - **Ollama** is the free program that runs models.
+    - **Gemma 4 E2B** is the suggested model. It also reads images.
+
+    Install both in [AI Setup](settings:model:gemma4:e2b) under *Chat, brainstorm and AI writing help*. If you already have Ollama and a chat model, Papyrus finds them.
+
+    ## How an answer is made
+
+    1. Papyrus searches your sources for passages about your question.
+    2. It sends the best ones to the model together with your question.
+    3. The model writes an answer from them, and Papyrus links the citations.
+
+    The model does not remember your sources and has not read them in full. It sees only those passages.
+
+    <!-- more -->
+    **llama.cpp** is a much smaller alternative to Ollama (25 MB), under *Full list and advanced settings*. Its meaning index cannot be mixed with Ollama's, so choose one before you index many sources.
+
+    Papyrus can use different models for different tasks. See **AI Setup → Full list and advanced settings**.
+
+- id: core.setup.hardware
+  title: Will it run on my computer?
+  summary: What to expect with 8 GB, 16 GB or a graphics card.
+  category: AI Setup and Settings
+  subcategory: Models
+  level: beginner
+  keywords: [ram, memory, gpu, slow, speed, hardware, graphics card, performance, requirements, laptop]
+  related_topics: [core.memory.manager, core.llm.overview, core.setup.choose]
+  body: |
+    - **8 GB of memory:** everything except chat runs well. A small chat model works, but an answer can take a minute or more, and other programs may slow down.
+    - **16 GB:** a small chat model runs comfortably beside your other programs.
+    - **A graphics card** makes chat much faster. Ollama uses it by itself if it can.
+
+    Installing GLiNER needs about 2.5 GB of free memory once.
+
+    ## If it is slow
+
+    - Close other large programs and browser tabs.
+    - Choose a smaller chat model.
+    - **Settings → Memory** shows what uses memory and can unload models.
+    - Limit the sources with {ui:Filter Context}.
+
+- id: core.setup.remove
+  title: Removing models and programs
+  summary: Free the disk space again. What a model already produced stays.
+  category: AI Setup and Settings
+  subcategory: Models
+  level: beginner
+  keywords: [uninstall, remove, delete model, free disk space, cleanup]
+  related_topics: [core.setup.choose, core.memory.manager]
+  body: |
+    - **Small models and voices:** {ui:Remove} on their card in {ui:AI Setup}.
+    - **Chat and embedding models:** the same, or in the list under *Full list and advanced settings*.
+    - **Tesseract** and **Ollama** are ordinary programs. Uninstall them like any other program on your system. Other programs may use them too.
+
+    Results, notes and chats stay readable. New work that needs the model is greyed out until you install it again.
+
+- id: core.intelligence.entity_resources
+  title: How the optional name models are used
+  summary: 'Four optional local resources can improve how names are found and typed: a multilingual recogniser, a place gazetteer, a language identifier and a sentence encoder.'
+  category: AI Setup and Settings
+  subcategory: Models
+  level: advanced
+  keywords: [gliner, gazetteer, geonames, language, glotlid, encoder, ai setup, entities, types]
+  capabilities: [stage.entities]
+  feature_id: core.intelligence.entity_resources
+  body: |
+    Install them in AI Setup (or from the Entities stage details). Each is off until you tick “Use in this project's entity extraction” on its card; ticking it re-runs Entities for your sources.
+
+    • Multilingual entity recogniser (GLiNER): reads names in context in any language and votes on their type, including technical terms (methods, datasets, conditions, organisms). It is a second opinion: how the document uses a name (“in Tekanto”, “Maya women”, “Landa wrote”) still decides first. Its labels are editable in entity_labels.json in the model folder.
+    • Place-name gazetteer (GeoNames, CC BY 4.0): supports typing a name as a place only when the document also uses it like one, after “in/near/from” or among other places of the same region. A name in the list is never a place on that alone.
+    • Language identifier (GlotLID): recognises the language of each passage so the English name model is not trusted on Hawaiian, Latin, Spanish or other text.
+    • Sentence encoder (bge-small): features for argument-role labelling; used once a trained role head is available.
+
+    Every vote is stored on the mention with its reason, so you can see why a name got its type. All resources run locally and are released from memory when idle (Settings → Memory).
+
+- id: core.memory.manager
+  title: Memory use
+  summary: See what is using memory, unload models, and let Papyrus keep enough memory free automatically.
+  category: AI Setup and Settings
+  subcategory: Preferences
+  level: advanced
+  keywords: [memory, ram, ollama, unload, model, swap, freeze, performance, preload, process monitor, cache]
+  synonyms: [ram, slow, freeze]
+  related_topics: [core.ocr.required, core.intelligence.processing_methods]
+  body: |
+    Papyrus keeps one record of everything that holds a lot of memory — AI models loaded in Ollama or llama.cpp, the spaCy language model, local ONNX models, the PDF viewer's rendered pages, open PDFs, extraction caches and background workers (OCR, speech-to-text) — and manages it in one place.
+
+    Open it from **Settings → {icon:brain} Memory**, from the **process monitor** button on the toolbar (**Open memory panel**), or with the *Memory Panel* shortcut (bind it in Settings → Shortcuts).
+
+    ## The chart
+
+    The donut adds up to your total RAM:
+
+    - **Each loaded model** (for example a chat model in Ollama) is its own slice.
+    - **Papyrus app** — everything inside Papyrus itself, including spaCy and caches.
+    - **Background workers** — helper processes such as Tesseract OCR.
+    - **Other apps** — the rest of your system.
+    - **Free** — available memory.
+
+    **Memory pressure** is *Normal*, *Elevated* (free memory is getting close to the reserve) or *Critical* (below the reserve).
+
+    ## Manual control
+
+    - **Unload all models** — frees every model Papyrus loaded. They load again the next time they are needed.
+    - **Free caches now** — drops caches that rebuild quickly (viewer pages, extraction cache, extra open PDFs).
+    - Select a row in **Loaded components** and choose **Unload** or **Trim**.
+
+    Models loaded by other apps are shown but never unloaded automatically.
+
+    ## Automatic management
+
+    - **Memory reserve** — the share of RAM kept free (default 15%). When free memory falls below it, idle caches are trimmed first, then idle local models, then the embedding model, then an idle chat model. Anything in use is never unloaded.
+    - **Idle limits** — a chat model unloads after 10 idle minutes and the embedding model after 3 (Ollama is told the same limit).
+    - **Preload at startup** — *When memory allows* (default) skips warming a model that would not fit; it loads when you first use it. The log says why.
+    - **Before heavy work** — OCR, transcription, embeddings and intelligence stages ask for memory first; idle models are released so the work does not push the computer into swap, and OCR uses as many parallel pages as fit.
+    - **Background workers** — *Automatic* sizes parallel work to free memory.
+    - **Hold new background jobs while memory is critical** — queued background jobs wait (shown as *Waiting for memory* in the process monitor, with **Run anyway**) and start when memory recovers, or after two minutes.
+    - **Mode** — *Balanced*, *Aggressive* (keeps 5% more free) or *Off* (monitor only).
+
+    Environment variables such as `PAPYRUS_OLLAMA_KEEP_ALIVE` still override these settings; the panel says when one is set.
+
+    ## Freezes
+
+    If the window stops responding for more than a quarter of a second, Papyrus records what it was doing in `stall.log` in its data folder. Long freezes are written while they are still happening, so the log survives a forced quit.
+
+- id: core.notifications
+  title: Notifications
+  summary: Bubbles in the bottom-right corner tell you when work finishes, when something failed, and when a feature needs setup first, usually with a button that fixes it.
+  category: AI Setup and Settings
+  subcategory: Preferences
+  level: advanced
+  keywords: [notifications, toast, bubble, index now, not indexed, retry, don't show again, alerts]
+  synonyms: [popup, messages, bubbles]
+  related_topics: [core.intelligence.reading_list, core.intelligence.research_focus]
+  body: |
+    Papyrus shows notices as bubbles in the bottom-right corner of the window. Information and confirmations close by themselves after a few seconds; warnings and errors stay longer. **{icon:close}** closes one now.
+
+    ## Buttons on a notice
+
+    Many notices carry the fix:
+
+    - **Index now**: a meaning search (chat, Reading list, a blueprint's search step) ran over sources that are not indexed, only partly indexed, or indexed by an older Papyrus. Some passages could then only be found by their exact words. The button runs the Embeddings stage for those sources in the background; passages that are already current are reused. Each source is mentioned once per session.
+    - **Open AI Setup**: meaning search needs an embedding model, or the model server could not be reached.
+    - **Retry**: a processing step failed for a source. The notice names the source and the error; the Processing view lists any other source the same step failed for.
+    - **Memory settings**: Papyrus unloaded a model to free memory.
+
+    Notices also confirm finished work (transcriptions, page extraction, transcript and pack exports, saved entities, aliases and research focuses that start reprocessing) and report failures (a plugin that failed to load, notes or highlights that could not load).
+
+    ## Don't show again
+
+    Notices that can repeat offer **Don't show again**. **Settings → {icon:bell} Notifications** lists this session's notices, in case one closed before you read it, and **Show all hidden notices again** brings back the kinds you hid.
+
+    ## Indicators that stay
+
+    Some places still show their state before you act, so you never waste a try: the research assistant's coloured index status, for example. Notices add to these; they do not replace them.
+
+    ## Plugins
+
+    Plugins show notices with `api.notify(message, level, duration)`, optionally with a key, a title and a button (`api.register_notification_action`). Their notices look and behave the same, and the plugin is named in the Notifications settings.

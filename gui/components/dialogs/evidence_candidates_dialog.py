@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QPushButton
                                QVBoxLayout, QWidget)
 
 from core.models.ontology_model import EntityType as E
+from gui.components.capability_gate import CapabilityGate
 from gui.icons import with_icon
 
 RERANKER_NOTE = {
@@ -41,6 +42,8 @@ class EvidenceCandidatesDialog(QDialog):
         self.summary.setStyleSheet("color: #93a1a1;")
         layout.addWidget(self.heading)
         layout.addWidget(self.summary)
+        self.setup_gate = CapabilityGate(app_context, "evidence.find", parent=self, improvements=True)
+        layout.addWidget(self.setup_gate.notice)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)

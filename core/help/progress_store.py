@@ -8,10 +8,17 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSettings
 
+from core.help.walkthrough_models import WalkthroughProgress, WalkthroughSpec
+
 _ORG = "PDFMultitool"
 _APP = "Workspace"
 _PREFIX = "help/tutorial_progress/"
 _WALKTHROUGH_PREFIX = "help/walkthrough/"
+_LAST_KEY = "help/last_walkthrough"
+# The research walkthrough's steps when progress was still saved as a position.
+_OLD_ORDER = {"core.walkthrough.research": (
+    "intro", "frame_question", "search_terms", "find_sources", "import_prepare", "reading_list",
+    "discover_concepts", "hunt_contradictions", "read_iterate", "workspace_map", "draft_verify")}
 
 
 class ProgressStore:
@@ -49,42 +56,50 @@ class ProgressStore:
         self._settings.sync()
 
     # ------------------------------------------------------------------
-    # Guided walkthrough progress (step index + checklist ticks)
+    # Guided walkthrough progress, by step id
     # ------------------------------------------------------------------
 
-    def save_walkthrough_state(
-        self,
-        walkthrough_id: str,
-        step_index: int,
-        checked_ids: list[str],
-        completed: bool = False,
-        banner_dismissed: bool = False,
-    ) -> None:
+    def save_walkthrough(self, walkthrough_id: str, progress: WalkthroughProgress) -> None:
         base = f"{_WALKTHROUGH_PREFIX}{walkthrough_id}/"
-        self._settings.setValue(f"{base}step_index", max(0, int(step_index)))
-        self._settings.setValue(f"{base}checked_ids", sorted(set(checked_ids)))
-        self._settings.setValue(f"{base}completed", bool(completed))
-        self._settings.setValue(f"{base}banner_dismissed", bool(banner_dismissed))
+        for key, value in (("step_id", progress.step_id), ("done_ids", sorted(progress.done)),
+                           ("checked_ids", sorted(progress.checked)), ("completed", progress.completed),
+                           ("version", progress.version)):
+            self._settings.setValue(base + key, value)
         self._settings.sync()
 
-    def load_walkthrough_state(self, walkthrough_id: str) -> dict:
-        base = f"{_WALKTHROUGH_PREFIX}{walkthrough_id}/"
-        checked = self._settings.value(f"{base}checked_ids", [])
-        if isinstance(checked, str):
-            checked_list = [checked] if checked else []
-        else:
-            checked_list = [str(c) for c in (checked or [])]
-        return {
-            "step_index": int(self._settings.value(f"{base}step_index", 0, type=int)),
-            "checked_ids": checked_list,
-            "completed": bool(self._settings.value(f"{base}completed", False, type=bool)),
-            "banner_dismissed": bool(
-                self._settings.value(f"{base}banner_dismissed", False, type=bool)
-            ),
-        }
+    def load_walkthrough(self, spec: WalkthroughSpec) -> WalkthroughProgress:
+        """Progress in ``spec`` as it is now: steps it no longer has are left out."""
+        base = f"{_WALKTHROUGH_PREFIX}{spec.id}/"
+        steps = [step.id for step in spec.steps]
+        step_id = str(self._settings.value(f"{base}step_id", "") or "")
+        done = set(self._list(f"{base}done_ids"))
+        old_index = self._settings.value(f"{base}step_index", None)
+        if not step_id and old_index is not None:           # saved as a position, before step ids were
+            order = _OLD_ORDER.get(spec.id, steps)
+            position = min(max(0, int(old_index)), len(order) - 1)
+            step_id, done = order[position], set(order[:position])
+        done &= set(steps)
+        if step_id and step_id not in steps:                # that step was removed: the first one not done
+            step_id = next((step for step in steps if step not in done), steps[0] if steps else "")
+        completed = self._settings.value(f"{base}completed", False, type=bool) or self.is_completed(spec.id)
+        return WalkthroughProgress(step_id, done, set(self._list(f"{base}checked_ids")), bool(completed),
+                                   str(self._settings.value(f"{base}version", "") or ""))
 
-    def reset_walkthrough_state(self, walkthrough_id: str) -> None:
-        self._settings.beginGroup(f"{_WALKTHROUGH_PREFIX}{walkthrough_id}")
-        self._settings.remove("")
-        self._settings.endGroup()
-        self._settings.sync()
+    def _list(self, key: str) -> list[str]:
+        value = self._settings.value(key, [])
+        return [value] if isinstance(value, str) and value else [str(entry) for entry in value or []]
+
+    def last_walkthrough(self) -> str:
+        """The one that was on screen last, or "" when the user went back to the list."""
+        return str(self._settings.value(_LAST_KEY, "") or "")
+
+    def set_last_walkthrough(self, walkthrough_id: str) -> None:
+        self._settings.setValue(_LAST_KEY, walkthrough_id)
+
+    def reset_walkthrough(self, walkthrough_id: str) -> None:
+        self._settings.remove(f"{_WALKTHROUGH_PREFIX}{walkthrough_id}")
+        self.reset_tutorial(walkthrough_id)
+
+    def reset_all_walkthroughs(self) -> None:
+        self._settings.remove(_WALKTHROUGH_PREFIX.rstrip("/"))
+        self.reset_all()

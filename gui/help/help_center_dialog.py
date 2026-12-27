@@ -14,17 +14,18 @@ Accepts AppContext, never MainWindow directly.
 from __future__ import annotations
 
 import logging
-from typing import Optional, TYPE_CHECKING
+from typing import List, Optional, TYPE_CHECKING
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-    QListWidgetItem, QPushButton, QSplitter, QTabWidget, QTextBrowser,
+    QListWidgetItem, QPushButton, QSplitter, QTabWidget, QTreeWidget, QTreeWidgetItem,
     QVBoxLayout, QWidget, QFrame,
 )
 
 from gui.base.core import UnifiedThemedMixin
-from gui.icons import set_help_markdown, with_icon
+from gui.help.help_page import HelpPage
+from gui.icons import with_icon
 
 if TYPE_CHECKING:
     from gui.app_context import AppContext
@@ -35,26 +36,25 @@ log = logging.getLogger(__name__)
 
 class HelpCenterDialog(QDialog, UnifiedThemedMixin):
     """
-    Searchable help center with category navigation and full topic view.
+    Contents on the left (seven categories that open), one page on the right, search above.
 
-    Content is loaded dynamically from HelpRegistry; no hardcoded topic text lives here.
+    Content comes from HelpRegistry; no topic text lives here.
     """
 
     def __init__(self, app_context: "AppContext", parent=None) -> None:
         super().__init__(parent)
         self._ctx = app_context
-        self._current_topic: Optional["HelpTopic"] = None
         self._search_timer = QTimer(self)
         self._search_timer.setSingleShot(True)
         self._search_timer.setInterval(250)
         self._search_timer.timeout.connect(self._run_search)
 
         self.setWindowTitle("Papyrus Help Center")
-        self.setMinimumSize(700, 500)
+        self.setMinimumSize(480, 340)
         self.resize(920, 640)
 
         self._build_ui()
-        self._load_categories()
+        self._show_contents()
         self._apply_current_theme()
 
         # Live theme updates
@@ -73,7 +73,7 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
 
         self._tabs = QTabWidget(self)
         self._tabs.addTab(self._build_topics_tab(), "Help Topics")
-        self._tabs.addTab(self._build_tutorials_tab(), "Interactive Tutorials")
+        self._tabs.addTab(self._build_tutorials_tab(), "Guided Walkthroughs")
         root.addWidget(self._tabs, stretch=1)
 
         # Bottom bar
@@ -94,7 +94,7 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
 
         text_col = QVBoxLayout()
         text_col.setSpacing(2)
-        title = with_icon(QLabel("<b>Recommended: Guided Research Walkthrough</b>", banner), "compass")
+        title = with_icon(QLabel("<b>Guided Research Walkthrough</b>", banner), "compass")
         desc = QLabel(
             "Step through a real research workflow—from framing a question and checking "
             "contradictions to drafting with verified page pinpoints.",
@@ -117,12 +117,11 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
         store = getattr(hs, "progress_store", None)
         if spec is None or store is None:
             return "Open Walkthrough"
-        state = store.load_walkthrough_state(spec.id)
-        idx = state.get("step_index", 0)
-        if state.get("completed"):
+        progress = store.load_walkthrough(spec)
+        if progress.completed:
             return "Review Walkthrough"
-        if idx > 0 or state.get("checked_ids"):
-            return f"Resume (Step {idx + 1} of {len(spec.steps)})"
+        if progress.started:
+            return f"Resume (Step {max(0, spec.index_of(progress.step_id)) + 1} of {len(spec.steps)})"
         return "Start Walkthrough"
 
     def _build_topics_tab(self) -> QWidget:
@@ -132,7 +131,7 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
         layout.setSpacing(8)
 
         self._search_bar = QLineEdit()
-        self._search_bar.setPlaceholderText("Search help topics…")
+        self._search_bar.setPlaceholderText("Search help, for example: read aloud, scan, no results")
         self._search_bar.textChanged.connect(self._on_search_changed)
         self._search_bar.setClearButtonEnabled(True)
         layout.addWidget(self._search_bar)
@@ -143,36 +142,25 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(0, 0, 0, 0)
         left_layout.setSpacing(4)
-        self._list_label = QLabel("Categories")
+        self._list_label = QLabel("Contents")
         self._list_label.setObjectName("HelpListLabel")
         left_layout.addWidget(self._list_label)
-        self._topic_list = QListWidget()
+        self._topic_list = QTreeWidget()
         self._topic_list.setObjectName("HelpTopicList")
+        self._topic_list.setHeaderHidden(True)
+        self._topic_list.setIndentation(14)
+        self._topic_list.setAccessibleName("Help contents")
         self._topic_list.currentItemChanged.connect(self._on_list_selection_changed)
+        self._topic_list.itemClicked.connect(self._toggle_group)
         left_layout.addWidget(self._topic_list, stretch=1)
         splitter.addWidget(left)
+        self.page = HelpPage(self._ctx, self)
+        self.page.link_followed.connect(self._follow)
+        splitter.addWidget(self.page)
+        splitter.setChildrenCollapsible(False)
+        left.setMinimumWidth(150)
 
-        right = QFrame()
-        right.setObjectName("HelpRightPanel")
-        right_layout = QVBoxLayout(right)
-        right_layout.setContentsMargins(8, 0, 0, 0)
-        right_layout.setSpacing(6)
-        self._topic_title = QLabel()
-        self._topic_title.setObjectName("HelpTopicTitle")
-        self._topic_title.setWordWrap(True)
-        right_layout.addWidget(self._topic_title)
-        self._topic_body = QTextBrowser()
-        self._topic_body.setObjectName("HelpTopicBody")
-        self._topic_body.setOpenExternalLinks(False)
-        right_layout.addWidget(self._topic_body, stretch=1)
-        self._tutorial_btn = with_icon(QPushButton("Start Related Tutorial"), "play")
-        self._tutorial_btn.setObjectName("HelpTutorialBtn")
-        self._tutorial_btn.hide()
-        self._tutorial_btn.clicked.connect(self._on_start_tutorial)
-        right_layout.addWidget(self._tutorial_btn)
-        splitter.addWidget(right)
-
-        splitter.setSizes([220, 700])
+        splitter.setSizes([270, 650])
         layout.addWidget(splitter, stretch=1)
         return page
 
@@ -183,7 +171,7 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
         layout.setSpacing(8)
 
         intro = QLabel(
-            "Short spotlight tutorials for individual features. Pick one to launch interactive hints.",
+            "Learn one thing at a time in your own project. The walkthrough opens in a dock beside your work.",
             page,
         )
         intro.setWordWrap(True)
@@ -196,7 +184,7 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
 
         btn_row = QHBoxLayout()
         btn_row.addStretch()
-        self._launch_tut_btn = with_icon(QPushButton("Start Selected Tutorial", page), "play")
+        self._launch_tut_btn = with_icon(QPushButton("Open Selected Walkthrough", page), "play")
         self._launch_tut_btn.setObjectName("HelpTutorialBtn")
         self._launch_tut_btn.clicked.connect(self._on_launch_selected_tutorial)
         btn_row.addWidget(self._launch_tut_btn)
@@ -208,13 +196,14 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
     def _populate_tutorials_list(self) -> None:
         self._tutorials_list.clear()
         hs = getattr(self._ctx, "help_service", None)
-        reg = getattr(hs, "tutorial_registry", None)
+        reg = getattr(hs, "walkthroughs", None)
         store = getattr(hs, "progress_store", None)
         if reg is None:
             return
-        for tut in reg.all_tutorials():
-            done = store.is_completed(tut.id) if store else False
-            item = QListWidgetItem(f"{tut.title}  ({tut.estimated_minutes} min — {tut.category}{', done' if done else ''})")
+        for tut in reg.listed():
+            done = store.load_walkthrough(tut).completed if store else False
+            facts = [f"{tut.minutes} min"] * bool(tut.minutes) + [tut.category] + ["finished"] * done
+            item = QListWidgetItem(f"{tut.title}  ({', '.join(facts)})")
             if done:
                 with_icon(item, "check")
             item.setData(Qt.ItemDataRole.UserRole, tut.id)
@@ -247,38 +236,54 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
         hs = getattr(self._ctx, "help_service", None)
         return hs.help_registry if hs else None
 
-    def _load_categories(self) -> None:
+    def _show_contents(self) -> None:
         reg = self._get_registry()
         if not reg:
             return
+        self._list_label.setText("Contents")
         self._topic_list.clear()
-        all_item = QListWidgetItem("All Topics")
-        all_item.setData(Qt.ItemDataRole.UserRole, None)  # None = all categories
-        self._topic_list.addItem(all_item)
-        for cat in sorted(reg.get_categories()):
-            item = QListWidgetItem(cat)
-            item.setData(Qt.ItemDataRole.UserRole, cat)
-            self._topic_list.addItem(item)
-        self._list_label.setText("Categories")
-        if self._topic_list.count() > 0:
-            self._topic_list.setCurrentRow(0)
+        for position, (category, groups) in enumerate(reg.contents()):
+            top = self._group(self._topic_list, category)
+            for name, topics in groups:
+                parent = self._group(top, name) if name and len(groups) > 1 else top
+                for topic in topics:
+                    self._topic_item(parent, topic)
+            top.setExpanded(position == 0)
+            for index in range(top.childCount()):
+                top.child(index).setExpanded(position == 0 and index == 0)
+        if self.page.topic is None:
+            self._select(next((topic for _c, groups in reg.contents() for _s, topics in groups for topic in topics), None))
+        else:
+            self._select(self.page.topic)
 
-    def _populate_list_with_topics(self, topics: list) -> None:
-        """Switch list to show individual topics (during search)."""
+    @staticmethod
+    def _group(parent, text: str) -> QTreeWidgetItem:
+        item = QTreeWidgetItem(parent, [text])
+        font = item.font(0)
+        font.setBold(True)
+        item.setFont(0, font)
+        return item
+
+    @staticmethod
+    def _topic_item(parent, topic: "HelpTopic") -> QTreeWidgetItem:
+        item = QTreeWidgetItem(parent, [topic.title])
+        item.setToolTip(0, topic.summary)
+        item.setData(0, Qt.ItemDataRole.UserRole, topic.id)
+        return item
+
+    def _show_results(self, topics: List["HelpTopic"]) -> None:
         self._topic_list.clear()
-        self._list_label.setText(f"Results ({len(topics)})")
-        for t in topics:
-            item = QListWidgetItem(t.title)
-            item.setData(Qt.ItemDataRole.UserRole, t)
-            self._topic_list.addItem(item)
-        if self._topic_list.count() > 0:
-            self._topic_list.setCurrentRow(0)
+        self._list_label.setText(f"Results ({len(topics)})" if topics else "Nothing found. Try another word.")
+        for topic in topics:
+            self._topic_item(self._topic_list, topic)
+        if topics:
+            self._topic_list.setCurrentItem(self._topic_list.topLevelItem(0))
 
     # ------------------------------------------------------------------
     # Interaction handlers
     # ------------------------------------------------------------------
 
-    def _on_search_changed(self, text: str) -> None:
+    def _on_search_changed(self, _text: str) -> None:
         self._search_timer.start()
 
     def _run_search(self) -> None:
@@ -286,53 +291,53 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
         reg = self._get_registry()
         if not reg:
             return
-        if not text:
-            self._load_categories()
-            return
-        results = reg.search(text)
-        self._populate_list_with_topics(results)
-
-    def _on_list_selection_changed(self, current: Optional[QListWidgetItem], _prev) -> None:
-        if not current:
-            return
-        data = current.data(Qt.ItemDataRole.UserRole)
-        if data is None:
-            # "All Topics" category row
-            reg = self._get_registry()
-            if reg:
-                topics = reg.all_topics()
-                if topics:
-                    self._display_topic(topics[0])
-        elif isinstance(data, str):
-            # Category name
-            reg = self._get_registry()
-            if reg:
-                topics = reg.get_by_category(data)
-                if topics:
-                    self._display_topic(topics[0])
+        if text:
+            self._show_results(reg.search(text))
         else:
-            # HelpTopic object (from search results)
-            self._display_topic(data)
+            self._show_contents()
 
-    def _display_topic(self, topic: "HelpTopic") -> None:
-        self._current_topic = topic
-        self._topic_title.setText(f"<b>{topic.title}</b>")
-        body_text = topic.body
-        set_help_markdown(self._topic_body, body_text)
-        if topic.tutorial_ids:
-            self._tutorial_btn.setProperty("_tutorial_ids", topic.tutorial_ids)
-            self._tutorial_btn.show()
-        else:
-            self._tutorial_btn.hide()
+    def _on_list_selection_changed(self, current: Optional[QTreeWidgetItem], _previous) -> None:
+        reg = self._get_registry()
+        topic = reg.get(current.data(0, Qt.ItemDataRole.UserRole) or "") if current and reg else None
+        if topic is not None:
+            self.page.show_topic(topic)
 
-    def _on_start_tutorial(self) -> None:
-        ids = self._tutorial_btn.property("_tutorial_ids") or []
-        if ids:
-            from core.events.domains.help_events import HelpIntent, HelpPayload
-            self._ctx.bus.help_action_requested.emit(
-                HelpIntent.START_TUTORIAL, HelpPayload(tutorial_id=ids[0])
-            )
+    def _toggle_group(self, item: QTreeWidgetItem, _column: int) -> None:
+        """A click anywhere on a category opens it, not only on the small arrow."""
+        if item.childCount():
+            item.setExpanded(not item.isExpanded())
+
+    def _select(self, topic: Optional["HelpTopic"]) -> None:
+        """Show ``topic`` and, if it is in the list, its place there."""
+        if topic is None:
+            return
+        found = self._topic_list.findItems("*", Qt.MatchFlag.MatchWildcard | Qt.MatchFlag.MatchRecursive)
+        item = next((entry for entry in found if entry.data(0, Qt.ItemDataRole.UserRole) == topic.id), None)
+        if item is not None:
+            parent = item.parent()
+            while parent is not None:
+                parent.setExpanded(True)
+                parent = parent.parent()
+        self._topic_list.setCurrentItem(item)
+        if item is not None:
+            self._topic_list.scrollToItem(item)
+        self.page.show_topic(topic)
+
+    def _follow(self, kind: str, target: str) -> None:
+        """Links in a page; only these kinds do anything."""
+        from core.events.domains.help_events import HelpIntent, HelpPayload
+        if kind == "topic":
+            self.show_topic(target)
+        elif kind == "settings":
+            from gui.components.capability_gate import open_ai_setup
+            open_ai_setup(self._ctx, target, self)
+        elif kind == "tutorial":
+            self._ctx.bus.help_action_requested.emit(HelpIntent.START_TUTORIAL, HelpPayload(tutorial_id=target))
             self.accept()
+        elif kind == "walkthrough":
+            self._on_open_walkthrough()
+        elif kind == "dock":
+            self._ctx.bus.help_action_requested.emit(HelpIntent.OPEN_DOCK, HelpPayload(dock_id=target))
 
     # ------------------------------------------------------------------
     # Public API
@@ -342,14 +347,18 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
         """Jump directly to a topic by ID. Called by HelpGUICoordinator for F1/What's This?."""
         self._tabs.setCurrentIndex(0)
         reg = self._get_registry()
-        if not reg:
+        topic = reg.get(topic_id) if reg else None
+        if topic is None:
             return
-        topic = reg.get(topic_id)
-        if topic:
-            self._display_topic(topic)
+        if self._search_bar.text():
+            self._search_bar.blockSignals(True)
+            self._search_bar.clear()
+            self._search_bar.blockSignals(False)
+            self._show_contents()
+        self._select(topic)
 
     def show_tutorials_tab(self) -> None:
-        """Switch directly to the Interactive Tutorials list tab."""
+        """Switch directly to the list of walkthroughs."""
         self._populate_tutorials_list()
         self._tabs.setCurrentIndex(1)
 
@@ -378,8 +387,9 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
             QDialog {{ background-color: {bg}; color: {text}; }}
             QLineEdit {{ background-color: {bg_panel}; color: {text}; border: 1px solid {border};
                          border-radius: 4px; padding: 6px; }}
-            QListWidget {{ background-color: {bg_panel}; color: {text}; border: 1px solid {border}; }}
-            QListWidget::item:selected {{ background-color: {accent}; color: #ffffff; }}
+            QListWidget, QTreeWidget {{ background-color: {bg_panel}; color: {text}; border: 1px solid {border}; }}
+            QTreeWidget::item {{ padding: 3px 0; }}
+            QListWidget::item:selected, QTreeWidget::item:selected {{ background-color: {accent}; color: #ffffff; }}
             QTextBrowser {{ background-color: {bg_panel}; color: {text}; border: 1px solid {border};
                             padding: 8px; }}
             QLabel#HelpTopicTitle {{ color: {text}; font-size: 15px; font-weight: bold;
@@ -398,3 +408,4 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
                                               border: none; font-weight: bold; padding: 7px 14px; }}
             QPushButton#HelpWalkthroughBtn:hover {{ background-color: {self._t("accent_hover")}; }}
         """)
+        self.page.refresh()                     # icons and link colours follow the theme

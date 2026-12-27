@@ -29,6 +29,7 @@ pytesseract==0.3.13      # also needs the Tesseract program (AI Setup can instal
 chromadb==1.5.9
 onnxruntime==1.26.0
 onnx==1.23.2
+sympy==1.14.0            # onnxruntime.quantization imports it
 tokenizers==0.23.1
 huggingface_hub==1.16.4
 faster-whisper==1.2.1

@@ -44,7 +44,8 @@ class ModelRoleService:
         model = self.resolve_role(role)
         installed = installed_models if installed_models is not None else self._available_models()
         capability = self.ROLE_CAPABILITIES.get(role)
-        available = bool(model and (not installed or model in installed))
+        names = {name.removesuffix(":latest") for name in installed}
+        available = bool(model) and model.removesuffix(":latest") in names
         capability_ok = True
         if model and capability and self.llm_manager:
             try:

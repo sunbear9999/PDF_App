@@ -2327,9 +2327,9 @@ class IntelligenceDB(BaseDB):
     def list_artifacts_by_ids(self, artifact_ids: List[str]) -> List[Dict[str, Any]]:
         return list(self.iter_artifacts_by_ids(artifact_ids or []))
 
-    def artifact_fingerprint_rows(self, artifact_ids, *, base_prose=False):
+    def artifact_fingerprint_rows(self, artifact_ids, *, base_prose=False, with_location=False):
         return _fingerprint_rows(self._conn, artifact_ids, self.get_artifact, MAX_ARTIFACT_BATCH,
-                                 base_prose=base_prose)
+                                 base_prose=base_prose, with_location=with_location)
 
     # -- Analysis-run cache (analysis mode outputs) ------------------------
 

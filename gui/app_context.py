@@ -107,6 +107,11 @@ class AppContext:
     # AI backend registry and setup service
     llm_backend_registry: Optional[Any] = field(default=None)
     ai_setup_service: Optional[Any] = field(default=None)
+    # One queue for every download and installation, and local models on that queue
+    install_manager: Optional[Any] = field(default=None)
+    model_install_service: Optional[Any] = field(default=None)
+    # What can run on this computer, and what is missing for the rest
+    capability_service: Optional[Any] = field(default=None)
 
     # Prompt management service — fully wired with blueprint_registry and step_manager
     prompt_app_service: Optional["PromptAppService"] = field(default=None)
@@ -167,6 +172,7 @@ class AppContext:
     todo_service: Optional[Any] = field(default=None)
     # Finds documents again after a project or its files were moved.
     source_relink_service: Optional[Any] = field(default=None)
+    example_project_service: Optional[Any] = field(default=None)
     todo_template_service: Optional[Any] = field(default=None)
     processing_plan_service: Optional[Any] = field(default=None)
     model_readiness_service: Optional[Any] = field(default=None)
@@ -295,6 +301,9 @@ class AppContext:
             source_evaluation_service=getattr(core, "source_evaluation_service", None),
             llm_backend_registry=getattr(core, "llm_backend_registry", None),
             ai_setup_service=getattr(core, "ai_setup_service", None),
+            install_manager=getattr(core, "install_manager", None),
+            model_install_service=getattr(core, "model_install_service", None),
+            capability_service=getattr(core, "capability_service", None),
             prompt_app_service=getattr(core, "prompt_app_service", None),
             llm_settings_service=getattr(core, "llm_settings_service", None),
             widget_registry=getattr(core, "widget_registry", None),
@@ -325,6 +334,7 @@ class AppContext:
             methodology_service=getattr(core, "methodology_service", None),
             todo_service=getattr(core, "todo_service", None),
             source_relink_service=getattr(core, "source_relink_service", None),
+            example_project_service=getattr(core, "example_project_service", None),
             todo_template_service=getattr(core, "todo_template_service", None),
             processing_plan_service=getattr(core, "processing_plan_service", None),
             model_readiness_service=getattr(core, 'model_readiness_service', None),

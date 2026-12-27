@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QDockWidget, QMessageBox
 from PySide6.QtCore import Qt, QTimer
 import shiboken6
 
+from gui.help.dock_help import attach_dock_help
 from gui.managers.dock_placement import DockPlacement
 from gui.icons import with_spec
 from gui.utils.window_fit import SMALLEST_DOCK, fit_dock
@@ -92,6 +93,7 @@ class DockManager:
         self._inject_plugin_toolbar(dock, dock_id)
         self.configure_dock(dock, closable=True)
         fit_dock(dock, dock_id)
+        attach_dock_help(dock, dock_id, getattr(self.window, "app_context", None))
         title = dock.windowTitle()
         if "&" in title and "&&" not in title:
             dock.setWindowTitle(title.replace("&", "&&"))      # Qt hides a single "&" in dock titles and tabs

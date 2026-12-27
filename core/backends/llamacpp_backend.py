@@ -28,6 +28,7 @@ from core.llm_manager import (
     fetch_openai_next_token_logprobs,
     normalize_top_logprobs,
 )
+from core.backends.llamacpp_embeddings import EmbeddingServer
 from core.registries.llm_backend_registry import BackendSpec, ModelInfo
 from core.utils import app_paths, subprocess_utils as subprocess
 from core.utils.local_services import LOOPBACK, free_port
@@ -51,16 +52,16 @@ LLAMACPP_CATALOG: List[ModelInfo] = [
     ModelInfo(
         id="bartowski/Mistral-7B-Instruct-v0.3-GGUF/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
         name="Mistral 7B Instruct v0.3 (Q4)",
-        size_gb=4.1,
+        size_gb=4.4,
         description="High quality open model, excellent for analysis.",
         tags=["chat"],
         quantization="Q4_K_M",
         requires_vram_gb=5.0,
     ),
     ModelInfo(
-        id="Qwen/Qwen2.5-7B-Instruct-GGUF/qwen2.5-7b-instruct-q4_k_m.gguf",
+        id="bartowski/Qwen2.5-7B-Instruct-GGUF/Qwen2.5-7B-Instruct-Q4_K_M.gguf",
         name="Qwen 2.5 7B Instruct (Q4)",
-        size_gb=4.4,
+        size_gb=4.7,
         description="Strong multilingual reasoning and instruction following.",
         tags=["chat"],
         quantization="Q4_K_M",
@@ -69,7 +70,7 @@ LLAMACPP_CATALOG: List[ModelInfo] = [
     ModelInfo(
         id="bartowski/gemma-2-9b-it-GGUF/gemma-2-9b-it-Q4_K_M.gguf",
         name="Gemma 2 9B IT (Q4)",
-        size_gb=5.4,
+        size_gb=5.8,
         description="Google's efficient model with strong benchmarks.",
         tags=["chat"],
         quantization="Q4_K_M",
@@ -162,7 +163,7 @@ def _install(progress_cb: Callable[[str, int], None], user_data_dir: str = "") -
     download_file(url, archive_path, lambda msg, pct: progress_cb(msg, 5 + int(pct * 0.80)), sha256=sha256)
     try:
         progress_cb("Extracting...", 86)
-        extract_program(archive_path, dest_dir)
+        extract_program(archive_path, dest_dir, "llama-server" + (".exe" if platform.system() == "Windows" else ""))
     finally:
         os.remove(archive_path)
 
@@ -208,7 +209,7 @@ def _list_installed_models(user_data_dir: str = "") -> List[ModelInfo]:
         fpath = os.path.join(md, fname)
         size_gb = round(os.path.getsize(fpath) / (1024 ** 3), 2)
         catalog_entry = next((c for c in LLAMACPP_CATALOG if os.path.basename(c.id) == fname), None)
-        tags = catalog_entry.tags if catalog_entry else ["chat"]
+        tags = catalog_entry.tags if catalog_entry else ["embedding" if is_embedding_file(fname) else "chat"]
         results.append(ModelInfo(
             id=fname,
             name=catalog_entry.name if catalog_entry else fname,
@@ -247,6 +248,10 @@ def _remove_model(model_id: str, user_data_dir: str = "") -> None:
 # LlamaCppProvider — implements LLMProvider via llama-server HTTP API
 # ---------------------------------------------------------------------------
 
+def is_embedding_file(path: str) -> bool:
+    return "embed" in os.path.basename(path).lower()
+
+
 class LlamaCppProvider:
     """
     Manages a llama-server subprocess and proxies LLM calls to its
@@ -264,6 +269,7 @@ class LlamaCppProvider:
         self._current_model: Optional[str] = None
         self._ai_enabled = False
         self._ready_event = threading.Event()
+        self._embeddings = EmbeddingServer(lambda: _server_binary(self._user_data_dir), self._embedding_file)
         # Text appended to the system prompt when json_mode is on. Backends must
         # not hardcode prompt text (rules.md 1.9) — LocalLLMManager refreshes this
         # from the user-editable "JSON Mode Instruction" PromptManager key before
@@ -283,6 +289,10 @@ class LlamaCppProvider:
 
     @property
     def ai_enabled(self) -> bool:
+        return self._embeddings.available() or self.chat_running
+
+    @property
+    def chat_running(self) -> bool:
         return self._ai_enabled and self._ping()
 
     def _ping(self) -> bool:
@@ -293,14 +303,10 @@ class LlamaCppProvider:
             return False
 
     def _try_start_with_any_model(self) -> None:
-        models = self._find_gguf_files()
-        if not models:
-            self._ready_event.set()
-            return
-        # Prefer chat models over embedding models for the default
-        chat_models = [m for m in models if "embed" not in m.lower()]
-        model_path = chat_models[0] if chat_models else models[0]
-        self._start_server_blocking(model_path)
+        chat_models = [path for path in self._find_gguf_files() if not is_embedding_file(path)]
+        if chat_models:
+            self._start_server_blocking(chat_models[0])
+        self._ready_event.set()
 
     def _find_gguf_files(self) -> List[str]:
         if not os.path.isdir(self._model_dir):
@@ -442,20 +448,13 @@ class LlamaCppProvider:
         return capability != "vision"
 
     def embed(self, text: str) -> List[float]:
-        try:
-            resp = requests.post(
-                f"{self._base_url}/v1/embeddings",
-                json={"model": "default", "input": text},
-                timeout=(10, 120),
-            )
-            if resp.status_code == 200:
-                return resp.json()["data"][0]["embedding"]
-        except Exception as exc:
-            raise RuntimeError(f"Embedding failed: {exc}") from exc
-        raise RuntimeError("Embedding returned no data")
+        return self._embeddings.embed_batch([text])[0]
 
     def embed_batch(self, texts: List[str]) -> List[List[float]]:
-        return [self.embed(t) for t in texts]
+        return self._embeddings.embed_batch(texts)
+
+    def _embedding_file(self) -> str:
+        return next((path for path in self._find_gguf_files() if is_embedding_file(path)), "")
 
     def available_models(self) -> List[str]:
         return [os.path.basename(f) for f in self._find_gguf_files()]
@@ -473,10 +472,10 @@ class LlamaCppProvider:
             t.start()
 
     def unload_all_models(self) -> None:
-        pass  # llama-server keeps one model loaded; no-op
+        self._embeddings.stop()             # starts again when it is needed; the chat server stays
 
     def check_and_pull_embedding_model(self, progress_callback=None) -> None:
-        pass  # Embedding handled by the model in use
+        pass  # Installed through AI Setup
 
     def calculate_completion_pll(self, prefix: str, completion: str, model: str) -> float:
         """Return LIBRA Eq. 1 PLL using exact completion logprobs."""
@@ -640,6 +639,7 @@ class LlamaCppProvider:
             ) from exc
 
     def shutdown(self) -> None:
+        self._embeddings.stop()
         if self._server_proc and self._server_proc.poll() is None:
             self._server_proc.terminate()
             try:

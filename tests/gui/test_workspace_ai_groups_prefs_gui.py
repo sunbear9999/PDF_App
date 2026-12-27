@@ -197,8 +197,8 @@ def test_every_right_click_menu_builds_with_the_ai_submenu(app):
     for result in built:
         menu = result[0] if isinstance(result, tuple) else result
         titles = [action.text() for action in menu.actions()]
-        assert "Generative AI tools" in titles
-    assert menus.build_ai_menu(host, QMenu()).title() == "Generative AI tools"
+        assert "Generative AI tools (Beta)" in titles
+    assert menus.build_ai_menu(host, QMenu()).title() == "Generative AI tools (Beta)"
 
 
 def test_canvas_ignores_its_own_save_but_rebuilds_for_outside_changes(app, monkeypatch):

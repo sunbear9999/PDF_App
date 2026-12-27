@@ -27,6 +27,8 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMenu
 
+from gui.components.capability_gate import blueprint_state, capability_state, gate_menu_action
+
 if TYPE_CHECKING:
     from gui.app_context import AppContext
     from core.plugins.extension_registry import DockActionContext, DockActionSpec
@@ -89,6 +91,17 @@ def fire_dock_action_spec(spec: "DockActionSpec", ctx: "DockActionContext") -> N
                 print(f"[dock_action] Blueprint launch error for '{spec.action_id}': {exc}")
 
 
+def dock_action_state(spec: "DockActionSpec", app_context: Any):
+    """What an action says it needs, or what its registered blueprint needs; None when neither is known."""
+    if spec.capability:
+        return capability_state(app_context, spec.capability)
+    if spec.callback is not None or not spec.blueprint_id:
+        return None
+    registry = getattr(app_context, "blueprint_registry", None)
+    blueprint = registry.create(spec.blueprint_id) if registry else None
+    return blueprint_state(app_context, blueprint, f"“{spec.label}”")
+
+
 def inject_dock_actions_into_menu(
     menu: "QMenu",
     mount: str,
@@ -134,6 +147,7 @@ def inject_dock_actions_into_menu(
             action.setToolTip(spec.tooltip)
         action.triggered.connect(lambda _=False, s=spec, c=ctx: fire_dock_action_spec(s, c))
         menu.addAction(action)
+        gate_menu_action(menu, app_context, lambda s=spec: dock_action_state(s, app_context), action)
 
 
 class DockActionMixin:
@@ -200,6 +214,8 @@ class DockActionMixin:
             _ctx = dock_ctx
             action.triggered.connect(lambda _=False, s=_spec, c=_ctx: self._fire_dock_action(s, c))
             menu.addAction(action)
+            gate_menu_action(menu, self._dock_action_app_context,
+                             lambda s=_spec: dock_action_state(s, self._dock_action_app_context), action)
 
         return menu
 

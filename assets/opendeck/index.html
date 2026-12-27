@@ -41,14 +41,14 @@
     <meta name="twitter:image" content="https://opendeck.work/og-image.png">
     <meta name="twitter:image:alt" content="OpenDeck – the open source slide deck builder">
 
-    <!-- Everything OpenDeck needs is in this folder. picsum.photos is reached only by the "Random photo (online)" buttons. -->
+    <!-- Everything OpenDeck needs is in this folder. It never uses the internet. -->
     <meta http-equiv="Content-Security-Policy" content="
         default-src 'self'; object-src 'none';
         script-src 'self' 'unsafe-inline' qrc:;
         style-src 'self' 'unsafe-inline';
         font-src 'self' data:;
         img-src 'self' data: blob:;
-        connect-src 'self' file: https://picsum.photos https://fastly.picsum.photos;
+        connect-src 'self' file:;
     ">
 
     <link rel="stylesheet" href="tailwind-build.css?v=3.0">

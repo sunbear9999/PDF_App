@@ -45,6 +45,9 @@ def _canonical_key_municipal(state: str, city: str, header: str) -> str:
     return f"mun:{str(state or '').strip().lower()}:{str(city or '').strip().lower()}:{header_clean}"
 
 
+NETWORK_OFF = "Internet access is off for this plugin. Allow it in the Plugin Manager, then try again."
+
+
 class LocalLawManager:
     def __init__(self, api):
         self.api = api
@@ -899,6 +902,10 @@ class LocalLawManager:
             return f"{size_bytes / (1024 ** 2):.1f} MB"
         return f"{size_bytes / (1024 ** 3):.2f} GB"
 
+    def _network_off(self) -> dict | None:
+        """The answer to give instead of downloading, or None when the user allowed internet access."""
+        return None if self.api.network.is_allowed else {"success": False, "error": NETWORK_OFF}
+
     def _bulk_parquet_path(self, court_id: str) -> str:
         """Canonical path for a court's raw bulk archive."""
         return os.path.join(
@@ -951,6 +958,9 @@ class LocalLawManager:
         Progress is reported between *start_pct* and *end_pct*.
         Returns {"success": True, "bulk_path": path} or an error dict.
         """
+        denied = self._network_off()
+        if denied:
+            return denied
         try:
             import tarfile
             import pyarrow as pa
@@ -1368,6 +1378,9 @@ class LocalLawManager:
             return None
 
         if not os.path.exists(local_cache_file):
+            denied = self._network_off()
+            if denied:
+                return denied
             _progress(f"Querying CourtListener for {court_id.upper()}…", 0.02)
             self.api.notify(f"Querying CourtListener for {court_id.upper()}...", level="info")
             raw_results = []
@@ -1583,6 +1596,9 @@ class LocalLawManager:
                     os.remove(local_cache_file)
 
             if df is None:
+                denied = self._network_off()
+                if denied:
+                    return denied
                 if cancel_check():
                     return {"success": False}
                 _progress(
@@ -1810,6 +1826,9 @@ class LocalLawManager:
                     os.remove(local_cache_file)
 
             if df is None:
+                denied = self._network_off()
+                if denied:
+                    return denied
                 if cancel_check():
                     return {"success": False}
                 _progress(

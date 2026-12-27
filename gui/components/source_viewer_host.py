@@ -41,6 +41,8 @@ class SourceViewerHost(QWidget):
     aliases since other files reference them directly.
     """
 
+    jumps = 0           # to a passage, since the window opened; tutorials notice the next one
+
     def __init__(self, app_context=None, parent=None):
         super().__init__(parent)
         self._ctx = app_context
@@ -393,6 +395,7 @@ class SourceViewerHost(QWidget):
         it exactly; only if that is impossible does it fall back to the old
         name-and-text search.
         """
+        self.jumps += 1
         navigator = self._quote_navigator()
         hint = {"doc_name": doc_name}
         fallback = lambda: self._legacy_jump(doc_name, quote)  # noqa: E731
@@ -438,6 +441,7 @@ class SourceViewerHost(QWidget):
         """
         if not target or not target.get("navigable"):
             return False
+        self.jumps += 1
         spans = target.get("spans") or []
         quote = next((span.get("quote") for span in spans if span.get("quote")), "")
         path = target.get("source_path") or ""

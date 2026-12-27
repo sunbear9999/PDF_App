@@ -19,6 +19,8 @@ from core.registries.intelligence_stage_registry import IntelligenceStageRegistr
 from core.services.intelligence.processing_policy_service import ProcessingPolicyService
 from core.services.intelligence.processing_plan_service import ProcessingPlanService
 from gui.components.dialogs.source_processing_dialog import SourceProcessingDialog
+from core.services.intelligence.model_install_service import ModelInstallService
+from core.services.system.install_manager import InstallManager
 from gui.components.model_dependency_card import ModelDependencyCard
 
 APP = QApplication.instance() or QApplication([])
@@ -138,7 +140,13 @@ def test_project_close_cancels_own_request_and_discards_late_snapshots(context):
     APP.processEvents()
 
 
-def test_shared_model_worker_cancel_is_off_thread_and_ignores_closed_card(context):
+def _install_services(context, operation):
+    models = SimpleNamespace(perform_operation=operation, get=lambda _id: None)
+    context.install_manager = InstallManager()
+    context.model_install_service = ModelInstallService(context.install_manager, models, context.bus)
+
+
+def test_installation_runs_off_thread_and_survives_a_closed_card(context):
     started, ended = threading.Event(), threading.Event()
     thread_ids = []
     def operation(dep_id, **kwargs):
@@ -148,7 +156,7 @@ def test_shared_model_worker_cancel_is_off_thread_and_ignores_closed_card(contex
             time.sleep(.002)
         ended.set()
         return {"ok": False, "error": "Cancelled"}
-    context.model_dependency_service = SimpleNamespace(perform_operation=operation)
+    _install_services(context, operation)
     card = ModelDependencyCard(context)
     card.set_dependency({"id": "test", "kind": "onnx_hf", "label": "Example", "installable": True})
     changes = Mock()
@@ -156,9 +164,18 @@ def test_shared_model_worker_cancel_is_off_thread_and_ignores_closed_card(contex
     card.install()
     until(started.is_set)
     assert thread_ids[0] != threading.get_ident()
+    assert card.install_button.text() == "Cancel"
     card.shutdown()
-    until(lambda: ended.is_set() and card.worker is None)
+    assert not ended.is_set() and context.model_install_service.job("test").active
+    again = ModelDependencyCard(context)                                    # the window is opened again
+    again.set_dependency({"id": "test", "kind": "onnx_hf", "label": "Example", "installable": True})
+    assert again.install_button.text() == "Cancel"
+    again.install()
+    until(lambda: ended.is_set() and not context.install_manager.busy())
+    assert again.status.text() == "Cancelled" and again.install_button.text() == "Install / repair"
     changes.assert_not_called()
+    again.shutdown()
+    again.deleteLater()
     card.deleteLater()
     APP.processEvents()
 
@@ -169,11 +186,11 @@ def test_model_import_and_validation_use_same_worker(context, action):
     def operation(dep_id, **kwargs):
         calls.append((dep_id, kwargs["action"], kwargs["source_dir"], threading.get_ident()))
         return {"ok": True}
-    context.model_dependency_service = SimpleNamespace(perform_operation=operation)
+    _install_services(context, operation)
     card = ModelDependencyCard(context)
     card.set_dependency({"id": "test", "kind": "manual", "label": "Custom classifier"})
     card._start(action, "/tmp/package")
-    until(lambda: calls and card.worker is None)
+    until(lambda: calls and not context.install_manager.busy())
     assert calls[0][:3] == ("test", action, "/tmp/package")
     assert calls[0][3] != threading.get_ident()
     assert card.validate_button.isEnabled()

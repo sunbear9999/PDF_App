@@ -13,6 +13,8 @@ from core.prompt_manager import PromptManager
 from gui.docks.unified_research.tabs.search_tab import (
     DEFAULT_QUERY_COUNT, MAX_QUERY_COUNT, MIN_QUERY_COUNT, SearchTab, extract_search_term_items,
 )
+from tests import capability_helpers as setups
+from tests.capability_helpers import capability_service, install
 
 
 @pytest.fixture(scope="module")
@@ -49,6 +51,7 @@ def _make_search_tab(ai_enabled=True):
         blueprint_manager=None,
         prompt_manager=None,
         hybrid_retrieval_service=None,
+        capability_service=capability_service(setups.CHAT_ONLY),
     )
     tab = SearchTab(ctx)
     return tab, ctx, bus
@@ -106,10 +109,9 @@ def test_search_tab_slider_renders_many_cards_and_respects_ai_state(app):
     assert tab.scroll_area.verticalScrollBar().maximum() >= 0
 
     # AI off disables AI controls while keeping manual search live
-    ctx.llm_manager.ai_enabled = False
-    bus.ai_availability_changed.emit(False)
+    install(ctx.capability_service, setups.NONE)
     QApplication.processEvents()
-    assert tab.ai_off_lbl.isVisible()
+    assert tab.run_gate.notice.isVisible()
     assert not tab.input_goal.isEnabled()
     assert not tab.term_count_slider.isEnabled()
     assert not tab.btn_generate.isEnabled()

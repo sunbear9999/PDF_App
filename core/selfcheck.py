@@ -1,7 +1,8 @@
-"""``Papyrus --self-check [file]``: can this build load everything it needs?
+"""``Papyrus --self-check [report] [example folder]``: does this build have and do everything it needs?
 
 Used by the Windows build and by testers. It reads and writes only a temporary folder and
-reports each part separately, so one failure does not hide the next.
+reports each part separately, so one failure does not hide the next. With an example folder it also
+opens that built example project, to prove that one made on another system works here.
 """
 from __future__ import annotations
 
@@ -23,7 +24,8 @@ REQUIRED_FILES = (
     ("assets", "opendeck", "index.html"), ("assets", "opendeck", "MODIFICATIONS.md"), ("assets", "opendeck", "vendor", "fonts", "fonts.css"), ("assets", "fonts", "inter", "Inter-Regular.ttf"),
     ("assets", "icons", "lucide", "LICENSE"), ("core", "analysis_templates.json"),
     ("assets", "methodology", "manifest.json"), ("assets", "methodology", "meaning_index.npz"),
-    ("core", "help", "content", "help_topics.json"), ("web", "frontend", "dist", "index.html"),
+    ("core", "help", "content", "topics", "1_getting_started.yaml"), ("core", "help", "content", "synonyms.json"),
+    ("core", "help", "content", "walkthroughs", "research_walkthrough.yaml"), ("assets", "example_project", "README.md"), ("web", "frontend", "dist", "index.html"),
     ("plugins", "zotero", "plugin.py"),
 )
 
@@ -83,6 +85,32 @@ def _onnx() -> str:
     if session.run(None, {"x": np.ones(1, dtype=np.float32)})[0][0] != 1:
         raise RuntimeError("wrong result")
     return f"onnxruntime {onnxruntime.__version__}"
+
+
+def _model_conversion(folder: str) -> str:
+    """The step that prepares GLiNER after its download, on a tiny model."""
+    from pathlib import Path
+    import numpy as np
+    import onnx
+    import onnxruntime
+    from onnx import TensorProto, helper, numpy_helper
+    from core.services.intelligence.model_transforms import TRANSFORMS
+    staging = Path(folder) / "conversion"
+    staging.mkdir()
+    table = np.random.default_rng(0).random((64, 32), dtype=np.float32)
+    graph = helper.make_graph(
+        [helper.make_node("Gather", ["table", "ids"], ["out"])], "check",
+        [helper.make_tensor_value_info("ids", TensorProto.INT64, [None])],
+        [helper.make_tensor_value_info("out", TensorProto.FLOAT, [None, 32])],
+        [numpy_helper.from_array(table, "table")])
+    onnx.save(helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=9),
+              str(staging / "model.onnx"))
+    result = TRANSFORMS["quantize_embeddings"](staging, lambda _message: None)
+    session = onnxruntime.InferenceSession(str(staging / "model.onnx"), providers=["CPUExecutionProvider"])
+    out = session.run(None, {"ids": np.array([3, 7], dtype=np.int64)})[0]
+    if not result["ok"] or np.abs(out - table[[3, 7]]).max() > 0.01:
+        raise RuntimeError("the converted model gives different numbers")
+    return "converted and compared"
 
 
 def _vector_store(folder: str) -> str:
@@ -160,6 +188,23 @@ def _journal_data() -> str:
     return "; ".join(counts)
 
 
+def _example_project(folder: str = "") -> str:
+    """Absent is fine; one that users can open must be complete. ``folder``: check this one, which must be there."""
+    from pathlib import Path
+    from core.services.example_project import validator
+    from core.services.example_project.bundle import ExampleError, read_bundle
+    try:
+        bundle = read_bundle(Path(folder) if folder else None)
+    except ExampleError as exc:
+        if folder:
+            raise
+        return str(exc)
+    report = validator.validate(bundle.folder)
+    if report.problems:
+        raise RuntimeError("; ".join(report.problems))
+    return "; ".join([f"{bundle.title} {bundle.version}", *report.facts])
+
+
 def _dictionary(folder: str) -> str:
     from core.dictionary_manager import DictionaryManager
     manager = DictionaryManager(os.path.join(folder, "words"))
@@ -192,14 +237,27 @@ def _app_modules() -> str:
 
 def _plugin_modules() -> str:
     from core.plugins.plugin_loader import _discover_plugins
-    from core.plugins.plugin_folders import plugin_folders
+    from core.plugins.plugin_folders import BUNDLED, folders_in, plugin_folders
     found, expected = _discover_plugins(), plugin_folders()
+    inside = set(folders_in(app_paths.bundled_plugins_dir()))
+    if getattr(sys, "frozen", False) and inside != set(BUNDLED):
+        raise RuntimeError(f"the program contains {sorted(inside)}, not only {sorted(BUNDLED)}")
     if len(found) < len(expected):
         raise RuntimeError(f"loaded {sorted(found)} of {sorted(expected)}")
     return ", ".join(sorted(found))
 
 
-def run_self_check(output_path: str = "") -> int:
+def _learning() -> str:
+    from core.selfcheck_learning import learning_check
+    return learning_check()
+
+
+def _installing(folder: str) -> str:
+    from core.selfcheck_install import install_check
+    return install_check(folder)
+
+
+def run_self_check(output_path: str = "", example_folder: str = "") -> int:
     """Run every check, write the report as JSON and return 0 only if all passed."""
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
@@ -210,12 +268,16 @@ def run_self_check(output_path: str = "") -> int:
         os.environ[app_paths.DATA_DIR_ENV] = os.path.join(folder, "data")
         checks: Dict[str, Callable[[], str]] = {
             "files": _bundled_files, "qt": _qt_window, "onnx": _onnx,
+            "model_conversion": lambda: _model_conversion(folder),
             "vector_store": lambda: _vector_store(folder), "documents": lambda: _documents(folder),
             "project": lambda: _project(folder), "multimedia": _multimedia, "speech": _speech,
             "web_companion": _web_companion, "application": _app_modules, "plugins": _plugin_modules,
-            "journal_data": _journal_data, "dictionary": lambda: _dictionary(folder),
+            "example_project": _example_project, "journal_data": _journal_data, "dictionary": lambda: _dictionary(folder),
             "web_engine": _web_engine, "slides": lambda: _slides(folder),
+            "learning": _learning, "installing": lambda: _installing(folder),
         }
+        if example_folder:
+            checks["given_example"] = lambda: _example_project(example_folder)
         for name, check in checks.items():
             started = time.monotonic()
             try:

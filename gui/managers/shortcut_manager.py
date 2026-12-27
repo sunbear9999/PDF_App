@@ -159,7 +159,7 @@ class ShortcutManager:
         dock = self._w.dock_manager.spawn("research")
         tab = getattr(dock, "tab_analysis", None)
         stack = getattr(dock, "stacked_widget", None)
-        if tab is None:
+        if tab is None or not tab.run_gate.available:
             return
         if stack is not None:
             stack.setCurrentWidget(tab)

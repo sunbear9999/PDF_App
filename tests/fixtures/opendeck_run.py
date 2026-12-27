@@ -107,11 +107,7 @@ if phase == "first":
     wait(lambda: js("picture") != "waiting", "blocked request")
     out["other_site"] = js("picture")
     guard = opendeck_web.shared_profile().guard
-    photo, elsewhere = QUrl("https://picsum.photos/1000/600"), QUrl("https://example.com/")
-    out["photo_before_click"] = guard.allows(photo)
-    do("new Promise(r => papyrusBridge.allowOnlineImage(r))")
-    wait(lambda: guard.allows(photo), "permission")
-    out["other_site_after_click"] = guard.allows(elsewhere)
+    out["any_site"] = any(guard.allows(QUrl(url)) for url in ("https://picsum.photos/1000/600", "https://example.com/"))
     out["private_file"] = guard.allows(QUrl.fromLocalFile(os.path.expanduser("~/.bashrc")))
 
     name = next(n for n in os.listdir(folder) if n.endswith(".html"))

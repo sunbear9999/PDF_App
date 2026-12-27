@@ -84,6 +84,7 @@ class ResearchAgentTab(BaseTab):
         button_layout.addWidget(self.btn_continue)
         button_layout.addWidget(self.btn_start)
         input_layout.addLayout(button_layout)
+        layout.addWidget(self.gate_run("ai.research_agent", [self.btn_start, self.btn_continue, self.input_field]))
         layout.addWidget(self.input_wrapper)
 
     def _connect_service(self):

@@ -43,8 +43,10 @@ def register_default_docks(dock_manager, window_ref):
         dock = QDockWidget("Essay Writer", w)
         def build():
             from gui.docks.essay_dock import EssayTab
+            from gui.docks.essay_keeper import keep_essays
             from gui.components.todo_add_points import attach_essay_todo
             tab = EssayTab(w.project_manager)
+            keep_essays(tab, w.app_context)
             attach_essay_todo(tab, w.app_context)
             dock.setWidget(tab)
             fit_dock(dock)
@@ -69,7 +71,7 @@ def register_default_docks(dock_manager, window_ref):
     def make_audio(w):
         dock = QDockWidget("Audio (TTS)", w)
         from gui.docks.tts_dock import TTSTab
-        dock.setWidget(TTSTab())
+        dock.setWidget(TTSTab(app_context=w.app_context))
         return dock
 
     def make_slides(w):
@@ -97,12 +99,9 @@ def register_default_docks(dock_manager, window_ref):
         return dock
 
     def make_walkthrough(w):
-        dock = QDockWidget("Research Walkthrough", w)
-        from gui.help.walkthrough_panel import ResearchWalkthroughPanel
-        from gui.components.todo_add_points import attach_walkthrough_plan
-        panel = ResearchWalkthroughPanel(w.app_context, dock)
-        attach_walkthrough_plan(panel, w.app_context)       # the walkthrough as a To-do plan
-        dock.setWidget(panel)
+        dock = QDockWidget("Guided Walkthroughs", w)
+        from gui.help.walkthrough_dock import WalkthroughDock
+        dock.setWidget(WalkthroughDock(w.app_context, dock))
         return dock
 
     dm = dock_manager
@@ -119,7 +118,7 @@ def register_default_docks(dock_manager, window_ref):
     dm.register(DockDefinition("audios", "SingleAudioDock", "Audio (TTS)", R, True, make_audio))
     dm.register(DockDefinition("scratchpads", "ScratchDock", "Scratchpad", R, False, make_scratchpad))
     dm.register(DockDefinition("todo", "TodoDock", "To-do", R, True, make_todo))
-    dm.register(DockDefinition("walkthrough", "ResearchWalkthroughDock", "Research Walkthrough", R, True, make_walkthrough))
+    dm.register(DockDefinition("walkthrough", "ResearchWalkthroughDock", "Guided Walkthroughs", R, True, make_walkthrough))
 
 
 def _defer_heavy_dock(dock, label, build):

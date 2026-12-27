@@ -72,13 +72,23 @@ class CustomToolsTab(BaseTab):
         self.btn_run = with_icon(QPushButton("Run Tool"), "play")
         self.btn_run.setFixedHeight(40)
         self.btn_run.clicked.connect(self._execute_tool)
+        layout.addWidget(self.gate_run(self._needs, [self.btn_run]))
         layout.addWidget(self.btn_run)
 
         self.combo_tools.currentIndexChanged.connect(self._update_description)
         self.update_theme(self.theme)
         self.refresh_tools()
 
+    def _needs(self):
+        """The chosen tool's own steps decide: one without a model step runs without a model."""
+        service = getattr(self.app_context, "capability_service", None)
+        blueprints = getattr(self.blueprint_manager, "blueprints", None) or {}
+        if service is None:
+            return None
+        return service.for_blueprint(blueprints.get(self.combo_tools.currentText()))
+
     def _update_description(self):
+        self.run_gate.refresh()
         if not self.blueprint_manager: return
         tool_name = self.combo_tools.currentText()
         bp = self.blueprint_manager.blueprints.get(tool_name)

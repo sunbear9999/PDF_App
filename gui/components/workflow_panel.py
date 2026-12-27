@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from gui.components.capability_gate import CapabilityGate, blueprint_state
 from gui.icons import with_icon
 
 if TYPE_CHECKING:
@@ -107,6 +108,9 @@ class WorkflowPanel(QWidget):
         toolbar_layout.addWidget(self._toggle_btn)
 
         root.addWidget(toolbar)
+        self._run_gate = CapabilityGate(self.app_context, self._needs, [self._run_btn], self)
+        self._combo.currentIndexChanged.connect(lambda *_: self._run_gate.refresh())
+        root.addWidget(self._run_gate.notice)
 
         # -- Output area -------------------------------------------------
         self._output_frame = QFrame()
@@ -149,6 +153,11 @@ class WorkflowPanel(QWidget):
     # ------------------------------------------------------------------
     # Interaction
     # ------------------------------------------------------------------
+
+    def _needs(self):
+        registry = getattr(self.app_context, "blueprint_registry", None)
+        chosen = self._combo.currentData()
+        return blueprint_state(self.app_context, registry.create(chosen) if registry and chosen else None)
 
     def _on_run(self) -> None:
         blueprint_id: str = self._combo.currentData()

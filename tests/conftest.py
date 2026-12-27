@@ -53,3 +53,12 @@ def release_unreachable_qt_objects():
     """
     yield
     gc.collect(1)  # a test's own garbage is young; full collections cost 6x
+
+
+@pytest.fixture
+def file_server():
+    """A local web server whose files can stall, break off or be altered (core/selfcheck_server.py)."""
+    from core.selfcheck_server import FileServer
+    server = FileServer()
+    yield server
+    server.close()

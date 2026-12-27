@@ -7,7 +7,7 @@ from core.services.intelligence.intelligence_scheduler import IntelligenceSchedu
 from core.services.intelligence.processing_policy_service import (
     ENRICHMENT_PRIORITY, REQUESTED_STAGE_PRIORITY, SEARCH_READY_PRIORITY,
 )
-from core.services.intelligence.stage_fingerprint import _dependency_outputs
+from core.services.intelligence.stage_fingerprint import _dependency_hash, _dependency_outputs, matches_older_form
 from tools.extraction_eval.pipeline_run import _memory_project
 
 
@@ -81,3 +81,24 @@ def test_reviewed_role_remains_part_of_prose_fingerprint():
     before = db.artifact_fingerprint_rows(["s"], base_prose=True)
     db.update_artifact_metadata("s", {"class_label": "reasoning"})
     assert db.artifact_fingerprint_rows(["s"], base_prose=True) != before
+
+
+def test_moving_a_file_does_not_make_its_results_out_of_date():
+    pm = _memory_project()
+    db = pm.db_intelligence
+    db.upsert_artifact(ArtifactRecord(artifact_id="s", source_id="source", source_path="/old/lake.pdf",
+                                      artifact_type="sentence", exact_text="Source passage"))
+    recorded = "output of the run"
+    db.latest_stage_run = lambda *_: {"output_artifact_ids": ["s"], "input_hash": recorded}
+    scheduler = SimpleNamespace(project_manager=pm, stage_registry=_registry(),
+                                _category_for_source=lambda _: "document")
+    source, spec = {"id": "source"}, scheduler.stage_registry.get("dates")
+    now = _dependency_hash(scheduler, source, "dates", spec)
+    older = _dependency_hash(scheduler, source, "dates", spec, with_location=True)
+    # A project processed before the path left the hash is not processed again.
+    assert now != older and matches_older_form(scheduler, source, "dates", older)
+    db._conn.execute("UPDATE intelligence_artifacts SET source_path='/new/lake.pdf'")
+    assert _dependency_hash(scheduler, source, "dates", spec) == now
+    assert not matches_older_form(scheduler, source, "dates", older)
+    db._conn.execute("UPDATE intelligence_artifacts SET exact_text='Changed passage'")
+    assert _dependency_hash(scheduler, source, "dates", spec) != now

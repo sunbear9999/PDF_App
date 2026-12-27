@@ -1,0 +1,80 @@
+id: core.walkthrough.argument_map
+version: 1
+title: Build an argument map
+subtitle: One question, one claim, and the best case against it
+category: Finding and connecting evidence
+order: 40
+minutes: 8
+level: intermediate
+context: any_project
+prerequisites: [core.walkthrough.connect_evidence]
+outcome: You have a small map with a claim, support and a challenge, and you know its weakest point.
+help: [core.workspace.argument_map, core.workspace.research_checks]
+steps:
+- id: board
+  title: Take an empty board
+  text: |
+    Click {ui:Workspace}. If your board is busy, press {ui:New board}. A project can have as many as you like.
+
+    None of this needs AI.
+  target: dock.workspace
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {condition: dock_open.workspaces}
+- id: question
+  title: Start with the question
+  text: |
+    Press {ui:New card}, choose **Question** and write what you want to know. Prefer "how", "why" or "how far" to a question that yes or no would settle.
+  target: workspace.new_card
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {more: project.cards}
+- id: claim
+  title: Your answer so far
+  text: |
+    Add a **Claim** that answers the question. Then connect it: {ui:Connect}, drag from the claim to the question, and choose *Answers*.
+  target: workspace.new_card
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {all: [{more: project.claims}, {more: project.links}]}
+- id: support
+  title: Give it a reason
+  text: |
+    Connect something that supports the claim: a passage from a source is best. {ui:Find Evidence} on the claim looks for one.
+
+    A reason that is your own belongs on a card too. You will see that it has no source.
+  target: workspace.find_evidence
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {more: project.evidence_links}
+- id: challenge
+  title: Now argue against yourself
+  text: |
+    Press {ui:New card} and choose **Counterargument**. Write the best objection a fair opponent would make, not the easiest one to answer. Connect it to your claim with *Contradicts*.
+
+    Evidence you connect to the objection counts against your claim.
+  target: workspace.new_card
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {more: project.evidence_links}
+  help: core.workspace.argument_map
+- id: assumption
+  title: What has to be true?
+  text: |
+    Add an **Assumption**: a condition your claim depends on, such as a place, a period, or a definition. Connect it to the claim.
+
+    Many disagreements are about an assumption nobody wrote down.
+  target: workspace.new_card
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+- id: health
+  title: Look for the weak spot
+  text: |
+    Press {ui:More tools}, then {ui:Board health}. It lists claims with no source or only one, objections nobody answered, and loose quotes.
+
+    Choose one line and decide what you will do about it. {ui:Create to-do} keeps it for later.
+  target: workspace.health
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {condition: window_open.board_health}
+  help: core.workspace.research_checks
+- id: end
+  title: Use the map
+  text: |
+    A map is useful when it changes something: a claim you narrowed, a source you now look for, an objection you answer in your text.
+
+    Right-click a **Section** card to send an outline to the essay writer.
+  help: core.essay.overview

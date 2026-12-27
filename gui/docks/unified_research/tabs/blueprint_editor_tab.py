@@ -14,6 +14,7 @@ from core.engine.action_model import AIActionBlueprint
 from core.engine.default_blueprints import DefaultBlueprints
 from core.events.event_bus import EventBus
 from core.events.domains.workflow_events import WorkflowEvent, WorkflowIntent, WorkflowPayload
+from gui.components.capability_gate import CapabilityGate, blueprint_state
 from gui.docks.unified_research.components.workflow_editor_canvas import VisualWorkflowEditor
 
 
@@ -452,6 +453,9 @@ class BlueprintEditorTab(QWidget):
         self.btn_ast_send.clicked.connect(self._send_chat)
         ast_input_lyt.addWidget(self.input_ast)
         ast_input_lyt.addWidget(self.btn_ast_send)
+        self.assistant_gate = CapabilityGate(self.app_context, "ai.blueprint_assistant",
+                                             [self.btn_ast_send, self.input_ast], self)
+        ast_lyt.addWidget(self.assistant_gate.notice)
         ast_lyt.addLayout(ast_input_lyt)
         self.right_tabs.addTab(self.assistant_tab, "AI Builder")
 
@@ -462,6 +466,8 @@ class BlueprintEditorTab(QWidget):
         self.btn_test_run.setStyleSheet(f"background-color: {self.theme.get('accent','#b366ff')}; color: white; padding: 5px;")
         self.btn_test_run.clicked.connect(self._run_debugger)
         dbg_lyt.addWidget(self.btn_test_run)
+        self.test_gate = CapabilityGate(self.app_context, self._test_needs, [self.btn_test_run], self)
+        dbg_lyt.addWidget(self.test_gate.notice)
         self.txt_debugger = QTextEdit()
         self.txt_debugger.setReadOnly(True)
         self.txt_debugger.setStyleSheet(f"color: #00ff00; font-family: {mono_css()}; background: transparent; border: none;")
@@ -538,6 +544,10 @@ class BlueprintEditorTab(QWidget):
             self._set_current_blueprint_key(key)
             self.combo_blueprints.blockSignals(False)
             self._load_selected_blueprint()
+
+    def _test_needs(self):
+        """Editing always works; only the test run needs what the steps need."""
+        return blueprint_state(self.app_context, getattr(self, "current_blueprint", None), "This test run")
 
     def _send_chat(self):
         user_text = self.input_ast.text().strip()
@@ -662,6 +672,7 @@ class BlueprintEditorTab(QWidget):
         self.input_bp_mounts.setText(", ".join(self.current_blueprint.mount_points or []))
         self.input_bp_contexts.setText(", ".join(self.current_blueprint.active_contexts or []))
         self.visual_editor.load_blueprint(self.current_blueprint)
+        self.test_gate.refresh()
 
     def _current_blueprint_key(self):
         return self.combo_blueprints.currentData() or self.combo_blueprints.currentText()

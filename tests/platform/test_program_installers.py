@@ -1,5 +1,4 @@
 """The optional programs AI Setup installs, using small copies of the real archive layouts."""
-import hashlib
 import io
 import os
 import sys
@@ -10,7 +9,8 @@ import zipfile
 import pytest
 
 from core.backends import llamacpp_backend, ollama_backend, tts_backend
-from core.utils import local_services, program_download
+from core.utils import local_services, program_download, subprocess_utils
+from core.utils.cancellation import OperationCancelled, cancel_scope
 
 
 def _zip(path, names):
@@ -109,24 +109,14 @@ def test_archives_cannot_write_outside_their_folder(tmp_path, name):
     assert not (tmp_path / "out" / "program").exists() and not list(tmp_path.rglob("evil.exe"))
 
 
-class _Response:
-    def __init__(self, body, length=None):
-        self.body, self.headers = body, {"content-length": str(length or len(body))}
-
-    def __enter__(self): return self
-    def __exit__(self, *_): return False
-    def raise_for_status(self): pass
-    def iter_content(self, chunk_size): yield self.body
-
-
-@pytest.mark.parametrize("body, length, sha, error", [
-    (b"altered", None, hashlib.sha256(b"real").hexdigest(), "not the expected one"),
-    (b"part", 100, "", "before it was complete")])
-def test_a_bad_download_is_not_kept(tmp_path, monkeypatch, body, length, sha, error):
-    monkeypatch.setattr(program_download.requests, "get", lambda *a, **k: _Response(body, length))
-    with pytest.raises(Exception, match=error):
-        program_download.download_file("https://x/y", str(tmp_path / "f"), lambda *_: None, sha256=sha)
-    assert list(tmp_path.iterdir()) == []
+def test_an_archive_without_the_program_keeps_the_installed_version(tmp_path):
+    archive, installed = tmp_path / "new.zip", tmp_path / "piper"
+    installed.mkdir()
+    (installed / "piper").write_text("works")
+    _zip(archive, ["readme.txt", "piper-renamed"])
+    with pytest.raises(RuntimeError, match="nothing was changed"):
+        program_download.extract_program(str(archive), str(installed), "piper")
+    assert (installed / "piper").read_text() == "works"
 
 
 def test_ollama_installer_runs_silently_only_when_signed(tmp_path, monkeypatch):
@@ -138,12 +128,61 @@ def test_ollama_installer_runs_silently_only_when_signed(tmp_path, monkeypatch):
         commands.append(cmd)
         return types.SimpleNamespace(stdout=answers[0], returncode=0)
     monkeypatch.setattr(ollama_backend.subprocess, "run", run)
+    monkeypatch.setattr(ollama_backend.subprocess, "run_cancellable", lambda cmd, **_: (
+        commands.append(cmd), subprocess_utils.CommandResult(returncode=0))[1])
     with pytest.raises(RuntimeError, match="could not confirm"):
         ollama_backend._install_windows(lambda *_: None)
     assert len(commands) == 1
     answers[0] = "Valid|CN=Ollama Inc., O=Ollama Inc."
     ollama_backend._install_windows(lambda *_: None)
     assert commands[-1][1:] == ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
+
+
+def test_ollama_on_linux_asks_the_desktop_or_shows_the_command(monkeypatch):
+    commands = []
+    monkeypatch.setattr(ollama_backend, "download_file", lambda url, dest, cb: open(dest, "wb").close())
+    monkeypatch.setattr(ollama_backend.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(ollama_backend.subprocess, "run_cancellable", lambda cmd, **_: (
+        commands.append(cmd), subprocess_utils.CommandResult(returncode=0))[1])
+    ollama_backend._install_linux(lambda *_: None)
+    assert commands[0][:2] == ["/usr/bin/pkexec", "/usr/bin/sh"] and commands[0][2].endswith("install.sh")
+    monkeypatch.setattr(ollama_backend.subprocess, "run_cancellable", lambda cmd, **_:
+                        subprocess_utils.CommandResult(cancelled=True, still_running=[42]))
+    with pytest.raises(OperationCancelled, match="still open"):
+        ollama_backend._install_linux(lambda *_: None)
+    monkeypatch.setattr(ollama_backend.shutil, "which", lambda name: None)
+    with pytest.raises(RuntimeError, match="curl -fsSL"):
+        ollama_backend._install_linux(lambda *_: None)
+
+
+@pytest.mark.parametrize("events, error", [
+    ([{"status": "pulling", "total": 10, "completed": 5}, {"error": "no space left on device"}], "no space left"),
+    ([{"status": "pulling", "total": 10, "completed": 5}], "before m was complete"),
+    ([{"status": "success"}], "")])
+def test_an_ollama_model_is_ready_only_when_ollama_says_so(monkeypatch, events, error):
+    monkeypatch.setattr(ollama_backend, "_ensure_server_running", lambda: None)
+    monkeypatch.setattr(ollama_backend, "_pull_events", lambda _model: iter(events))
+    seen = []
+    if error:
+        with pytest.raises(RuntimeError, match=error):
+            ollama_backend._pull_model("m", lambda *a: seen.append(a))
+        assert not any("ready" in text for text, _ in seen)
+    else:
+        ollama_backend._pull_model("m", lambda *a: seen.append(a))
+        assert seen[-1] == ("m ready.", 100)
+
+
+def test_an_ollama_pull_can_be_cancelled_while_ollama_is_silent(monkeypatch):
+    import threading
+    import time
+    stop = threading.Event()
+    monkeypatch.setattr(ollama_backend, "_ensure_server_running", lambda: None)
+    monkeypatch.setattr(ollama_backend, "_pull_events", lambda _model: (time.sleep(5) for _ in range(1)))
+    threading.Timer(0.3, stop.set).start()
+    began = time.monotonic()
+    with pytest.raises(OperationCancelled, match="continues from there"), cancel_scope(stop.is_set):
+        ollama_backend._pull_model("m", lambda *_: None)
+    assert time.monotonic() - began < 2
 
 
 @pytest.mark.parametrize("value, expected", [

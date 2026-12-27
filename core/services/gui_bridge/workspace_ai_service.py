@@ -7,6 +7,7 @@ from PySide6.QtCore import QObject, Signal
 from core.api.workspace_ai import WorkspaceAIApi
 from core.models.workspace_models import WorkspaceModel
 from core.events.domains.workspace_events import WorkspaceEvent, WorkspaceEventPayload
+from core.services.ai.workflow_runner_service import WorkflowNotReady
 
 
 class WorkspaceAIService(QObject):
@@ -100,7 +101,7 @@ class WorkspaceAIService(QObject):
 
     def enqueue_tool(self, tool_definition, workspace_model: WorkspaceModel, selected_ids):
         llm = getattr(self.main_window, "shared_llm_manager", None)
-        if not llm or not getattr(llm, "ai_enabled", False):
+        if not llm:
             return False, "Local AI is not running."
 
         blueprint = self.resolve_blueprint(tool_definition)
@@ -125,7 +126,10 @@ class WorkspaceAIService(QObject):
         if not self.workflow_runner_service:
             return False, "Workflow runner service is not configured."
 
-        runner = self.workflow_runner_service.prepare_runner(runtime_blueprint, initial_state)
+        try:
+            runner = self.workflow_runner_service.prepare_runner(runtime_blueprint, initial_state)
+        except WorkflowNotReady as exc:
+            return False, str(exc)
         runner.target_id = "workspace"
         if hasattr(runner, "prompt_trace"):
             runner.prompt_trace.target_id = "workspace"

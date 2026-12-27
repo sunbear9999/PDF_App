@@ -1,8 +1,9 @@
 """
 core/help/content_loader.py
 
-Loads built-in help topics and tutorials from the content/ JSON files.
-Follows the same pattern as core/analysis_templates.json loading.
+Loads built-in help topics (content/topics/*.yaml, one file per category), and older tutorial files of plugins.
+Walkthroughs have their own loader (walkthrough_loader.py).
+Topic bodies are Markdown; see core/help/markup.py for the additions.
 Missing or malformed files are logged and skipped — the app always starts.
 """
 from __future__ import annotations
@@ -19,22 +20,21 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 _CONTENT_DIR = os.path.join(os.path.dirname(__file__), "content")
+TOPICS_DIR = os.path.join(_CONTENT_DIR, "topics")
 
 
 def load_builtin_topics(registry: "HelpRegistry") -> None:
-    """Load help_topics.json from the content directory into registry."""
-    path = os.path.join(_CONTENT_DIR, "help_topics.json")
-    _load_topics_from_file(path, registry, owner="")
-
-
-def load_builtin_tutorials(registry: "TutorialRegistry") -> None:
-    """Load tutorials.json from the content directory into registry."""
-    path = os.path.join(_CONTENT_DIR, "tutorials.json")
-    _load_tutorials_from_file(path, registry, owner="")
+    """Load every topic file, in file-name order, into registry."""
+    if not os.path.isdir(TOPICS_DIR):
+        log.error("HelpLoader: help topics are missing: %s", TOPICS_DIR)
+        return
+    for name in sorted(os.listdir(TOPICS_DIR)):
+        if name.endswith(".yaml"):
+            _load_topics_from_file(os.path.join(TOPICS_DIR, name), registry, owner="")
 
 
 def load_topics_from_file(path: str, registry: "HelpRegistry", owner: str = "") -> int:
-    """Load help topics from an arbitrary JSON file (for pack/plugin contributions). Returns count loaded."""
+    """Load help topics from an arbitrary JSON or YAML file (for pack/plugin contributions). Returns count loaded."""
     return _load_topics_from_file(path, registry, owner)
 
 
@@ -47,14 +47,21 @@ def load_tutorials_from_file(path: str, registry: "TutorialRegistry", owner: str
 # Internal helpers
 # ------------------------------------------------------------------
 
+def _read(path: str) -> list:
+    with open(path, "r", encoding="utf-8") as f:
+        if not path.endswith((".yaml", ".yml")):
+            return json.load(f)
+        import yaml
+        return yaml.load(f, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))      # the same rules, faster
+
+
 def _load_topics_from_file(path: str, registry: "HelpRegistry", owner: str) -> int:
     from core.help.models import HelpTopic
     if not os.path.exists(path):
         log.debug("HelpLoader: topics file not found: %s", path)
         return 0
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
+        data = _read(path)
         count = 0
         for item in data:
             try:

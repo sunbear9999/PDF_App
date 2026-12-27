@@ -1,0 +1,72 @@
+id: core.walkthrough.search_sources
+version: 1
+title: Search your sources
+subtitle: By words, by kind, and by meaning
+category: Reading and sources
+order: 20
+minutes: 5
+level: beginner
+context: any_project
+prerequisites: [core.walkthrough.first_project]
+outcome: You know which search answers which question.
+help: [core.search.overview, core.setup.embeddings]
+steps:
+- id: which
+  title: Three different questions
+  text: |
+    - **Where does this word occur?** Search the document.
+    - **Which people, dates or claims were found?** Search in Intelligence.
+    - **Where does somebody say something like this?** Search by meaning.
+
+    Only the last one needs an extra.
+  help: core.search.overview
+- id: words
+  title: Find a word in this document
+  text: |
+    Open a source, press **Ctrl+F**, and type in {ui:Find in document...}.
+
+    Use a short, unusual word. If you find nothing in a scanned document, its text has not been recognised yet.
+  target: dock.source_viewer
+- id: kinds
+  title: Search what was found
+  text: |
+    Open {ui:Other Tools} → {ui:Intelligence}, choose the whole project at the top, and type in {ui:Search this tab…}.
+
+    The {ui:Explore} tab searches everything at once.
+  target: intelligence.scope
+  before_actions: [{type: open_dock, dock_id: intelligence}]
+  done_when: {condition: dock_open.intelligence}
+  help: core.intelligence.browsing
+- id: meaning
+  title: Search by meaning
+  text: |
+    Open {ui:Research Assistant} → {ui:Search}. Type a sentence as you would say it, then click **RAG Search**. (The name means: search my sources by meaning.)
+
+    A result is similar to your sentence. It may still disagree with it, so read it.
+  target: search.manual_input
+  before_actions: [{type: open_dock, dock_id: research}, {type: select_tab, dock_id: research, tab_index: 3}]
+  done_when: {condition: research_tab.3}
+  without:
+    capability: search.meaning
+    text: This search needs an embedding model. Without one you can still cover most of it with several words for the same thing.
+    go_to: other_words
+    label: Search with other words
+  help: core.setup.embeddings
+- id: compare
+  title: Compare
+  text: |
+    Try the same idea twice: once in the source's words, once in yours. If only one of the two finds the passage, you know which search to use next time.
+  next: end
+- id: other_words
+  title: Without an embedding model
+  text: |
+    Write down three other words for your idea: an older term, a technical one, and the word an opponent would use. Search each in {ui:Explore}.
+
+    {ui:Find Evidence} on the board does part of this for you. It also works without any model.
+  target: dock.intelligence
+  before_actions: [{type: open_dock, dock_id: intelligence}]
+- id: end
+  title: No result is not proof
+  text: |
+    A search that finds nothing tells you about your words, or about scans without text. It does not show that the sources are silent.
+  help: core.trouble.search_empty

@@ -1,0 +1,75 @@
+id: core.walkthrough.chat_citations
+version: 1
+title: Ask your sources and check the citations
+subtitle: An answer is only as good as the passage behind it
+category: Methods and AI
+order: 30
+minutes: 7
+level: intermediate
+context: any_project
+prerequisites: [core.walkthrough.first_project]
+outcome: You asked a question and compared the answer with the passage it cites.
+help: [core.chat.overview, core.chat.context_filter, core.integrity]
+steps:
+- id: open
+  title: Open Chat
+  text: |
+    Click {ui:Research Assistant}, then {ui:Chat} on its left edge. Earlier conversations can be read even without a model.
+  target: chat.input
+  before_actions: [{type: open_dock, dock_id: research}, {type: select_tab, dock_id: research, tab_index: 0}]
+  done_when: {condition: research_tab.0}
+  without:
+    capability: ai.chat
+    text: Asking needs a chat model. You can get the same passages without one, and read them yourself.
+    go_to: without_ai
+    label: Find the passages without AI
+- id: ask
+  title: Ask something you can check
+  text: |
+    Start with a question whose answer you know. Name the source or the subject, and ask one thing at a time.
+
+    Click {ui:Send}. The first answer takes longest, because the model has to be loaded.
+  target: chat.input
+  before_actions: [{type: open_dock, dock_id: research}, {type: select_tab, dock_id: research, tab_index: 0}]
+  done_when: {more: project.chat_replies}
+  without:
+    capability: ai.chat
+    go_to: without_ai
+    label: Find the passages without AI
+- id: citation
+  title: Open a citation
+  text: |
+    Click a citation in the answer. The source opens at the passage.
+
+    Compare them:
+
+    - Does the passage say this, or something weaker?
+    - Did the answer leave out a condition?
+    - Is it the author's view, or one they report?
+  target: dock.research
+  done_when: {more: reader.jumps}
+- id: narrow
+  title: Ask again, better
+  text: |
+    If the wrong passages came back, use words from the source, or limit the sources with {ui:Context & Document Filters...} behind the gear.
+
+    An answer without a citation is not from your sources.
+  help: core.chat.context_filter
+  next: end
+- id: without_ai
+  title: The same without a chat model
+  text: |
+    1. On the board, make a **Question** card with your question.
+    2. Select it and press {ui:Find evidence}.
+    3. Read the passages with {ui:Jump to Source}, and add the ones that answer it.
+
+    You do the reading that a model would do for you, and you know what is there.
+  target: workspace.find_evidence
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {condition: window_open.find_evidence}
+  help: core.evidence.connect
+- id: end
+  title: What you may use
+  text: |
+    Cite the source you read, never the answer. Many schools and journals also want to know that a model was used, so note it now.
+  help: core.integrity

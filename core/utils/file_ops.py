@@ -4,6 +4,7 @@ from __future__ import annotations
 import errno
 import ntpath
 import os
+import shutil
 import time
 from pathlib import PurePath, PurePosixPath, PureWindowsPath
 
@@ -32,6 +33,50 @@ def atomic_replace(source: str, destination: str, *, attempts: int = REPLACE_ATT
                     f"{os.path.basename(destination)} is open in another program or is read-only.") from exc
             sleep(delay)
             delay *= 2
+
+
+PREVIOUS_SUFFIX = ".previous"
+
+
+def previous_folder(destination: str) -> str:
+    folder, name = os.path.split(os.path.abspath(destination))
+    return os.path.join(folder, f".{name}{PREVIOUS_SUFFIX}")
+
+
+def swap_folder(incoming: str, destination: str, **retry) -> None:
+    """Put a complete folder in place of ``destination``; the old one returns if that fails.
+
+    Windows refuses to move a folder while a file in it is open, so nothing is deleted first."""
+    previous = previous_folder(destination)
+    restore_interrupted_swap(destination)
+    _discard(previous)
+    os.makedirs(os.path.dirname(previous), exist_ok=True)
+    had_old = os.path.lexists(destination)
+    if had_old:
+        atomic_replace(destination, previous, **retry)
+    try:
+        atomic_replace(incoming, destination, **retry)
+    except OSError:
+        if had_old and not os.path.lexists(destination):
+            atomic_replace(previous, destination, **retry)
+        raise
+    _discard(previous)
+
+
+def restore_interrupted_swap(destination: str) -> bool:
+    """Bring the old folder back when Papyrus was closed in the middle of a swap."""
+    previous = previous_folder(destination)
+    if os.path.lexists(previous) and not os.path.lexists(destination):
+        os.replace(previous, destination)
+        return True
+    return False
+
+
+def _discard(path: str) -> None:
+    if os.path.isfile(path):            # an earlier version kept a bare program here
+        os.remove(path)
+    else:
+        shutil.rmtree(path, ignore_errors=True)
 
 
 def display_name(path: str) -> str:

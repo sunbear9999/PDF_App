@@ -1,6 +1,4 @@
 import re
-import urllib.request
-import json
 from core.citation_formatter import CitationFormatter
 from core.evaluation.identifiers import normalize_doi
 
@@ -31,7 +29,7 @@ class CitationManager:
         return self.formatter.format_entry(citation_data or {})
 
     def extract_metadata(self, doc_path):
-        """Extracts metadata locally, falls back to CrossRef if online."""
+        """Reads the details stored in the file. Nothing is looked up online: only plugins may use the internet."""
         import fitz
         try:
             with fitz.open(doc_path) as doc:
@@ -42,33 +40,6 @@ class CitationManager:
         doi = normalize_doi(doi)
         if doi:
             result["doi"] = doi
-            # Graceful network fallback for offline environments
-            try:
-                url = f"https://api.crossref.org/works/{doi}"
-                req = urllib.request.Request(url, headers={'User-Agent': 'PapyrusResearchApp/1.0'})
-                with urllib.request.urlopen(req, timeout=2) as response:
-                    api_data = json.loads(response.read().decode())['message']
-                    result["title"] = api_data.get("title", [result["title"]])[0]
-                    
-                    if "author" in api_data:
-                        authors = [f"{a.get('family', '')}, {a.get('given', '')}" for a in api_data["author"]]
-                        result["authors"] = "; ".join(authors)
-                        
-                    if "issued" in api_data and "date-parts" in api_data["issued"]:
-                        result["year"] = str(api_data["issued"]["date-parts"][0][0])
-                        
-                    result["journal"] = api_data.get("container-title", [""])[0]
-                    result["publisher"] = api_data.get("publisher", "")
-                    if api_data.get("ISSN"):
-                        result["issn"] = ", ".join(api_data["ISSN"])
-                    
-                    vol = api_data.get("volume", "")
-                    issue = api_data.get("issue", "")
-                    if vol and issue: result["vol_issue"] = f"{vol}({issue})"
-                    elif vol: result["vol_issue"] = vol
-            except Exception:
-                pass # Completely silent fail for offline use
-
         return result
 
     def _local_metadata(self, doc, doc_path):

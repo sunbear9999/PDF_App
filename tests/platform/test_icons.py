@@ -1,6 +1,5 @@
 """Interface icons are drawn from bundled files, so no control depends on an emoji font."""
 import ast
-import json
 import re
 from pathlib import Path
 
@@ -53,14 +52,31 @@ def test_every_icon_has_a_file_and_every_file_is_used(app):
 
 
 def test_help_topics_name_known_icons_and_draw_them(app):
-    text = (ROOT / "core/help/content/help_topics.json").read_text(encoding="utf-8")
-    json.loads(text)
+    text = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "core/help/content/topics").glob("*.yaml"))
     assert not SYMBOL.search(text.replace(PROSE, ""))
     names = set(re.findall(r"\{icon:(\w+)\}", text))
     assert names and all(name in FILES for name in names)
     browser = QTextBrowser()
     set_help_markdown(browser, "Click **{icon:save} Save** or {icon:nothing}.")
     assert "Save" in browser.toPlainText() and "icon:" not in browser.toPlainText()
+
+
+def test_help_icons_are_drawn_and_not_blank(app):
+    """A picture that cannot be found is drawn as a white sheet."""
+    def look(text):
+        browser = QTextBrowser()
+        browser.resize(200, 60)
+        browser.setStyleSheet("background: #202020; color: #ff0000;")
+        browser.show()
+        app.processEvents()
+        set_help_markdown(browser, text)
+        app.processEvents()
+        image = browser.grab().toImage()
+        browser.close()
+        colours = [image.pixelColor(x, y) for x in range(4, 40) for y in range(4, 30)]
+        return sum(c.red() > 150 and c.green() < 90 for c in colours), sum(c.green() > 200 for c in colours)
+    red, white = look("{icon:save}")
+    assert red > 5 and white == 0
 
 
 def test_old_symbols_from_plugins_and_projects_still_give_icons(app):

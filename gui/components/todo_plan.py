@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from gui.components.capability_gate import capability_state
 from gui.components.flow_layout import FlowLayout
 from gui.components.todo_widgets import _button, _frame, _label, register_widget
 from gui.icons import with_icon
@@ -25,7 +26,7 @@ Runner = Callable[[Any, str, Dict[str, Any]], bool]
 _COMMANDS: Dict[str, Tuple[Runner, Callable[[str], str]]] = {}
 DOCK_LABELS = {"research": "Research Assistant", "workspaces": "Workspace", "notes": "Notes", "essays": "Essay Writer",
                "citations": "Citations", "intelligence": "Intelligence", "scratchpads": "Scratchpad",
-               "walkthrough": "Research Walkthrough", "todo": "To-do"}
+               "walkthrough": "Guided Walkthroughs", "todo": "To-do"}
 VIEW_LABELS = {"reading_list": "Reading list", "entities": "People & Places", "claims": "Claims & Evidence",
                "citations": "Citations", "overview": "Overview", "timeline": "Timeline", "artifacts": "Explore",
                "on_this_page": "On this page", "notes": "Notes", "graph": "Graph"}
@@ -124,6 +125,7 @@ def guide_steps(app_context, guide: Dict[str, Any], hook_id: str = "") -> List[A
     """Tutorial steps for a guide: a walkthrough step's hook (as its own "Show me" builds them),
     the step's anchor, or a plain ``target_id`` / ``text`` pair from a plugin template."""
     from core.help.models import TutorialStep
+    from core.help.walkthrough_guides import hook_guide, step_guide
     if guide.get("target_id"):
         return [TutorialStep(id=f"todo.guide.{guide['target_id']}", target_id=guide["target_id"],
                              text=guide.get("text") or "Here.")]
@@ -131,18 +133,7 @@ def guide_steps(app_context, guide: Dict[str, Any], hook_id: str = "") -> List[A
     if step is None:
         return []
     hooks = [h for h in step.hooks if not hook_id or h.id == hook_id]
-    if hooks:
-        hook = hooks[0]
-        base = f"walkthrough.{step.id}.{hook.id}"
-        steps = [TutorialStep(id=base, target_id=hook.target_id, text=hook.spotlight_text or f"**{step.title}**\n\n{hook.label}",
-                              before_actions=list(hook.before_actions), advance_condition=hook.advance)]
-        return steps + [TutorialStep(id=f"{base}.then{n}", target_id=f.target_id, text=f.text, advance_condition=f.advance)
-                        for n, f in enumerate(hook.then)]
-    if step.target_id:
-        return [TutorialStep(id=f"walkthrough.{step.id}", target_id=step.target_id,
-                             text=f"**{step.title}**\n\n{step.habit or step.body[:220]}",
-                             before_actions=list(step.before_actions))]
-    return []
+    return hook_guide(step, hooks[0]) if hooks else step_guide(step)
 
 
 def show_me(app_context, guide: Dict[str, Any], hook_id: str = "") -> bool:
@@ -161,7 +152,8 @@ def guide_buttons(app_context, guide: Dict[str, Any]) -> List[Tuple[str, str]]:
     step = next((s for s in _walkthrough(app_context).steps if s.id == guide.get("walkthrough_step")), None)
     if step is None:
         return []
-    ai_on = bool(getattr(getattr(app_context, "llm_manager", None), "ai_enabled", False))
+    state = capability_state(app_context, "ai.chat")
+    ai_on = state is not None and state.available
     wanted = guide.get("hooks") or [h.id for h in step.hooks]
     hooks = [h for h in step.hooks if h.id in wanted and (ai_on or not h.ai_only)]
     if not hooks:

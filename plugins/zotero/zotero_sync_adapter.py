@@ -6,13 +6,15 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from core.services.reference.citation_sync import CitationSyncResult
 
 
 DEFAULT_ZOTERO_LOCAL_API_BASE_URL = "http://127.0.0.1:23119/api/"
 PYZOTERO_DOCS_URL = "https://pyzotero.readthedocs.io/en/latest/"
+WEB_ACCESS_OFF = ("Internet access is off for the Zotero plugin, so PDFs are not sent to your Zotero account. "
+                  "Allow it in the Plugin Manager.")
 ZOTERO_API_KEYS_URL = "https://www.zotero.org/settings/keys"
 
 
@@ -54,6 +56,7 @@ class PyZoteroClient:
         local_api_base_url: str = DEFAULT_ZOTERO_LOCAL_API_BASE_URL,
         timeout: float = 1.5,
         zotero_factory: Any = None,
+        web_allowed: Callable[[], bool] = lambda: False,
     ):
         self.library_id = str(library_id or "").strip()
         self.library_type = str(library_type or "user").strip() or "user"
@@ -61,6 +64,7 @@ class PyZoteroClient:
         self.local_api_base_url = (local_api_base_url or DEFAULT_ZOTERO_LOCAL_API_BASE_URL).rstrip("/") + "/"
         self.timeout = timeout
         self._zotero_factory = zotero_factory
+        self._web_allowed = web_allowed
         self._remote = None
         self._last_probe: Optional[PyZoteroProbeResult] = None
 
@@ -68,10 +72,13 @@ class PyZoteroClient:
         package_available = self._load_zotero_factory() is not None
         local_available = self._probe_local_api()
         has_write_credentials = bool(self.library_id and self.api_key and self.library_type)
-        write_ok = bool(package_available and has_write_credentials)
+        web_allowed = self._web_allowed()
+        write_ok = bool(package_available and has_write_credentials and web_allowed)
         details = {"library_type": self.library_type, "library_id": self.library_id}
         if not package_available:
             message = "PyZotero is not installed in this Papyrus environment."
+        elif has_write_credentials and not web_allowed:
+            message = WEB_ACCESS_OFF
         elif write_ok:
             message = "PyZotero write sync is configured. The Web API will be used only when adding PDFs."
         elif local_available:
@@ -95,7 +102,7 @@ class PyZoteroClient:
 
     def can_write(self) -> bool:
         result = self._last_probe or self.probe()
-        return bool(result.write_capable)
+        return bool(result.write_capable and self._web_allowed())
 
     def list_collections(self) -> List[Dict[str, Any]]:
         try:
@@ -189,6 +196,8 @@ class PyZoteroClient:
         return self._zotero_factory
 
     def _remote_client(self):
+        if not self._web_allowed():
+            raise RuntimeError(WEB_ACCESS_OFF)
         if self._remote is None:
             factory = self._load_zotero_factory()
             if factory is None:

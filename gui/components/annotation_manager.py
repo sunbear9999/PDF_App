@@ -7,6 +7,7 @@ import re
 from core.events.event_bus import EventBus
 from core.events.domains.document_events import DocumentIntent, DocumentPayload
 from core.events.domains.tool_events import DictionaryIntent, DictionaryPayload
+from gui.components.capability_gate import blueprint_state, gate_menu_action
 from gui.icons import with_icon, with_spec
 
 class AnnotationManager(QObject):
@@ -254,16 +255,20 @@ class AnnotationManager(QObject):
 
         ai_action = with_icon(menu.addAction("Ask AI About Selection"), "ai")
         ai_action.triggered.connect(self.ask_ai_about_selection)
+        gate_menu_action(menu, self._ctx, "ai.chat", ai_action)
 
         reword_action = with_icon(menu.addAction("Reword this"), "write")
         reword_action.triggered.connect(self.reword_selection)
+        gate_menu_action(menu, self._ctx, self._needs("reword"), reword_action)
 
         define_action = with_icon(menu.addAction("Define"), "book")
         define_action.triggered.connect(self.define_selection)
         similar_action = with_icon(menu.addAction("Find Similar Context"), "link")
         similar_action.triggered.connect(lambda: self.trigger_similar_context(extracted_text))
+        gate_menu_action(menu, self._ctx, self._needs("similar"), similar_action)
         opposing_action = with_icon(menu.addAction("Find Opposing Views"), "balance")
         opposing_action.triggered.connect(lambda: self.trigger_opposing_views(extracted_text))
+        gate_menu_action(menu, self._ctx, self._needs("opposing"), opposing_action)
         cite_action = with_icon(menu.addAction("Copy In-Text Citation"), "clipboard")
         cite_action.triggered.connect(self.copy_in_text_citation)
 
@@ -363,25 +368,31 @@ class AnnotationManager(QObject):
         self._dispatch_ai_blueprint("opposing", selected_text)
         self.clear_selection()
 
-    def _dispatch_ai_blueprint(self, action_type: str, text: str):
-        """Universal dispatcher that routes context menu actions through workflow events."""
-        from core.engine.default_blueprints import DefaultBlueprints
-        from core.events.domains.workflow_events import WorkflowIntent, WorkflowPayload
+    def _needs(self, action_type: str):
+        """What this menu entry needs, asked when the menu is drawn."""
+        return lambda: blueprint_state(self._ctx, self._selection_blueprint(action_type, ""), "This AI tool")
 
+    def _selection_blueprint(self, action_type: str, text: str):
+        from core.engine.default_blueprints import DefaultBlueprints
         allowed_docs = []
         if self._ctx and self._ctx.project_manager:
             from gui.utils.document_helpers import active_pdf_paths
             allowed_docs = active_pdf_paths(self._ctx.project_manager)
 
         if action_type == "reword":
-            blueprint = DefaultBlueprints.get_reword_blueprint(text)
-        elif action_type == "similar":
-            blueprint = DefaultBlueprints.get_similar_context_blueprint(text, allowed_docs)
-        elif action_type == "opposing":
-            blueprint = DefaultBlueprints.get_opposing_views_blueprint(text, allowed_docs)
-        else:
-            return
+            return DefaultBlueprints.get_reword_blueprint(text)
+        if action_type == "similar":
+            return DefaultBlueprints.get_similar_context_blueprint(text, allowed_docs)
+        if action_type == "opposing":
+            return DefaultBlueprints.get_opposing_views_blueprint(text, allowed_docs)
+        return None
 
+    def _dispatch_ai_blueprint(self, action_type: str, text: str):
+        """Universal dispatcher that routes context menu actions through workflow events."""
+        from core.events.domains.workflow_events import WorkflowIntent, WorkflowPayload
+        blueprint = self._selection_blueprint(action_type, text)
+        if blueprint is None:
+            return
         active_model = self._ctx.get_active_ai_model() if self._ctx else ""
 
         self.bus.workflow_action_requested.emit(

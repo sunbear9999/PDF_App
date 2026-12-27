@@ -1,7 +1,5 @@
 """Cancellable package installation for catalog-driven model installers."""
 from core.utils import subprocess_utils as subprocess
-import tempfile
-import time
 import sys
 import importlib.util
 import shutil
@@ -9,40 +7,25 @@ import shutil
 from core.services.document.ocr_engine_setup import install_command, manual_install_hint, tesseract_path
 
 PACKAGED_APP_MESSAGE = "This option needs a Python installation and is not available in the installed version of Papyrus."
-INSTALL_POLL_SECONDS = 0.1
-TERMINATE_TIMEOUT_SECONDS = 3
 
 
 def run_package_command(cmd, log, cancelled=None):
     cancelled = cancelled or (lambda: False)
     if cancelled():
-        return {"ok": False, "error": "Cancelled"}
+        return {"ok": False, "cancelled": True, "error": "Cancelled"}
     if cmd[0] == sys.executable and not subprocess.can_install_python_packages():
         # In a packaged app this would start a second Papyrus instead of Python.
         return {"ok": False, "error": PACKAGED_APP_MESSAGE}
     log("$ " + " ".join(cmd))
-    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as output:
-        proc = subprocess.popen(cmd, stdout=output, stderr=subprocess.STDOUT)
-        try:
-            while proc.poll() is None:
-                if cancelled():
-                    proc.terminate()
-                    try:
-                        proc.wait(timeout=TERMINATE_TIMEOUT_SECONDS)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                        proc.wait()
-                    return {"ok": False, "error": "Cancelled"}
-                time.sleep(INSTALL_POLL_SECONDS)
-            output.seek(0)
-            message = output.read()
-            if message:
-                log(message.strip())
-            return {"ok": proc.returncode == 0, "error": message.strip() if proc.returncode else ""}
-        finally:
-            if proc.poll() is None:
-                proc.kill()
-                proc.wait()
+    result = subprocess.run_cancellable(cmd, cancelled=cancelled)
+    if result.output:
+        log(result.output)
+    if result.still_running:
+        return {"ok": False, "cancelled": True, "still_running": result.still_running,
+                "error": "Papyrus stopped waiting, but the installer is still open. Finish or close it there."}
+    if result.cancelled:
+        return {"ok": False, "cancelled": True, "error": "Cancelled"}
+    return {"ok": result.ok, "error": "" if result.ok else result.output or f"The installer ended with code {result.returncode}."}
 
 
 def ensure_runtimes(spec, log, cancelled):
@@ -72,10 +55,12 @@ def install_system_dependency(spec, log, cancelled):
         return {"ok": False, "error": "No supported package manager was found. " + manual_install_hint()}
     log("Your system will ask for permission to install software.")
     result = run_package_command(cmd, log, cancelled)
+    if result.get("cancelled"):
+        return result
     if not result.get("ok"):
         error = result.get("error") or ""
         # pkexec exits 126/127 when the password prompt is dismissed or denied.
-        if "dismissed" in error.lower() or "not authorized" in error.lower() or not error:
+        if "dismissed" in error.lower() or "not authorized" in error.lower() or "code 126" in error:
             error = "Installation was not authorised. " + manual_install_hint()
         return {"ok": False, "error": error}
     if system_status(spec) != "ready":

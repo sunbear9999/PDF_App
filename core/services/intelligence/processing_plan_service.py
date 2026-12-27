@@ -67,6 +67,7 @@ class ProcessingPlanService:
         self.scheduler = scheduler
         self.project_manager = project_manager
         self.models, self.roles = model_dependency_service, model_role_service
+        self.capability_service = None          # set by PapyrusCore once AI Setup is known
 
     @property
     def db(self):

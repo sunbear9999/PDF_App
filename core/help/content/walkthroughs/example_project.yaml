@@ -1,0 +1,90 @@
+# =============================================================================
+# Papyrus — Guided Example Project Tutorial (SCAFFOLD, hidden from users)
+# =============================================================================
+#
+# Every step here is a placeholder for the author of the example project to write.
+# Users see nothing of this file until
+#   1. the example project is built (assets/example_project/README.md),
+#   2. the `status: draft` line of a finished step is deleted, and
+#   3. the `status: draft` line of the whole tutorial, just below, is deleted.
+# Steps that are still drafts stay hidden then; the finished ones are shown.
+#
+# A step can point at a thing in the example project:
+#   object: main-claim        a name from assets/example_project/objects.json
+# The user gets a button "Show <its label>" that opens the document, card or finding.
+# Nothing is opened or changed until the user clicks it.
+#
+# The other fields are explained at the top of research_walkthrough.yaml.
+# Look at the drafts:  PAPYRUS_WALKTHROUGH_DRAFTS=1 python main.py
+# Check this file:     python -m tools.walkthroughs check core/help/content/walkthroughs/example_project.yaml
+# =============================================================================
+id: core.walkthrough.example_project
+version: "1"
+status: draft
+title: "Guided Example Project Tutorial"
+category: "Getting started"
+order: 4
+context: example_project
+outcome: "TO WRITE: what the user can do afterwards."
+help: [core.help.example_project]
+steps:
+  - id: prepared_results
+    status: draft
+    title: "What Was Prepared for You"
+    # These facts are true of every example Papyrus ships; keep them when you edit the wording.
+    body: |
+      The sources in this project were processed ahead of time, on another computer. You can read all results now, without installing anything.
+
+      Your own sources need processing before their results appear. Search by meaning needs an embedding model, some recognition needs small models, and chat needs a chat model. Prepared results do not include those.
+    help: core.help.example_project
+
+  - id: explore_map
+    status: draft
+    title: "Look at the Research Map"
+    body: "TO WRITE: what the map shows and what to look for first."
+    # object: a card, for example the main claim
+
+  - id: unsupported_claims
+    status: draft
+    title: "Find a Claim without Evidence"
+    body: "TO WRITE"
+    # object: a claim without evidence
+
+  - id: find_evidence
+    status: draft
+    title: "Find Evidence for It"
+    body: "TO WRITE. Find Evidence also works without any model, by words."
+
+  - id: connect_evidence
+    status: draft
+    title: "Connect and Judge a Passage"
+    body: "TO WRITE: support, challenge or neither."
+    done_when: {more: project.links}
+
+  - id: discover_concepts
+    status: draft
+    title: "Discover a Concept in the Intelligence Dock"
+    body: "TO WRITE"
+
+  - id: other_explanations
+    status: draft
+    title: "Consider Other Explanations"
+    body: "TO WRITE"
+
+  - id: methods_library
+    status: draft
+    title: "Use the Methodology Library"
+    body: "TO WRITE. The books can be read and searched by words without any model."
+
+  - id: brainstorm
+    status: draft
+    title: "Ask the Brainstorm Assistant for Open Questions"
+    body: "TO WRITE"
+    without:
+      capability: ai.chat
+      text: "TO WRITE: how to look for open questions by hand. The user can also skip this step."
+
+  - id: own_findings
+    status: draft
+    title: "Add a Finding of Your Own"
+    body: "TO WRITE"

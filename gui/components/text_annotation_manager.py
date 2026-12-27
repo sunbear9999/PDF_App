@@ -15,6 +15,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QMenu
 
 from core.events.event_bus import EventBus
+from gui.components.capability_gate import blueprint_state, gate_menu_action
 
 
 class TextAnnotationManager:
@@ -42,6 +43,7 @@ class TextAnnotationManager:
         highlight_action = menu.addAction("Highlight Selection")
         note_action = menu.addAction("Add Note to Selection")
         search_action = menu.addAction("Find Similar Passages")
+        gate_menu_action(menu, self._ctx, self._similar_needs, search_action)
         self.entity_actions.add_to_menu(menu)
         chosen = menu.exec(global_pos)
         if chosen is highlight_action:
@@ -61,6 +63,10 @@ class TextAnnotationManager:
             browser = self._viewer.browser
             selection = {"color": PALETTE[0][1], **selection}
             open_note_popover(self._ctx, browser.viewport(), selection=selection, anchor=browser.cursorRect(cursor))
+
+    def _similar_needs(self):
+        from core.engine.default_blueprints import DefaultBlueprints
+        return blueprint_state(self._ctx, DefaultBlueprints.get_similar_context_blueprint("", []), "This AI tool")
 
     def trigger_similar_context(self, selected_text: str) -> None:
         """

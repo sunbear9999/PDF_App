@@ -1,0 +1,52 @@
+id: core.walkthrough.back_up_project
+version: 1
+title: Back up and move a project
+subtitle: So that a broken disk costs you an afternoon, not a year
+category: Writing and sharing
+order: 40
+minutes: 4
+level: beginner
+context: any_project
+prerequisites: [core.walkthrough.first_project]
+outcome: You have a second copy, and you know what belongs to it.
+help: [core.project.backup, core.project.missing_files]
+steps:
+- id: parts
+  title: What belongs to a project
+  text: |
+    - `name.pdfproj`: notes, highlights, board, results, essays.
+    - The folders beside it that start with the same name, if there are any.
+    - **Your documents**, wherever they are. They are not inside the project.
+
+    Papyrus does not make regular backups for you.
+  help: core.project.create_open
+- id: copy
+  title: Make a copy
+  text: |
+    Click {ui:Project} → {ui:Save Project As...} and choose a name with today's date.
+
+    **Papyrus now works in the copy.** The next step takes you back.
+  target: toolbar.project_btn
+  done_when: {event: project.opened}
+  help: core.project.backup
+- id: back
+  title: Go back to the original
+  text: |
+    Click {ui:Project} → {ui:Open Project...} and open the original. Look at its name before you go on working.
+  target: toolbar.project_btn
+  done_when: {event: project.opened}
+- id: elsewhere
+  title: Put it somewhere else
+  text: |
+    Copy the project and your documents to another disk or a place you trust. A copy on the same disk does not help when the disk fails.
+
+    Slides are kept outside projects: export them as `.odeck` files.
+  help: core.slides.overview
+- id: open_elsewhere
+  title: On another computer
+  text: |
+    Copy the same files there and open the project. If documents are not found, use {ui:Project} → {ui:Locate Missing Files...}: Papyrus recognises them by their contents.
+
+    Installed models do not travel along. Saved results stay readable without them.
+  target: toolbar.project_btn
+  help: core.project.missing_files

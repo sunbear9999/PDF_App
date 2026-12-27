@@ -120,7 +120,7 @@ def _no_text_blocked(source: dict) -> ProducerBlocked:
         # Image parsers OCR on their own; without an engine they read nothing.
         return ProducerBlocked(
             "Needs the OCR engine: images are read with Tesseract, which is not "
-            "installed. Install it from Settings → AI Setup → Pipeline Models.",
+            "installed. Install it from Settings → AI Setup.",
             reason="needs_ocr_engine", details={"path": source.get("path") or "", **engine},
         )
     return ProducerBlocked(

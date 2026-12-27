@@ -239,6 +239,20 @@ def test_citation_validation_numbers_answer_and_matching_cards():
     assert citation["artifact_id"] == "sentence:tiho"
 
 
+def test_the_passage_the_model_names_is_the_one_linked():
+    context = ("[S1] Law · p. 1\nTreaty hunting rights survived statehood under the Mille Lacs test.\n\n"
+               "[S2] Law · p. 2\nTreaty hunting rights survived statehood under the Mille Lacs test, wrote the Court in Herrera.\n\n"
+               "[S3] Law · p. 3\nRoads and bridges.")
+
+    def linked(answer):
+        result = CitationValidateStep().execute(StepContext(state={}), {"answer": answer, "context": context})
+        cards = next(item for item in result.ui_payloads if item.get("type") == "citation_cards")
+        return cards["items"][0]["source"]
+    said = "Treaty hunting rights survived statehood under the Mille Lacs test, wrote the Court in Herrera"
+    assert linked(f"{said}.") == "S2" and linked(f"{said} [S1].") == "S1"
+    assert linked(f"{said} [S3].") == "S2"          # a passage about something else is not evidence
+
+
 def test_think_only_completion_gets_visible_failure_instead_of_blank_answer():
     payloads = _parse_live_stream("<think>I found no matching context.</think>")
 

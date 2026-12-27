@@ -60,8 +60,9 @@ def test_host_dispatches_typed_anchor_by_source_type_not_basename():
     calls = []
     registry = SimpleNamespace(get_citation_source_handler=lambda kind: SimpleNamespace(
         callback=lambda locator, ctx: calls.append((kind, locator))))
-    host = SimpleNamespace(_ctx=SimpleNamespace(plugin_extension_registry=registry))
+    host = SimpleNamespace(jumps=0, _ctx=SimpleNamespace(plugin_extension_registry=registry))
     assert SourceViewerHost.navigate_to_target(host, _target())
+    assert host.jumps == 1
     kind, locator = calls[0]
     assert kind == "pdf"
     assert locator["source_id"] == "s1" and locator["path"] == "/papers/x.pdf"
@@ -71,10 +72,10 @@ def test_host_dispatches_typed_anchor_by_source_type_not_basename():
 def test_host_does_not_navigate_to_missing_source():
     calls = []
     registry = SimpleNamespace(get_citation_source_handler=lambda kind: calls.append(kind))
-    host = SimpleNamespace(_ctx=SimpleNamespace(plugin_extension_registry=registry))
+    host = SimpleNamespace(jumps=0, _ctx=SimpleNamespace(plugin_extension_registry=registry))
     target = _target(precision="missing_source", navigable=False, spans=[])
     assert not SourceViewerHost.navigate_to_target(host, target)
-    assert calls == []
+    assert calls == [] and host.jumps == 0
 
 
 def test_navigator_reports_precision_and_skips_unavailable_sources():
@@ -140,7 +141,7 @@ def test_host_jump_routes_quotes_through_the_resolver():
     calls = []
     navigator = SimpleNamespace(navigate_quote=lambda hint, quote, fallback: calls.append(
         (hint, quote)) or True)
-    host = SimpleNamespace(_quote_navigator=lambda: navigator,
+    host = SimpleNamespace(jumps=0, _quote_navigator=lambda: navigator,
                            _legacy_jump=lambda *_a: calls.append("legacy"))
     SourceViewerHost.jump_to_source(host, "x.pdf", "a quote")
     assert calls == [({"doc_name": "x.pdf"}, "a quote")]

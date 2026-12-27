@@ -1,0 +1,73 @@
+id: core.walkthrough.find_your_way
+version: 1
+title: Find your way around
+subtitle: Where things are, in four minutes
+category: Getting started
+order: 1
+minutes: 4
+level: beginner
+outcome: You know where sources, notes, results, the board and help are.
+help: [core.papyrus.overview, core.first_steps]
+steps:
+- id: welcome
+  title: How this panel works
+  text: |
+    Each step says what to do. **Show me where** highlights the control; it never clicks for you.
+
+    When Papyrus notices that you did it, the step is marked as done. If it does not notice, press **I did this**.
+
+    You can close this panel at any time. Your place is kept.
+- id: project
+  title: Everything belongs to a project
+  text: |
+    The {ui:Project} button at the left of the toolbar opens, makes and copies projects. A project holds your notes, highlights, board and results.
+
+    Your documents stay where they are. The project remembers where to find them.
+  target: toolbar.project_btn
+  help: core.project.create_open
+- id: sources
+  title: Your sources
+  text: |
+    The list on the left holds the documents of this project. Click one to read it in the middle.
+
+    {ui:Add PDF} adds more. Word, EPUB, web pages, recordings and other files work too.
+  target: explorer.add_btn
+  help: core.documents.import
+- id: workspace
+  title: The board
+  text: |
+    Click {ui:Workspace} in the toolbar.
+
+    This is where you put claims, passages and questions beside each other and connect them. It needs no AI.
+  target: dock.workspace
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {condition: dock_open.workspaces}
+  help: core.workspace.overview
+- id: intelligence
+  title: What Papyrus found
+  text: |
+    Click {ui:Other Tools}, then {ui:Intelligence}.
+
+    Its tabs list names, claims, citations and dates found in your sources. Each one leads back to the passage it came from.
+  target: dock.intelligence
+  before_actions: [{type: open_dock, dock_id: intelligence}]
+  done_when: {condition: dock_open.intelligence}
+  help: core.intelligence.overview
+- id: research
+  title: Search and AI
+  text: |
+    Click {ui:Research Assistant} in the toolbar. {ui:Search} works without AI. {ui:Chat} and {ui:Brainstorm} need a chat model, and say so if there is none.
+  target: dock.research
+  before_actions: [{type: open_dock, dock_id: research}]
+  done_when: {condition: dock_open.research}
+  help: core.setup.kinds_of_processing
+- id: help
+  title: Getting help
+  text: |
+    - Press **F1** anywhere for the page about what you are using.
+    - The small question mark in a panel's title bar opens the same page.
+    - {ui:Help Center} in the Help menu has everything, with a search box.
+
+    Next: **Create a project and add a source**.
+  target: toolbar.help_btn
+  help: core.help.whats_this

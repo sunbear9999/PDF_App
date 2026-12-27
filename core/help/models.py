@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Optional
 
 
 @dataclass
@@ -26,6 +25,13 @@ class HelpTopic:
     version: str = "1.0"
     namespace: str = "core"              # "core" | "plugin" | "pack"
     plugin_id: str = ""                  # Owner plugin for cleanup; empty for built-ins
+    subcategory: str = ""
+    level: str = "beginner"              # "beginner" | "advanced" (listed after the others)
+    synonyms: list[str] = field(default_factory=list)       # Other words people search for
+    capabilities: list[str] = field(default_factory=list)   # CapabilityRegistry ids shown with live status
+    browsable: bool = True               # False: opened by F1 or a link only, e.g. one form field
+    replaces: list[str] = field(default_factory=list)       # Old ids that now open this topic
+    release: str = ""                    # release_availability feature this topic describes
 
 
 @dataclass
@@ -43,7 +49,7 @@ class TutorialStep:
 @dataclass
 class TutorialDefinition:
     """A complete, declaratively-defined interactive tutorial."""
-    id: str                               # Namespaced: "core.tutorial.getting_started"
+    id: str                               # Namespaced: "plugin.tutorial.getting_started"
     title: str
     steps: list[TutorialStep] = field(default_factory=list)
     category: str = "General"
@@ -53,6 +59,7 @@ class TutorialDefinition:
     estimated_minutes: int = 2
     namespace: str = "core"
     plugin_id: str = ""                  # Owner plugin for cleanup; empty for built-ins
+    release: str = ""                    # Release feature it belongs to (core/registries/release_availability.py)
 
 
 class TutorialState(Enum):

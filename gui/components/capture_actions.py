@@ -62,7 +62,7 @@ def vision_model(ctx) -> str:
 def handle_capture(ctx, selection, parent=None):
     """Ask what to do with ``selection`` and do it; returns the chosen actions (empty on Cancel)."""
     model = vision_model(ctx)
-    dialog = CaptureActionDialog(selection, model, parent=parent, theme=_theme(ctx, parent))
+    dialog = CaptureActionDialog(selection, model, parent=parent, theme=_theme(ctx, parent), app_context=ctx)
     manager = getattr(ctx, "dialog_manager", None)
     result = manager.exec_modal(dialog) if manager else dialog.exec()
     if result != QDialog.DialogCode.Accepted:

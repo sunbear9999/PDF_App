@@ -18,8 +18,11 @@ from core.help.tutorial_engine import TutorialEngine
 from core.help.tutorial_registry import TutorialRegistry
 from core.help.ui_target_registry import UITargetRegistry
 from core.help.walkthrough_loader import load_research_walkthrough
+from core.help.walkthrough_registry import WalkthroughRegistry
 from gui.help.help_gui_coordinator import HelpGUICoordinator
-from gui.help.walkthrough_panel import ResearchWalkthroughPanel
+from gui.help.walkthrough_player import WalkthroughPlayer
+from tests import capability_helpers as setups
+from tests.capability_helpers import capability_service, install
 
 
 @pytest.fixture(scope="module")
@@ -76,9 +79,11 @@ def _make_ctx(tmp_path, monkeypatch, ai_enabled=True):
         progress_store=store,
         tutorial_engine=engine,
         walkthrough_spec=spec,
+        walkthroughs=WalkthroughRegistry(tut_reg),
     )
     llm = SimpleNamespace(ai_enabled=ai_enabled)
-    ctx = SimpleNamespace(help_service=hs, bus=bus, llm_manager=llm, keybinding_registry=None)
+    ctx = SimpleNamespace(help_service=hs, bus=bus, llm_manager=llm, keybinding_registry=None,
+                          capability_service=capability_service(setups.CHAT_ONLY if ai_enabled else setups.NONE))
     return ctx, hs, bus, original_init
 
 
@@ -93,7 +98,7 @@ def _wait(pred, timeout=6.0):
 def test_panel_no_stray_windows_and_persists_progress(app, toplevel_watch, tmp_path, monkeypatch):
     ctx, hs, _bus, _ = _make_ctx(tmp_path, monkeypatch, ai_enabled=True)
     win = QMainWindow()
-    panel = ResearchWalkthroughPanel(ctx, win)
+    panel = WalkthroughPlayer(ctx, ctx.help_service.walkthrough_spec, win)
     win.setCentralWidget(panel)
     win.show()
     QApplication.processEvents()
@@ -104,26 +109,26 @@ def test_panel_no_stray_windows_and_persists_progress(app, toplevel_watch, tmp_p
     panel.go_next()
     assert panel.current_step_index == 2
     assert panel._check_boxes
-    key, cb = panel._check_boxes[0]
-    cb.setChecked(True)
+    key = panel.current_step.checklist[0].id
+    panel._check_boxes[0].setChecked(True)
     QApplication.processEvents()
 
     # Fresh instance restores step + tick
-    panel2 = ResearchWalkthroughPanel(ctx, win)
+    panel2 = WalkthroughPlayer(ctx, ctx.help_service.walkthrough_spec, win)
     assert panel2.current_step_index == 2
-    assert key in panel2._checked_ids
+    assert panel2.session.is_checked(key) and panel2.session.done_count == 2
 
     # Reset clears state cleanly
     panel2.reset_progress()
     assert panel2.current_step_index == 0
-    assert panel2._checked_ids == set()
+    assert not panel2.session.progress.checked and not panel2.session.progress.done
     win.close()
 
 
 def test_ai_off_shows_fallback_note_without_hiding_step(app, tmp_path, monkeypatch):
     ctx, _hs, bus, _ = _make_ctx(tmp_path, monkeypatch, ai_enabled=False)
     win = QMainWindow()
-    panel = ResearchWalkthroughPanel(ctx, win)
+    panel = WalkthroughPlayer(ctx, ctx.help_service.walkthrough_spec, win)
     win.setCentralWidget(panel)
     win.show()
 
@@ -131,21 +136,20 @@ def test_ai_off_shows_fallback_note_without_hiding_step(app, tmp_path, monkeypat
     search_idx = next(i for i, s in enumerate(panel._spec.steps) if s.id == "search_terms")
     panel.go_to_step(search_idx)
     QApplication.processEvents()
-    assert panel._ai_badge.isVisible()
-    assert panel._ai_off_box.isVisible()
-    assert panel._hooks_bar.isVisible()
-    hook_states = {b.text(): b.isEnabled() for b in panel._hooks_bar.buttons}
+    assert panel.view.ai_badge.isVisible()
+    assert panel.view.ai_off_box.isVisible()
+    assert panel.view.hooks_bar.isVisible()
+    hook_states = {b.text(): b.isEnabled() for b in panel.view.hooks_bar.buttons}
     assert hook_states["Show me: Write my own terms"] is True
     assert hook_states["Show me: Generate terms with AI"] is False
     assert hook_states["Show me: Query count slider"] is False
 
     # Turning AI on hides the AI-off note and enables AI hooks live
-    ctx.llm_manager.ai_enabled = True
-    bus.ai_availability_changed.emit(True)
+    install(ctx.capability_service, setups.CHAT_ONLY)
     QApplication.processEvents()
-    assert not panel._ai_badge.isVisible()
-    assert not panel._ai_off_box.isVisible()
-    hook_states = {b.text(): b.isEnabled() for b in panel._hooks_bar.buttons}
+    assert not panel.view.ai_badge.isVisible()
+    assert not panel.view.ai_off_box.isVisible()
+    hook_states = {b.text(): b.isEnabled() for b in panel.view.hooks_bar.buttons}
     assert hook_states["Show me: Generate terms with AI"] is True
     assert hook_states["Show me: Query count slider"] is True
     win.close()
@@ -154,7 +158,7 @@ def test_ai_off_shows_fallback_note_without_hiding_step(app, tmp_path, monkeypat
 def test_missing_anchor_shows_inline_fallback(app, tmp_path, monkeypatch):
     ctx, hs, _bus, _ = _make_ctx(tmp_path, monkeypatch, ai_enabled=True)
     win = QMainWindow()
-    panel = ResearchWalkthroughPanel(ctx, win)
+    panel = WalkthroughPlayer(ctx, ctx.help_service.walkthrough_spec, win)
     win.setCentralWidget(panel)
     win.show()
 
@@ -164,8 +168,8 @@ def test_missing_anchor_shows_inline_fallback(app, tmp_path, monkeypatch):
     monkeypatch.setattr("core.help.tutorial_engine._POLL_INTERVAL_MS", 10)
     monkeypatch.setattr("core.help.tutorial_engine._POLL_TIMEOUT_MS", 30)
     panel.show_where()
-    assert _wait(lambda: panel._status_lbl.isVisible(), timeout=1.0)
-    assert panel._status_lbl.text()
+    assert _wait(lambda: panel.view.status.isVisible(), timeout=1.0)
+    assert panel.view.status.text()
     win.close()
 
 
@@ -225,27 +229,17 @@ def test_tutorial_card_single_step_mode_and_ai_off_search_gate(app, tmp_path, mo
     assert not card._skip_btn.isVisible()
     assert not card._exit_btn.isVisible()
 
-    # Check UnifiedResearchDock gate logic directly without heavy tab construction
-    fake_dock = SimpleNamespace(
-        _ai_available=False,
-        _MANUAL_ALLOWED_TABS=UnifiedResearchDock._MANUAL_ALLOWED_TABS,
-        _content_stack=QStackedWidget(),
-        stacked_widget=QStackedWidget(),
-        nav_group=QButtonGroup(),
-    )
-    fake_dock._content_stack.addWidget(QWidget())
-    fake_dock._content_stack.addWidget(QWidget())
-    for i in range(4):
-        b = QPushButton(str(i))
-        b.setCheckable(True)
-        fake_dock.nav_group.addButton(b, i)
-        fake_dock.stacked_widget.addWidget(QWidget())
-    fake_dock._update_ai_gate = lambda: UnifiedResearchDock._update_ai_gate(fake_dock)
-
-    UnifiedResearchDock.select_tab(fake_dock, 0)
-    assert fake_dock._content_stack.currentIndex() == 1  # AI-only tab gated
-    UnifiedResearchDock.select_tab(fake_dock, 3)
-    assert fake_dock._content_stack.currentIndex() == 0  # Search tab unlocked without AI
+    # Every tab opens without a model; one that this version leaves out does not.
+    dock = SimpleNamespace(stacked_widget=QStackedWidget(), nav_group=QButtonGroup())
+    buttons = [QPushButton(str(i), win) for i in range(4)]
+    for i, button in enumerate(buttons):
+        button.setCheckable(True)
+        dock.nav_group.addButton(button, i)
+        dock.stacked_widget.addWidget(QWidget())
+    buttons[1].setVisible(False)
+    for index, shown in ((0, 0), (3, 3), (1, 3), (2, 2)):
+        UnifiedResearchDock.select_tab(dock, index)
+        assert dock.stacked_widget.currentIndex() == shown
     win.close()
 
 

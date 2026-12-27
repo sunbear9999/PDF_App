@@ -1,5 +1,5 @@
 // Part of OpenDeck 2.1.3 by Chris Glaske (https://github.com/chrisglaske/opendeck), AGPL-3.0.
-// Changed for Papyrus: 2026-05-08 to 2026-05-26 (research slides, picture icons); 2026-12-24 (online photo button).
+// Changed for Papyrus: 2026-05-08 to 2026-05-26 (research slides, picture icons); 2026-12-25 (online photo button removed).
 // See MODIFICATIONS.md.
 
 // ==========================================
@@ -18,24 +18,6 @@ function resizeImageForStorage(dataUrl, callback) {
         callback(canvas.toDataURL('image/jpeg', 0.8));
     };
     img.src = dataUrl;
-}
-
-async function injectRandomImage(key, arrayName = null, index = null) {
-    try {
-        // The only request OpenDeck makes. Papyrus lets it pass for a moment after this click, and blocks every other.
-        if (!window.papyrusBridge) throw new Error('no bridge');
-        await new Promise((resolve) => window.papyrusBridge.allowOnlineImage(resolve));
-        const res = await fetch('https://picsum.photos/1000/600');
-        if (!res.ok) throw new Error('no picture');
-        const blob = await res.blob();
-        const reader = new FileReader();
-        reader.onload = function (e) {
-            if (arrayName !== null && index !== null) updateArrayItem(arrayName, index, key, e.target.result);
-            else updateSlide(key, e.target.result);
-            renderEditor();
-        };
-        reader.readAsDataURL(blob);
-    } catch (e) { alert("No picture was loaded. This button needs an internet connection."); }
 }
 
 function resizePreview() {
@@ -434,7 +416,7 @@ function renderEditor() {
             html += `<img src="${slide.image}" class="w-full h-24 object-cover rounded-lg border border-slate-700 mb-3 shadow-inner">
                      <button class="w-full bg-red-900/30 hover:bg-red-500 text-red-400 hover:text-white border border-red-900/50 text-xs font-bold py-2 rounded-lg transition" onclick="removeImage('image')">Remove Image</button>`;
         } else {
-            html += `<div class="flex justify-between items-center mb-2"><label class="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Upload Image</label><button class="text-[9px] bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white px-2 py-0.5 rounded transition" onclick="injectRandomImage('image')" title="Goes online: loads a random photo from picsum.photos">Random photo (online)</button></div>
+            html += `<div class="flex justify-between items-center mb-2"><label class="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Upload Image</label></div>
                      <input type="file" class="w-full text-xs text-slate-400 file:bg-slate-800 file:border-0 file:text-white file:px-3 file:py-1.5 file:rounded file:cursor-pointer file:hover:bg-slate-700 mb-4" accept="image/*" onchange="handleImageUpload(event, 'image')">
                      <div class="flex items-center gap-3 mb-4"><div class="h-px bg-slate-800 flex-grow"></div><span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">OR USE ICON</span><div class="h-px bg-slate-800 flex-grow"></div></div>
                      ${generateProIconInput('Highlight Box Icon', slide.boxIcon, "updateSlide('boxIcon', this.value)")}`;
@@ -473,7 +455,7 @@ function renderEditor() {
                         ${generateProIconInput('Card Icon', card.icon, `updateArrayItem('cards', ${i}, 'icon', this.value)`)}
                         <div class="flex justify-between items-center mt-3 border-t border-slate-800 pt-3 mb-2">
                             <label class="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Upload Image</label>
-                            <button class="text-[9px] bg-slate-800 hover:bg-blue-600 text-slate-300 hover:text-white px-2 py-0.5 rounded transition" onclick="injectRandomImage('image', 'cards', ${i})" title="Goes online: loads a random photo from picsum.photos">Random photo (online)</button>
+                            
                         </div>
                         <input type="file" class="w-full text-[10px] text-slate-400 file:bg-slate-800 file:border-0 file:text-white file:px-2 file:py-1 file:rounded file:cursor-pointer file:hover:bg-slate-700" accept="image/*" onchange="handleImageUpload(event, 'image', 'cards', ${i})">`;
             }
@@ -532,7 +514,7 @@ function renderEditor() {
                      <button class="w-full bg-red-900/30 hover:bg-red-500 text-red-400 hover:text-white border border-red-900/50 text-xs font-bold py-2 rounded-lg transition" onclick="removeImage('image')">Remove Image</button>`;
         } else {
             html += `${generateProIconInput('Main Icon', slide.icon, "updateSlide('icon', this.value)")}
-                     <div class="flex justify-between items-center mb-2 mt-4 border-t border-slate-800 pt-4"><label class="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Or Upload Image</label><button class="text-[9px] bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white px-2 py-0.5 rounded transition" onclick="injectRandomImage('image')" title="Goes online: loads a random photo from picsum.photos">Random photo (online)</button></div>
+                     <div class="flex justify-between items-center mb-2 mt-4 border-t border-slate-800 pt-4"><label class="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Or Upload Image</label></div>
                      <input type="file" class="w-full text-xs text-slate-400 file:bg-slate-800 file:border-0 file:text-white file:px-3 file:py-1.5 file:rounded file:cursor-pointer file:hover:bg-slate-700" accept="image/*" onchange="handleImageUpload(event, 'image')">`;
         }
         html += closeBlock;
@@ -705,7 +687,7 @@ function renderEditor() {
             html += `<img src="${slide.image}" class="w-full h-24 object-cover rounded-lg border border-slate-700 mb-3 shadow-inner">
                      <button class="w-full bg-red-900/30 hover:bg-red-500 text-red-400 hover:text-white border border-red-900/50 text-xs font-bold py-2 rounded-lg transition" onclick="removeImage('image')">Remove Image</button>`;
         } else {
-            html += `<div class="flex justify-between items-center mb-2"><label class="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Upload Image</label><button class="text-[9px] bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white px-2 py-0.5 rounded transition" onclick="injectRandomImage('image')" title="Goes online: loads a random photo from picsum.photos">Random photo (online)</button></div>
+            html += `<div class="flex justify-between items-center mb-2"><label class="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Upload Image</label></div>
                      <input type="file" class="w-full text-xs text-slate-400 file:bg-slate-800 file:border-0 file:text-white file:px-3 file:py-1.5 file:rounded file:cursor-pointer file:hover:bg-slate-700 mb-2" accept="image/*" onchange="handleImageUpload(event, 'image')">`;
         }
         html += closeBlock;
@@ -729,7 +711,7 @@ function renderEditor() {
             html += `<img src="${slide.image}" class="w-full h-24 object-cover rounded-lg border border-slate-700 mb-3 shadow-inner">
                      <button class="w-full bg-red-900/30 hover:bg-red-500 text-red-400 hover:text-white border border-red-900/50 text-xs font-bold py-2 rounded-lg transition" onclick="removeImage('image')">Remove</button>`;
         } else {
-            html += `<div class="flex justify-between items-center mb-2"><label class="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Upload</label><button class="text-[9px] bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white px-2 py-0.5 rounded transition" onclick="injectRandomImage('image')" title="Goes online: loads a random photo from picsum.photos">Random photo (online)</button></div>
+            html += `<div class="flex justify-between items-center mb-2"><label class="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Upload</label></div>
                      <input type="file" class="w-full text-xs text-slate-400 file:bg-slate-800 file:border-0 file:text-white file:px-3 file:py-1.5 file:rounded file:cursor-pointer file:hover:bg-slate-700" accept="image/*" onchange="handleImageUpload(event, 'image')">`;
         }
         html += closeBlock;
@@ -741,7 +723,7 @@ function renderEditor() {
         (slide.team || []).forEach((member, i) => {
             html += `<div class="bg-[#0b1121] border border-slate-700/50 rounded-lg p-3 mb-3 relative group transition hover:border-slate-500">
                         <div class="absolute -top-2 -right-2 bg-slate-800 hover:bg-red-500 text-slate-400 hover:text-white w-6 h-6 rounded-full flex items-center justify-center text-[10px] cursor-pointer opacity-0 group-hover:opacity-100 transition-all border border-slate-600 shadow-md" onclick="removeArrayItem('team', ${i})"><i class="fa-solid fa-trash"></i></div>
-                        ${member.image ? `<img src="${member.image}" class="w-16 h-16 object-cover rounded-full mx-auto mb-3 border-2 border-slate-700"> <button class="w-full bg-red-900/30 hover:bg-red-500 text-red-400 hover:text-white border border-red-900/50 text-[10px] font-bold py-1.5 rounded transition mb-3" onclick="removeImage('image', 'team', ${i})">Remove</button>` : `<div class="flex justify-between items-center mb-2"><label class="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Avatar</label><button class="text-[9px] bg-slate-800 hover:bg-blue-600 text-slate-300 hover:text-white px-2 py-0.5 rounded transition" onclick="injectRandomImage('image', 'team', ${i})" title="Goes online: loads a random photo from picsum.photos">Random photo (online)</button></div> <input type="file" class="w-full text-[10px] text-slate-400 file:bg-slate-800 file:border-0 file:text-white file:px-2 file:py-1 file:rounded file:cursor-pointer file:hover:bg-slate-700 mb-3" accept="image/*" onchange="handleImageUpload(event, 'image', 'team', ${i})">`}
+                        ${member.image ? `<img src="${member.image}" class="w-16 h-16 object-cover rounded-full mx-auto mb-3 border-2 border-slate-700"> <button class="w-full bg-red-900/30 hover:bg-red-500 text-red-400 hover:text-white border border-red-900/50 text-[10px] font-bold py-1.5 rounded transition mb-3" onclick="removeImage('image', 'team', ${i})">Remove</button>` : `<div class="flex justify-between items-center mb-2"><label class="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Avatar</label></div> <input type="file" class="w-full text-[10px] text-slate-400 file:bg-slate-800 file:border-0 file:text-white file:px-2 file:py-1 file:rounded file:cursor-pointer file:hover:bg-slate-700 mb-3" accept="image/*" onchange="handleImageUpload(event, 'image', 'team', ${i})">`}
                         <div class="flex flex-col gap-1.5 mb-2">
                             <label class="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Name</label>
                             <input type="text" class="w-full bg-[#020617] border border-slate-700 focus:border-blue-500 rounded-md px-3 py-1.5 text-xs text-white outline-none" value="${escapeHtml(member.name)}" oninput="updateArrayItem('team', ${i}, 'name', this.value)">
@@ -1684,7 +1666,6 @@ function renderPreview() {
 
 // Explicitly expose to window
 window.resizeImageForStorage = resizeImageForStorage;
-window.injectRandomImage = injectRandomImage;
 window.resizePreview = resizePreview;
 window.fitSlideContent = fitSlideContent;
 window.renderApp = renderApp;

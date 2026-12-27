@@ -1,0 +1,67 @@
+id: core.walkthrough.connect_evidence
+version: 1
+title: Connect evidence to claims
+subtitle: Say what a passage does for your claim
+category: Finding and connecting evidence
+order: 30
+minutes: 7
+level: intermediate
+context: any_project
+prerequisites: [core.walkthrough.notes_and_highlights]
+outcome: A passage from a source is connected to a claim, with the kind of connection you chose.
+help: [core.workspace.nodes_edges, core.workspace.argument_map, core.evidence.connect]
+steps:
+- id: board
+  title: Open the board
+  text: Click {ui:Workspace} in the toolbar.
+  target: dock.workspace
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {condition: dock_open.workspaces}
+- id: claim
+  title: A claim
+  text: |
+    Press {ui:New card}, choose **Claim** and write one sentence you want to defend. If there is a claim on the board already, use it and press **I did this**.
+  target: workspace.new_card
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {more: project.claims}
+- id: passage
+  title: A passage
+  text: |
+    Press {ui:More tools}, then {ui:Inbox}. It lists your highlights that are not on this board yet. Select one and press {ui:Add selected}.
+
+    The card keeps its source and page.
+  target: workspace.more_tools
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {more: project.cards}
+  help: core.intelligence.inbox
+- id: connect
+  title: Connect them
+  text: |
+    1. Press {ui:Connect} in the second row of tools ({ui:More tools} shows it).
+    2. Drag **from the passage to the claim**.
+    3. Choose what the passage does: it supports the claim, contradicts it, or critiques how it was reached.
+
+    The menu lists only connections that make sense for these two cards. A window may then ask for details such as strength; you can leave them as they are. **Esc** leaves the connect tool.
+
+    With the keyboard and right-click: select the passage, right-click the claim, {ui:Connect to Selected Node}.
+  target: workspace.connect
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {more: project.links}
+  help: core.workspace.nodes_edges
+- id: check
+  title: Is it really support?
+  text: |
+    Ask of the connection you made:
+
+    - Would the claim be weaker without this passage?
+    - Is it about the same people, time and place?
+    - Is it the author's own finding, or something they quote?
+
+    To change the kind, right-click the connection and choose {ui:Edit Connection…}
+- id: badges
+  title: What the claim shows now
+  text: |
+    The claim counts what is **For** and **Against** it, and how many different **Sources** are behind that. Seven quotes from one book are still one source.
+
+    These are counts of what you connected. They do not say whether the claim is true.
+  help: core.workspace.argument_map

@@ -32,12 +32,36 @@
 #       click       (the reader clicks the highlighted control)
 #       type        (the reader types into the highlighted box)
 #   - `then` lists further highlights shown after the hook's own, in order.
+#   - `status: draft` on a step hides it from users. The draft stages below are places
+#     for you to write: replace the text after TO WRITE, then delete the `status` line.
+#     Move, rename or delete a draft stage freely. See drafts in the app by starting it
+#     with PAPYRUS_WALKTHROUGH_DRAFTS=1, and check the file with
+#     python -m tools.walkthroughs check core/help/content/walkthroughs/research_walkthrough.yaml
+#
+#   - `done_when` lets Papyrus notice that a step was done, for example
+#       done_when: {more: project.links}         one more link than when the step appeared
+#       done_when: {event: source.opened}
+#       done_when: {any: [{condition: dock_open.notes}, {more: project.notes}]}
+#     The names are listed in core/help/walkthrough_counts.py, walkthrough_events.py and
+#     walkthrough_conditions.py. The reader can always press "I did this" instead.
+#   - `{ui:Find Evidence}` writes the name of a button in bold; a test checks that it exists.
+#
+# UNFINISHED STEPS:
+#   - Give a step  status: draft  and nobody using Papyrus sees it. Remove that
+#     line when the step is ready. To see drafts yourself, start Papyrus with
+#     PAPYRUS_WALKTHROUGH_DRAFTS=1.
+#   - Check this file for mistakes with:
+#       python -m tools.walkthroughs check <this file>
+#   - Readers keep their place by step `id`, so you may add and reorder steps.
 # =============================================================================
 
 version: "1.0"
 id: core.walkthrough.research
 title: "Guided Research Walkthrough"
 subtitle: "A human-led workflow for deep, verifiable academic research"
+category: "Getting started"
+order: 5
+help: [core.help.research_walkthrough]
 
 disclaimer_title: "Before you start — honest expectations"
 disclaimer: |
@@ -112,6 +136,28 @@ steps:
       - id: know_can_skip
         label: "Pick a real topic of your own (or expand the example above)."
     tip: "Good papers should loop through Steps 5–9 more than once."
+
+  # ---------------------------------------------------------------------------
+  # DRAFT STAGE — Create a Project. Hidden from users until its `status: draft` line is removed.
+  # ---------------------------------------------------------------------------
+  - id: create_project
+    status: draft
+    title: "Create a Project"
+    body: |
+      TO WRITE: where the project is saved and what belongs to it.
+    help: core.project.create_open
+    target: toolbar.project_btn
+    done_when: {any: [{event: project.opened}, {condition: project.open}]}
+
+  # ---------------------------------------------------------------------------
+  # DRAFT STAGE — Choose What to Add, or Nothing. Hidden from users until its `status: draft` line is removed.
+  # ---------------------------------------------------------------------------
+  - id: choose_setup
+    status: draft
+    title: "Choose What to Add, or Nothing"
+    body: |
+      TO WRITE: the four kinds of processing, and that every later stage has a way without AI.
+    help: core.setup.kinds_of_processing
 
   # ---------------------------------------------------------------------------
   # Step 1 — Frame Your Question
@@ -359,6 +405,39 @@ steps:
           - type: select_tab
             dock_id: intelligence
             view_id: overview
+
+  # ---------------------------------------------------------------------------
+  # DRAFT STAGE — Evaluate Your Sources. Hidden from users until its `status: draft` line is removed.
+  # ---------------------------------------------------------------------------
+  - id: evaluate_sources
+    status: draft
+    title: "Evaluate Your Sources"
+    body: |
+      TO WRITE: who published each source, and what Papyrus can and cannot tell about it.
+    help: core.sources.evaluation
+
+  # ---------------------------------------------------------------------------
+  # DRAFT STAGE — Index for Search by Meaning (Optional). Hidden from users until its `status: draft` line is removed.
+  # ---------------------------------------------------------------------------
+  - id: index_sources
+    status: draft
+    title: "Index for Search by Meaning (Optional)"
+    body: |
+      TO WRITE: what the index is for and how long it takes.
+    help: core.setup.embeddings
+    without:
+      capability: search.meaning
+      text: "TO WRITE: search by words finds passages without an index."
+
+  # ---------------------------------------------------------------------------
+  # DRAFT STAGE — Let Papyrus Find Names, Dates, Citations and Claims. Hidden from users until its `status: draft` line is removed.
+  # ---------------------------------------------------------------------------
+  - id: run_extraction
+    status: draft
+    title: "Let Papyrus Find Names, Dates, Citations and Claims"
+    body: |
+      TO WRITE: which steps to run and how to check their results.
+    help: core.intelligence.overview
 
   # ---------------------------------------------------------------------------
   # Step 5 — Reading List & Cited Leads
@@ -766,6 +845,38 @@ steps:
             dock_id: workspaces
 
   # ---------------------------------------------------------------------------
+  # DRAFT STAGE — Find Evidence and Connect It to Claims. Hidden from users until its `status: draft` line is removed.
+  # ---------------------------------------------------------------------------
+  - id: connect_evidence
+    status: draft
+    title: "Find Evidence and Connect It to Claims"
+    body: |
+      TO WRITE: judging a found passage: support, challenge or neither.
+    help: core.workspace.overview
+    done_when: {more: project.links}
+
+  # ---------------------------------------------------------------------------
+  # DRAFT STAGE — Identify Research Gaps. Hidden from users until its `status: draft` line is removed.
+  # ---------------------------------------------------------------------------
+  - id: research_gaps
+    status: draft
+    title: "Identify Research Gaps"
+    body: |
+      TO WRITE: claims without evidence, questions without sources.
+
+  # ---------------------------------------------------------------------------
+  # DRAFT STAGE — Ask the Methods Library (Optional). Hidden from users until its `status: draft` line is removed.
+  # ---------------------------------------------------------------------------
+  - id: methodology_help
+    status: draft
+    title: "Ask the Methods Library (Optional)"
+    body: |
+      TO WRITE: brainstorming with a methodology, and reading the methods books without a chat model.
+    without:
+      capability: ai.chat
+      text: "TO WRITE: how to read the methods books directly."
+
+  # ---------------------------------------------------------------------------
   # Step 10 — Draft with Verified Pinpoints
   # ---------------------------------------------------------------------------
   - id: draft_verify
@@ -806,3 +917,13 @@ steps:
         before_actions:
           - type: open_dock
             dock_id: essays
+
+  # ---------------------------------------------------------------------------
+  # DRAFT STAGE — Export, Back Up and Share. Hidden from users until its `status: draft` line is removed.
+  # ---------------------------------------------------------------------------
+  - id: export_share
+    status: draft
+    title: "Export, Back Up and Share"
+    body: |
+      TO WRITE: citations, essay, project copy and packs.
+    help: core.project.backup

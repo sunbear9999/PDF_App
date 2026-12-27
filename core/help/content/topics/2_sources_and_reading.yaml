@@ -1,0 +1,552 @@
+# Help pages. Markdown in "body"; additions are described in core/help/markup.py.
+# Check your changes: pytest -q tests/services/help
+
+- id: core.documents.import
+  title: Adding sources
+  summary: Add PDFs and other files, choose what Papyrus may do with them, and start.
+  category: Sources and Reading
+  subcategory: Adding sources
+  level: beginner
+  keywords: [import, add pdf, add file, drag and drop, bulk import, remove source, rename, delete document]
+  related_topics: [core.documents.supported_formats, core.documents.processing_choices, core.sources.tags, core.project.missing_files]
+  feature_id: toolbar.add_pdf_btn
+  tutorial_ids: [core.walkthrough.first_project]
+  body: |
+    1. Click {ui:Add PDF} in the source list on the left, or drop files on the list. Other formats work too, not only PDF.
+    2. **Process added sources** opens. The suggested choice is fine to start with. Greyed-out steps say what they need.
+    3. Start. You can read right away; the processing goes on in the background.
+
+    Papyrus remembers where the file is and does not copy it. Highlights you make in a PDF are saved into that file, so keep an untouched copy if you need one.
+
+    ## Later
+
+    Right-click a source for {ui:Rename Source}, {ui:Manage Tags for This Document}, {ui:View Source Metrics} and {ui:Remove Source from Project}. Removing a source does not delete the file.
+
+- id: core.documents.processing_choices
+  title: Choosing what to run on a source
+  summary: Each step can be ticked separately. Rules need nothing; other steps name what they need.
+  category: Sources and Reading
+  subcategory: Adding sources
+  level: beginner
+  keywords: [preset, balanced, deep, minimal, manual, stages, processing, pipeline, index, embeddings step, rerun]
+  related_topics: [core.setup.kinds_of_processing, core.intelligence.processing, core.ocr.required]
+  capabilities: [stage.entities, stage.embeddings, source.transcription]
+  tutorial_ids: [core.walkthrough.first_project]
+  body: |
+    **Process added sources** opens when you add files.
+
+    - **Preset** picks a set of steps. *Balanced* suits most sources. *Deep* runs more and takes longer. *Manual* runs nothing by itself.
+    - **Stage overrides** lets you tick steps one by one.
+    - **Audio / video** decides whether recordings are transcribed now.
+    - **Add with tags** gives every file in this import the same tags.
+
+    A greyed-out step needs something that is not installed. It says what, and has a link to install it. The other steps still run.
+
+    ## After installing something new
+
+    Sources that are already processed keep their results. To use the new model on them, right-click the source → {ui:Intelligence} → {ui:Re-run stale passes}, or {ui:Run missing passes} for steps that never ran. Your own corrections are kept.
+
+- id: core.documents.supported_formats
+  title: Which files Papyrus opens
+  summary: Every document, data, video, audio, and image format Papyrus can open, with full feature parity.
+  category: Sources and Reading
+  subcategory: Adding sources
+  level: beginner
+  keywords: [formats, docx, epub, doc, txt, markdown, html, rtf, csv, xlsx, excel, audio, video, image, ocr, libreoffice, supported files]
+  synonyms: [word, docx, epub, ebook, html, file type]
+  related_topics: [core.documents.import, core.data.csv_preview_vs_edit, core.ocr.overview]
+  capabilities: [source.legacy_doc]
+  body: |
+    Papyrus can open many kinds of sources beyond PDF. Every format below supports the same core features: highlighting, notes, chat, universal search, and jump-to-source (clicking a citation, note, or search result navigates back to the exact spot in the original file).
+
+    ## Documents
+
+    | Format | Extension | Notes |
+    |---|---|---|
+    | PDF | .pdf | Full support — pages, highlighting, OCR for scanned pages |
+    | Word | .docx | Headings and tables are recognised as document structure |
+    | Legacy Word | .doc | Requires LibreOffice installed on your system — see below |
+    | EPUB | .epub | Chapters and headings are recognised |
+    | Plain Text | .txt | — |
+    | Markdown | .md | `#`/`##` headings are recognised |
+    | HTML | .html, .htm | Headings and paragraphs are recognised |
+    | Rich Text | .rtf | — |
+
+    These all open in a shared read-only text viewer with zoom and fuzzy jump-to-source search.
+
+    ## Data files
+
+    | Format | Extension | Notes |
+    |---|---|---|
+    | CSV / TSV | .csv, .tsv | Opens as a read-only preview; use **Open in Data Dock** to edit |
+    | Excel Workbook | .xlsx | Same dual-mode as CSV; only the active sheet is loaded |
+
+    See [CSV and Excel](topic:core.data.csv_preview_vs_edit) for details on the dual-mode behaviour.
+
+    ## Video & audio
+
+    | Format | Extensions |
+    |---|---|
+    | Video | .mp4, .mov, .mkv, .webm, .avi, .m4v, .wmv, .flv, .mpg, .mpeg, .3gp, .ogv, .ts |
+    | Audio | .mp3, .wav, .m4a, .flac, .ogg, .aac, .wma, .opus |
+
+    If Whisper is installed, both can be transcribed on your computer when you add them, or later with **Transcribe**, giving you searchable captions and timestamp-accurate jump-to-source for both.
+
+    ## Images
+
+    Standalone images (.png, .jpg, .jpeg, .tiff, .bmp, .webp) are read with OCR if Tesseract is installed, giving you the same word-level highlighting and jump-to-source as a scanned PDF page.
+
+    ## Legacy .doc caveat
+
+    The old binary `.doc` format has no reliable pure-Python reader. Papyrus converts it using LibreOffice if it is installed on your system (checks for the `soffice` command). If LibreOffice is not found, `.doc` files show as unavailable with an explanation — install LibreOffice (free) to enable them, or re-save the file as `.docx` from Word.
+
+    ## For plugin authors
+
+    Plugins can register entirely new source formats — see the Plugin API documentation for `api.source_formats.register()`, `api.gui_extensions.add_source_viewer()`, and `api.gui_extensions.add_citation_source_handler()`.
+
+- id: core.intelligence.processing
+  title: Processing one source in detail
+  summary: Choose a source plan, run missing or stale stages, inspect prerequisites and manage local models.
+  category: Sources and Reading
+  subcategory: Adding sources
+  level: advanced
+  keywords: [processing, ingestion, readiness, models, force, cancel, prerequisites]
+  related_topics: [core.intelligence.artifacts, core.intelligence.browsing]
+  body: |
+    Open Intelligence → Processing… and choose a source. This resizable window uses the same processing policy, stage registry and producers as ingestion. The table distinguishes last outcomes from readiness now. Select a row to read its purpose, cost, prerequisites, errors, method that would run now and method recorded on the last run. Historical runs without an identity are labelled explicitly.
+
+    ## Choose a plan
+
+    Pick a preset and check stages. Required prerequisites remain checked even if you try to disable them while keeping a dependent stage. Changes are drafts until Save source plan; Discard draft reloads the saved policy. Save before running or switching sources. Saving a plan does not run processing. Unsupported, disabled and generative stages cannot be selected for local processing. The saved plan applies to this source; defaults for future imports remain in Settings.
+
+    ## Run more processing
+
+    Run missing processes selected stages whose successful fingerprints are not current, including failed or blocked work; completed current inputs are reused. Rerun stale runs only selected stages marked stale, with prerequisites. Run selected stage prepares the highlighted stage if needed. Force rerun stage reruns that stage even when current, reusing current prerequisites; downstream artifacts become stale when upstream work is refreshed. A fresh successful stage with zero outputs remains current. Force rerun is the way to test persistence of corrections when no stages are stale; human reviews follow the existing migration/proposal rules.
+
+    These commands run through the registered source-processing workflow in the process monitor. Cancel this run targets only this panel's request, including requests still queued, and requests cooperative cancellation at producer boundaries. Closing the window leaves a processing run in the monitor; clearing the project requests cancellation and closes the window. A completed workflow can contain blocked or failed stages: inspect its summary and outcomes.
+
+    ## Models and fallback
+
+    Selected stage details list its declared catalog models, installation status, task, hardware guidance, licensing and evaluation limits. Optional models can be missing while built-in deterministic or heuristic methods remain usable. A heuristic has model name none; it is not a missing classifier masquerading as installed. Would run now describes the actual fallback. Required configured roles, such as embeddings, also require a compatible enabled model; use AI Setup for role and backend selection.
+
+    Install / repair explicitly starts a background catalog installer, including missing runtime packages for packaged ONNX models. Import model opens a folder chooser and validates/copies the supported package in a worker; Validate checks an existing installation. Global model operations are serialized, so another installation cannot write into the same assets simultaneously. Download/package installation can be cancelled; folder copy and validation finish their current operation. Model assets are global and are shared with AI Setup; source plans are project-specific. Catalog hardware guidance is not a guarantee of performance on your machine. No download occurs merely by opening the panel.
+
+    ## Media and further work
+
+    Index transcript reads an existing transcript with segments; it does not perform speech recognition. Generate the transcript in the source viewer before indexing media. Local source processing does not launch generative analysis.
+
+- id: core.annotations.highlights
+  title: Highlights and notes on a passage
+  summary: Select text, right-click, pick a colour. Click a highlight to write a note.
+  category: Sources and Reading
+  subcategory: Reading and marking
+  level: beginner
+  keywords: [highlight, colour, color, mark, annotate, underline, note, comment, delete highlight]
+  related_topics: [core.notes.overview, core.tags.overview, core.reading.selection_entities]
+  replaces: [core.annotations.notes]
+  tutorial_ids: [core.walkthrough.notes_and_highlights]
+  body: |
+    1. Select text with the mouse.
+    2. Right-click → {ui:Highlight...} and choose a colour.
+    3. Click the highlight to write a note, change its colour or delete it.
+
+    In sources that are not PDFs, use {ui:Highlight Selection} or {ui:Add Note to Selection}.
+
+    All of them are listed in {ui:Other Tools} → {ui:Notes List}, for this document or the whole project.
+
+    ## More with a selected passage
+
+    - {ui:Copy In-Text Citation}
+    - {ui:Define}: look the word up in the dictionary.
+    - {ui:Find Similar Context}: passages that mean something similar.
+    - {ui:Ask AI About Selection}: needs a chat model.
+
+    Colours have no fixed meaning. Many people use one for support and another for doubts.
+
+- id: core.notes.overview
+  title: Your notes in one list
+  summary: Every highlight and note, for one document or the whole project.
+  category: Sources and Reading
+  subcategory: Reading and marking
+  level: beginner
+  keywords: [notes list, notes dock, all notes, filter notes, ai notes, annotations]
+  related_topics: [core.annotations.highlights, core.notes.scratchpads, core.tags.overview, core.intelligence.notes]
+  feature_id: dock.notes
+  tutorial_ids: [core.walkthrough.notes_and_highlights]
+  body: |
+    Open {ui:Other Tools} → {ui:Notes List}.
+
+    - Choose {ui:Current Document} or {ui:Entire Project}.
+    - Filter by a tag.
+    - Click a note to go to its place in the source.
+    - Right-click a note for {ui:Manage Tags} or to develop it later as a to-do.
+
+    Notes written by a model carry the mark {ui:AI Note}. Names, dates and citations found by processing are not notes; they are in {ui:Intelligence}.
+
+- id: core.dictionary.overview
+  title: Dictionary and your own words
+  summary: Look up English words offline and add terms of your own.
+  category: Sources and Reading
+  subcategory: Reading and marking
+  level: beginner
+  keywords: [dictionary, define, definition, glossary, vocabulary, word meaning, wordnet]
+  related_topics: [core.annotations.highlights]
+  body: |
+    Open {ui:Other Tools} → {ui:Dictionary}, or select a word in a source, right-click and choose {ui:Define}.
+
+    - Type a word and click {ui:Search}. {ui:Ignore Accents & Capitalization (Fuzzy Match)} finds near spellings.
+    - {ui:Add Word} saves a term with your own definition.
+    - {ui:Import} adds another dictionary file.
+
+    The included English dictionary is Open English WordNet 2026 (licence CC BY 4.0). It explains nouns, verbs, adjectives and adverbs, and has almost no words such as "the" or "of". It works offline. If you used an earlier version of Papyrus, the dictionary you had stays.
+
+- id: core.reading.smart_links
+  title: Notes, references and contents links
+  summary: Preview a linked passage, jump to it and return to reading.
+  category: Sources and Reading
+  subcategory: Reading and marking
+  level: beginner
+  keywords: [hover, footnotes, endnotes, bibliography, contents, smart links]
+  synonyms: [footnote, endnote, hover]
+  body: |
+    Run Sentences & sections and Citations for a source. Hover over a dotted link to preview its note, bibliography entry or chapter heading. Click the link or Go to to jump to the exact passage. A grouped citation offers a destination selector so you can preview and jump to each cited reference. Alt+Left returns to the previous reading position. In judgments, a neutral citation such as [2019] UKSC 5 or 2026 SDSC 12 that names another document in this project offers Cited case first: Go to opens that document at its own citation. Paragraph numbers like [6] are not treated as citations. Open in Intelligence opens the target for inspection. Preview reading link is available through the shortcut registry.
+
+    Settings → Reading controls smart links. Native PDF links also work before extraction. A missing or ambiguous target is left unresolved; OCR can lose note markers, so not every printed marker will become a link.
+
+    The Intelligence overview separates current entities, mentions, notes, references, contents entries and argument units. Processing details shows observation totals and extraction history; these totals are not counts of unique entities. Intelligence → Notes shows document notes and markers. Citations shows references and their citations. Contents shows headings and contents entries. People & Places groups linked entity mentions. Source quotes stay separate from editable review fields; Details contains provenance.
+
+- id: core.reading.selection_entities
+  title: Saving a selected name
+  summary: Select a name in a source to see whether it is an entity, open it in Intelligence, or save it as one.
+  category: Sources and Reading
+  subcategory: Reading and marking
+  level: advanced
+  keywords: [entity, save as entity, selection, people and places, manual entity]
+  related_topics: [core.reading.smart_links]
+  capabilities: [stage.entities]
+  body: |
+    Select a name in a PDF or text source. Hover over the selection to see whether it is already an entity: its name, type and how many mentions and sources it has. Right-click the selection for the same answer. Choose the entity's line to open it in the Intelligence dock (People & Places, whole project, the entity selected).
+
+    If the selection is not an entity, choose **Save as entity…**, check the name and pick its type. Papyrus records your decision and reprocesses the sources that contain the name (Entities and Entity linking, local only, no generative AI). Every occurrence, written as you saved it, in capitals, or with a capitalised first letter, becomes a mention of that entity with your type, and replaces overlapping automatic guesses. A source you add later gets the name when it is processed.
+
+    To undo, select the name again and choose **Remove saved entity name**; the same sources are reprocessed without it. Saving the name again with another type replaces the first decision.
+
+    A selection is matched by its normalised name anywhere in the project, or by an exact mention in this source. Text longer than 160 characters is a passage, not a name. Both actions are in Settings → Shortcuts (Save selection as entity, Open selected entity in Intelligence), unbound by default.
+
+- id: core.reading.cross_references
+  title: Cross-references and note markers in scans
+  summary: Cross-references link to their targets. Papyrus rereads unclear note numbers from bounded page-image clips, including on rotated scans.
+  category: Sources and Reading
+  subcategory: Reading and marking
+  level: advanced
+  keywords: [cross-reference, see table, chapter, appendix, note marker, footnote, ocr, scan, superscript]
+  capabilities: [source.ocr]
+  feature_id: core.reading.cross_references
+  body: |
+    After processing, hovering a reference such as “see Table 7.2”, “Chapter 5”, “Appendix B”, “§ 4” or “supra note 12” shows the caption, heading or note it names, with Go to and Back. A reference links only when the document has exactly one matching target; references to other works (“Roys 1939: part 2”) and ambiguous ones are left unlinked rather than guessed.
+
+    In scanned books the OCR text often turns small raised note numbers into marks such as ’ ” ° *. When Tesseract is installed (AI Setup → OCR engine), Papyrus re-reads those marks from the page image, digits only, and accepts a number only when it names an existing, unclaimed note of that chapter and keeps the chapter's markers in order. Markers it cannot read with confidence are left unlinked and recorded for review; numbers are never guessed from the sequence.
+
+- id: core.reading.entity_links
+  title: Entity links while reading
+  summary: Hover a name in a PDF to see its entity; Alt+] and Alt+[ step through its mentions.
+  category: Sources and Reading
+  subcategory: Reading and marking
+  level: advanced
+  keywords: [entity, hover, mention, next mention, 'Alt+]', names, people, places]
+  capabilities: [stage.entities]
+  feature_id: core.reading.entity_links
+  body: |
+    Turn on “Show entity links” in Settings → Reading (or with the Show entity links action). Names that the Entities stage found are then underlined with a dashed line. Hover one to see its card: the entity's name and type, other spellings, which mention this is out of how many in the document, how many mentions and sources it has across the project, and why it was recognised (for example, matched from a name found elsewhere, or typed from how the document uses it).
+
+    Go to jumps to the next mention of the same entity in this document, wrapping to the first; Alt+] and Alt+[ jump to the next and previous mention of the entity you last hovered, and keep walking from where you arrive. Alt+Left returns to where you were. Open in Intelligence opens the entity itself.
+
+    Only mentions whose exact position on the page is known are shown, so underlines always sit on the name. Run Entities first; the setting is off by default.
+
+- id: core.search.overview
+  title: Which search to use
+  summary: Search for words, for meaning, or on the web. Only one of them needs a chat model.
+  category: Sources and Reading
+  subcategory: Searching
+  level: beginner
+  keywords: [search, find, look up, semantic search, meaning, rag, keyword, find in document, lexical]
+  related_topics: [core.search.terms, core.setup.embeddings, core.workspace.research_checks, core.intelligence.reading_list]
+  capabilities: [search.words, search.meaning, ai.search_terms]
+  feature_id: dock.research
+  tutorial_ids: [core.walkthrough.search_sources]
+  body: |
+    | You want | Use | Needs |
+    |---|---|---|
+    | A word in this document or the project | The search bar above the source: {ui:Find in document...} | Nothing |
+    | Names, dates, claims | {ui:Other Tools} → {ui:Intelligence}, the search box in each tab | Nothing |
+    | Passages for one of your claims | {ui:Find Evidence} on a workspace card | Better with embeddings |
+    | Passages with the same meaning | {ui:Research Assistant} → {ui:Search} → **RAG Search** | An embedding model |
+    | Where to start reading | **Reading list** in Intelligence | Better with embeddings |
+    | Sources you do not have yet | {ui:Research Assistant} → {ui:Search}, then a website | Nothing |
+
+    "RAG Search" means: search my sources by meaning.
+
+    ## If nothing is found
+
+    - Try fewer and more common words.
+    - For search by meaning, the source must be indexed. The Research Assistant shows how many sources are.
+    - A scanned PDF has no text until you run [OCR](topic:core.ocr.overview).
+
+- id: core.search.terms
+  title: Searching libraries and the web
+  summary: Write search terms yourself, or let a chat model suggest some, and open them in your browser.
+  category: Sources and Reading
+  subcategory: Searching
+  level: beginner
+  keywords: [jstor, google scholar, web search, literature search, boolean, find sources, search terms, database, custom link]
+  related_topics: [core.search.overview, core.todo, core.help.research_walkthrough]
+  capabilities: [ai.search_terms]
+  body: |
+    Open {ui:Research Assistant} → {ui:Search}.
+
+    1. Type your terms, for example `("public libraries" OR "reading rooms") AND immigration`.
+    2. Click **JSTOR**, **Scholar**, **News** or another button. The search opens in your browser.
+    3. Download what you want and [add it to the project](topic:core.documents.import).
+
+    {ui:Custom Link} sets the website behind **Custom**, for example your library's catalogue. Put `{term}` where the words go.
+
+    ## Suggested terms
+
+    Under *Optional AI Query Generator* describe your topic, choose the number of cards and click {ui:Generate Search Terms}. Ask for opposing views too. This needs a chat model; the search itself does not.
+
+    Keep a good search with **To-do** on its card.
+
+- id: core.ocr.overview
+  title: Reading scanned pages (OCR)
+  summary: Turn pictures of text into text you can select, search and process.
+  category: Sources and Reading
+  subcategory: Scans, audio and video
+  level: beginner
+  keywords: [ocr, scan, scanned, image pdf, photo, tesseract, no text, cannot select text, recognise text]
+  related_topics: [core.ocr.required, core.reading.cross_references, core.search.overview]
+  capabilities: [source.ocr]
+  body: |
+    A scanned PDF is a set of pictures. Until its text is recognised, you cannot select, search or process it.
+
+    1. Open the PDF.
+    2. Open {ui:Other Tools} → {ui:OCR Scanner}.
+    3. Choose {ui:Replace Original} to add the text to this file, or {ui:Save New PDF} for a copy. {ui:Extract Text} gives plain text.
+    4. Click {ui:Run OCR}.
+
+    The pages look the same afterwards. When you process a scan, Papyrus also offers OCR by itself.
+
+    It takes roughly 1 to 3 seconds per page for each processor core. You can cancel.
+
+    ## If the text is poor
+
+    Straight, sharp scans at 300 dpi give the best result. Papyrus does not guess unclear characters, so check quotations against the picture.
+
+- id: core.tts.overview
+  title: Listening to a source
+  summary: A voice on your computer reads pages aloud and saves them as an audio file.
+  category: Sources and Reading
+  subcategory: Scans, audio and video
+  level: beginner
+  keywords: [text to speech, tts, read aloud, audio, listen, voice, piper, speak, accessibility]
+  related_topics: [core.setup.choose, core.ocr.overview]
+  capabilities: [reading.aloud]
+  body: |
+    1. Open the source, then {ui:Other Tools} → {ui:Audio (TTS)}.
+    2. Set the pages and click {ui:Pull Text}. {ui:Ignore Headers/Footers} leaves out running titles.
+    3. Edit the text if you like.
+    4. Choose a voice and speed, then {ui:Generate & Save Audio}.
+
+    Voices come from **Piper** and work offline. Install the program and at least one voice in [AI Setup](settings:program:piper).
+
+- id: core.media.transcription
+  title: Turning recordings into text
+  summary: Write out interviews and videos on your computer, then search, quote and cite by time.
+  category: Sources and Reading
+  subcategory: Scans, audio and video
+  level: beginner
+  keywords: [transcribe, transcript, whisper, speech to text, interview, video, audio, recording, subtitles, captions]
+  related_topics: [core.media.export_transcript, core.documents.processing_choices, core.setup.small_models]
+  capabilities: [source.transcription]
+  body: |
+    1. Add the audio or video file like any source.
+    2. Click {ui:Transcribe} in the player, or choose transcription when you add the file.
+    3. Click a line of the transcript to play that moment. Select words to highlight or annotate them.
+
+    This uses **Whisper**, which runs on your computer. A long recording can take longer than its playing time on a computer without a graphics card.
+
+    Names, numbers and quiet speech are the most common mistakes. Listen again before you quote.
+
+- id: core.media.export_transcript
+  title: Saving media and transcripts
+  summary: Save audio/video with selectable subtitles, or export a separate transcript.
+  category: Sources and Reading
+  subcategory: Scans, audio and video
+  level: advanced
+  keywords: [video, audio, transcript, export, save, subtitles, srt, vtt]
+  synonyms: [ffmpeg, srt, subtitles]
+  capabilities: [media.burn_captions]
+  feature_id: video.export_transcript
+  body: |
+    Right-click an audio/video source in the Document Explorer, or right-click its open player, audio placeholder, or transcript. Choose **Save with Transcript…**. The explorer exports the selected source even when a different source is open. In the save dialog, choose the file type: **Media copy with selectable subtitles** creates a Matroska video (.mkv) or audio (.mka) file; **Plain text** saves the words; **SubRip (.srt)** and **WebVTT (.vtt)** save timed subtitles.
+
+    Media export requires FFmpeg installed locally. It copies the audio/video tracks without re-encoding and adds the stored transcript as a selectable subtitle track. Use a player that supports Matroska subtitles; captions are not burned into the picture. Existing subtitle tracks are replaced in the exported copy by this transcript. The original source is never overwritten. Transcript-only exports do not require FFmpeg.
+
+    Saving runs in the background and can be cancelled in the process monitor. Failed or cancelled exports do not replace an existing destination. The player action is disabled until transcript segments are available. The explorer action reads the selected source’s saved transcript in the background and reports if no transcript is available yet. No transcription or model call is rerun. Bind **Save with Transcript** in Settings → Shortcuts to use it while the media viewer has focus.
+
+- id: core.ocr.required
+  title: When a source is blocked until OCR
+  summary: Scanned PDFs are checked before any intelligence runs; when they have no usable text you are offered OCR in one click.
+  category: Sources and Reading
+  subcategory: Scans, audio and video
+  level: advanced
+  keywords: [ocr, scanned, scan, tesseract, text layer, blocked, needs ocr, intelligence, image pdf]
+  related_topics: [core.ocr.overview, core.intelligence.processing_methods]
+  capabilities: [source.ocr]
+  body: |
+    Every intelligence run starts by parsing the document's text. Before parsing a PDF, Papyrus samples its pages (up to 40, spread through the document) and checks the text layer:
+
+    - **Scanned pages** — pages that are images with no text.
+    - **Garbled pages** — text that extracts as symbols or broken characters (damaged fonts or a poor earlier OCR).
+
+    If a quarter or more of the pages with content fail the check, or no text is found at all, the **parsed blocks** stage is marked **blocked — Needs OCR** and every later stage waits. Nothing is reported as complete with empty results.
+
+    ## The OCR prompt
+
+    When this happens a prompt opens:
+
+    - **Install OCR engine** — shown when Tesseract is missing. It uses your system package manager (you approve the permission prompt).
+    - **Run OCR now** — adds a text layer to the same file. Original page images are kept. Intelligence restarts automatically when OCR finishes.
+    - **OCR to a new copy** — writes `name_ocr.pdf` next to the original and adds it to the project; the copy is processed as a new source.
+    - **Not now** — close the prompt. The document stays blocked; running intelligence again shows the prompt again.
+
+    ## Images
+
+    Image sources are OCR'd during parsing. If the engine is missing, the prompt offers only the install, then processes the image again.
+
+    ## Large documents
+
+    The check reads text only, so it is fast even for very large files. OCR itself is the slow part: it runs on several pages in parallel and can be cancelled from the prompt.
+
+- id: core.tags.overview
+  title: Tags
+  summary: Coloured labels for sources, notes and cards, to filter by.
+  category: Sources and Reading
+  subcategory: Organising
+  level: beginner
+  keywords: [tag, label, colour, group, folder, organise, organize, category, filter]
+  related_topics: [core.sources.tags, core.chat.context_filter]
+  tutorial_ids: [core.walkthrough.notes_and_highlights]
+  body: |
+    1. Click {icon:tag} **Tag Manager** in the toolbar.
+    2. Enter a name, {ui:Pick Color}, then {ui:Add Tag}.
+
+    Give a tag to:
+    - a source: right-click it → {ui:Manage Tags for This Document}
+    - several sources: select them → right-click → *Mass Assign Tag*
+    - a note or workspace card: right-click it → {ui:Manage Tags}
+
+    Then filter the source list, notes, workspace, Intelligence or chat by tag. {ui:Tags as folders} shows the source list as folders.
+
+    {ui:Delete Selected Tag} removes the tag everywhere. The sources and notes stay.
+
+- id: core.sources.evaluation
+  title: Checking a source and its journal
+  summary: What Papyrus checks about a source, and what the results do not say.
+  category: Sources and Reading
+  subcategory: Organising
+  level: beginner
+  keywords: [retraction, retracted, journal, score, credibility, doi, issn, doaj, openalex, metrics]
+  synonyms: [predatory journal, retracted, retraction, quality, doaj, openalex]
+  body: |
+    Right-click a source and choose **View Source Metrics**. Everything is looked up in data files on your computer.
+
+    ## Notices about this paper
+
+    Papyrus compares the source's DOI with the Retraction Watch database. **Retracted** means that the latest notice is a retraction; the score is then 0. A paper that was **reinstated** no longer counts as retracted. Corrections and expressions of concern are shown, and do not change the score.
+
+    Three answers look alike but are different:
+
+    - **No notice found:** the data was searched, and this DOI is not in it. Newer notices may exist.
+    - **No DOI known:** nothing could be searched. Type the DOI and choose **Evaluate again**.
+    - **Data not available:** the file is missing or damaged.
+
+    ## The score
+
+    The score is the share of three document checks that passed: DOI, reference list and file metadata. It says how complete the records are. It is not a judgement of the research.
+
+    ## Facts about the journal
+
+    These give no points: the journal found in OpenAlex, its DOAJ listing, whether it is a CWTS core source, and OpenAlex citation figures. The figures are not Impact Factors. A journal that is not listed is **not** a bad journal. If several journals share a name, Papyrus says so and does not guess; type the ISSN to settle it.
+
+    ## Older results
+
+    Results from earlier Papyrus versions used other rules. They are kept and marked **Outdated**. Nothing changes until you choose **Evaluate again** or **Recalculate**; the earlier result stays under **Earlier results**.
+
+    ## Newer data
+
+    **Help → About Papyrus → Data sources** shows the date of each file. To use newer data without a new Papyrus version, put the file in the folder `journal_data` in your Papyrus data folder and restart.
+
+- id: core.sources.tags
+  title: Tag folders and automatic tagging
+  summary: Group sources into tag folders, apply deterministic rules, or tag a whole import.
+  category: Sources and Reading
+  subcategory: Organising
+  level: advanced
+  keywords: [tags, folders, auto-tag, rules, add sources, organize]
+  feature_id: core.sources.tags
+  body: |
+    In Document Explorer, turn on **Tags as folders** to replace the flat list with collapsible tag categories. Folder icons use each tag's color. In Tag Manager, select a tag and set **Nested under** to define an explicit parent; for example, put Treaties under Law. Explicit parents work even when both tags have exactly the same sources. Where no parent is set, Papyrus may infer a safe parent from strict source-set containment. A source with both tags appears only in its deepest applicable folder, while sources with no tags appear under **Untagged**.
+
+    In Tag Manager, select a tag and choose **Auto-tag Sources**. Pick a source field and rule, preview every match, then apply. Rules inspect saved source metadata only; they do not read document contents or call a model. Regular expressions are available for advanced filename and path matching.
+
+    When adding sources, expand **Add with tags** and select one or more existing tags. You can create and select a new tag without leaving the dialog. Every source successfully added in that batch receives all selected tags.
+
+- id: core.data.overview
+  title: Tables and charts (Data Dock)
+  summary: Keep small tables with your sources, take tables out of PDFs, and make charts.
+  category: Sources and Reading
+  subcategory: Data
+  level: beginner
+  keywords: [data, table, spreadsheet, csv, excel, chart, graph, numbers, extract table]
+  related_topics: [core.data.csv_preview_vs_edit, core.workspace.argument_map]
+  body: |
+    Open {ui:Data Dock} from the toolbar.
+
+    - **From a file:** open a CSV or Excel source and click {ui:Open in Data Dock}.
+    - **From a PDF:** {ui:Extract PDF} looks for tables in the open PDF. {ui:Fill from PDF} fills cells from a part of the page you draw around.
+    - **By hand:** {ui:New}.
+
+    Choose columns, a chart type and titles for a chart. {ui:Chart Node} puts it on the workspace; {ui:Export} saves a picture. {ui:Save} keeps the table in the project.
+
+    Compare extracted numbers with the page. Values read from a picture of a chart are estimates and are marked.
+
+- id: core.data.csv_preview_vs_edit
+  title: 'CSV and Excel: looking at a file or editing it'
+  summary: CSV/TSV/Excel files open read-only by default; one button promotes them to an editable Data Dock dataset.
+  category: Sources and Reading
+  subcategory: Data
+  level: advanced
+  keywords: [csv, tsv, excel, xlsx, data dock, open in data dock, preview, spreadsheet]
+  related_topics: [core.documents.supported_formats]
+  feature_id: csv_preview.open_in_data_dock
+  body: |
+    When you open a `.csv`, `.tsv`, or `.xlsx` file from the Document Explorer, it opens like any other source — as a read-only table preview in the main viewer area. This keeps the file's on-disk data untouched until you explicitly choose to edit it.
+
+    ## Opening the editable version
+
+    Click **Open in Data Dock** in the preview's toolbar. This loads the same parsed data into the Data Dock, where you can:
+
+    - Edit individual cells
+    - Add computed columns (sum, average)
+    - Generate charts
+    - Export the result
+
+    The preview and the Data Dock both parse the file the same way, so what you see in the preview is exactly what you'll get when you open it for editing.
+
+    ## Why read-only by default?
+
+    Separating viewing from editing means casually opening a data file (e.g. to check a citation or read a value) never risks accidentally modifying it. You only get an editable copy when you ask for one.
+
+    ## Excel workbooks
+
+    Only the active (first) sheet of an `.xlsx` file is loaded. For now, split additional sheets into separate files if you need to work with them.

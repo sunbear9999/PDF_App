@@ -37,7 +37,15 @@ def readiness(service, plan, item, catalog):
             state, detail = "blocked_model", "Required model unavailable: " + ", ".join(entry["label"] for entry in missing if not entry.get("optional", True))
         elif missing:
             detail += " Optional model unavailable; the recorded would-run method explains the fallback."
-        if spec.model_role and service.roles:
+        capability = _capability(service, item.stage)
+        if capability is not None:
+            if not capability.available:
+                state, detail = "blocked_model", capability.message
+                row["setup_target"], row["setup_topic"] = capability.target, capability.help_topic
+            elif capability.improvements:
+                detail += " " + capability.improvement_message
+                row["setup_target"] = capability.improvement_target
+        elif spec.model_role and service.roles:
             role = service.roles.describe_role(spec.model_role)
             if not role.get("available") or not role.get("capability_ok") or not getattr(getattr(service.roles, "llm_manager", None), "ai_enabled", False):
                 state, detail = "blocked_model", "Configure and enable a compatible model for " + spec.model_role.replace("_", " ") + " in AI Setup."
@@ -48,6 +56,11 @@ def readiness(service, plan, item, catalog):
                 state, detail = "blocked_input", "Create a transcript in the source viewer first. Index transcript uses an existing transcript; it does not transcribe."
     row.update(readiness=state, readiness_detail=detail)
     return row
+
+
+def _capability(service, stage):
+    capabilities = getattr(service, "capability_service", None)
+    return capabilities.state("stage." + stage) if capabilities is not None else None
 
 
 def save_selection(service, source_id, selection, expected=None):

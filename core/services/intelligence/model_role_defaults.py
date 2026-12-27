@@ -11,7 +11,7 @@ from core.models.intelligence_models import ModelRole
 
 ROLE_RECOMMENDATIONS = {
     ModelRole.MAIN_ANSWER.value: {
-        "choices": ["llama3.2:8b", "qwen2.5:7b", "gemma2:9b"],
+        "choices": ["llama3.1:8b", "qwen2.5:7b", "gemma2:9b"],
         "guide": "Choose the best reasoning/chat model your hardware can run comfortably. Larger models improve synthesis and writing quality.",
     },
     ModelRole.FAST_WORKER.value: {
@@ -27,7 +27,7 @@ ROLE_RECOMMENDATIONS = {
         "guide": "Optional. Use a fast worker model unless you have a dedicated reranker backend.",
     },
     ModelRole.VISION.value: {
-        "choices": ["llava:7b", "llava:13b", "bakllava:latest"],
+        "choices": ["gemma4:e2b", "llava:7b", "llava:13b", "bakllava:latest"],
         "guide": "Choose a model tagged for vision if you analyze figures, screenshots, or scanned visual content.",
     },
     ModelRole.TRANSCRIPTION.value: {
@@ -42,30 +42,30 @@ ROLE_RECOMMENDATIONS = {
 
 LOW_HARDWARE_RECOMMENDATIONS = {
     ModelRole.MAIN_ANSWER.value: ["gemma4:e2b", "qwen2.5:3b", "llama3.2:3b"],
-    ModelRole.FAST_WORKER.value: ["qwen2.5:0.5b", "lfm2:1.2b", "llama3.2:1b"],
+    ModelRole.FAST_WORKER.value: ["qwen2.5:0.5b", "llama3.2:1b"],
     ModelRole.EMBEDDING.value: ["nomic-embed-text", "mxbai-embed-large", "nomic-ai/nomic-embed-text-v1.5-GGUF/nomic-embed-text-v1.5.Q4_K_M.gguf"],
-    ModelRole.RERANKER.value: ["qwen2.5:0.5b", "lfm2:1.2b", "gemma4:e2b"],
-    ModelRole.VISION.value: ["llava:7b", "bakllava:latest", "llava:13b"],
+    ModelRole.RERANKER.value: ["qwen2.5:0.5b", "gemma4:e2b"],
+    ModelRole.VISION.value: ["gemma4:e2b", "llava:7b", "bakllava:latest", "llava:13b"],
     ModelRole.TRANSCRIPTION.value: ["tiny", "base", "small"],
-    ModelRole.EXTRACTION_REPAIR.value: ["qwen2.5:0.5b", "lfm2:1.2b", "gemma4:e2b"],
+    ModelRole.EXTRACTION_REPAIR.value: ["qwen2.5:0.5b", "gemma4:e2b"],
 }
 
 BALANCED_HARDWARE_RECOMMENDATIONS = {
     ModelRole.MAIN_ANSWER.value: ["gemma4:e2b", "llama3.2:3b", "qwen2.5:3b"],
-    ModelRole.FAST_WORKER.value: ["llama3.2:1b", "qwen2.5:0.5b", "lfm2:1.2b"],
+    ModelRole.FAST_WORKER.value: ["llama3.2:1b", "qwen2.5:0.5b"],
     ModelRole.EMBEDDING.value: LOW_HARDWARE_RECOMMENDATIONS[ModelRole.EMBEDDING.value],
-    ModelRole.RERANKER.value: ["llama3.2:1b", "qwen2.5:0.5b", "lfm2:1.2b"],
+    ModelRole.RERANKER.value: ["llama3.2:1b", "qwen2.5:0.5b"],
     ModelRole.VISION.value: LOW_HARDWARE_RECOMMENDATIONS[ModelRole.VISION.value],
     ModelRole.TRANSCRIPTION.value: ["base", "small", "medium"],
     ModelRole.EXTRACTION_REPAIR.value: ["llama3.2:1b", "qwen2.5:3b", "gemma4:e2b"],
 }
 
 HIGH_HARDWARE_RECOMMENDATIONS = {
-    ModelRole.MAIN_ANSWER.value: ["llama3.2:8b", "qwen2.5:7b", "gemma2:9b"],
+    ModelRole.MAIN_ANSWER.value: ["llama3.1:8b", "qwen2.5:7b", "gemma2:9b"],
     ModelRole.FAST_WORKER.value: ["llama3.2:3b", "qwen2.5:3b", "gemma4:e2b"],
     ModelRole.EMBEDDING.value: LOW_HARDWARE_RECOMMENDATIONS[ModelRole.EMBEDDING.value],
     ModelRole.RERANKER.value: ["qwen2.5:3b", "llama3.2:3b", "gemma4:e2b"],
-    ModelRole.VISION.value: ["llava:7b", "llava:13b", "bakllava:latest"],
+    ModelRole.VISION.value: ["gemma4:e2b", "llava:7b", "llava:13b", "bakllava:latest"],
     ModelRole.TRANSCRIPTION.value: ["small", "medium", "large-v3"],
     ModelRole.EXTRACTION_REPAIR.value: ["qwen2.5:3b", "llama3.2:3b", "mistral:7b"],
 }

@@ -24,6 +24,7 @@ def handle_f1_help(ui_target_registry: "UITargetRegistry", event_bus: "EventBus"
     Emits SHOW_TOPIC if a topic is found; otherwise SHOW_CENTER.
     """
     from core.events.domains.help_events import HelpIntent, HelpPayload
+    from gui.help.dock_help import topic_of_dock
 
     focused = QApplication.focusWidget()
     if focused is not None:
@@ -35,5 +36,9 @@ def handle_f1_help(ui_target_registry: "UITargetRegistry", event_bus: "EventBus"
                     HelpIntent.SHOW_TOPIC, HelpPayload(topic_id=topic_id)
                 )
                 return
+        topic_id = topic_of_dock(focused)
+        if topic_id:
+            event_bus.help_action_requested.emit(HelpIntent.SHOW_TOPIC, HelpPayload(topic_id=topic_id))
+            return
 
     event_bus.help_action_requested.emit(HelpIntent.SHOW_CENTER, HelpPayload())

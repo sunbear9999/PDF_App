@@ -13,6 +13,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QHBoxLayout, QInputDialog, QLabel, QMenu, QMessageBox, QPushButton, QScrollArea, QTabWidget,
                                QVBoxLayout, QWidget)
 
+from gui.components.capability_gate import CapabilityGate
 from gui.components.action_tooltips import tooltip
 from gui.components.flow_layout import FlowLayout
 from gui.components.artifact_actions import bind_artifact_action
@@ -26,7 +27,6 @@ from gui.components.reading_list.todo_requests import (list_todo_request, range_
 from gui.icons import with_icon
 
 MOUNT = "toolbar:intelligence:reading_list"
-NO_MODEL = "Set up the embedding model in AI Setup to match any passage by meaning."
 INTRO = ("Add the concepts you are researching. Papyrus finds the shortest stretches that cover the most of them, "
          "and cited works worth finding. Nothing is saved until you press Save.")
 
@@ -81,6 +81,8 @@ class ReadingListPanel(QWidget):
         self.boxes.star_requested.connect(self._star)
         self.boxes.todo_requested.connect(self._concept_todo)
         layout.addWidget(self.boxes)
+        self.meaning_gate = CapabilityGate(self.ctx, "search.meaning", parent=self, on_change=self._apply_meaning)
+        layout.addWidget(self.meaning_gate.notice)
         row = FlowLayout()                     # button rows wrap in a narrow dock
         for attr, identity, label, method in (
                 ("add_button", "add_concept", "+ Concept", self.add_concept),
@@ -139,8 +141,11 @@ class ReadingListPanel(QWidget):
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
-        llm = getattr(self.ctx, "llm_manager", None)
-        self.boxes.set_general_available(bool(getattr(llm, "ai_enabled", False)), NO_MODEL)
+        self._apply_meaning()
+
+    def _apply_meaning(self) -> None:
+        state = self.meaning_gate.state
+        self.boxes.set_general_available(self.meaning_gate.available, state.message if state else "")
 
     # ------------------------------------------------------------- commands
     def add_concept(self) -> None:

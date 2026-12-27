@@ -35,11 +35,39 @@ jobs:
           PYTHONPATH: .
         run: pytest -q --maxfail=60
 
+  # A tiny project with documents and a search index, made on Linux. The Windows program must open it.
+  linux-example:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1
+      - run: pip install -r requirements.txt
+      - name: Make the test example
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONPATH: .:tests
+        run: python -c "from pathlib import Path; from example_project_helpers import make_bundle; make_bundle(Path('linux-made').resolve())"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-made-example
+          path: linux-made/bundle/*
+          if-no-files-found: error
+
   installer:
+    needs: linux-example
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-made-example
+          path: linux-made-example
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -52,10 +80,11 @@ jobs:
       - name: Build the program
         run: pyinstaller --clean --noconfirm main.spec
 
+      # Also installs, cancels and replaces small models from a server on this computer, and opens the example made on Linux.
       - name: Check the program before packing it
         shell: pwsh
         run: |
-          $p = Start-Process dist\Papyrus\Papyrus.exe -ArgumentList '--self-check','selfcheck-build.json' -Wait -PassThru
+          $p = Start-Process dist\Papyrus\Papyrus.exe -ArgumentList '--self-check','selfcheck-build.json','linux-made-example' -Wait -PassThru
           if (Test-Path selfcheck-build.json) { Get-Content selfcheck-build.json }
           if ($p.ExitCode -ne 0) { exit 1 }
 

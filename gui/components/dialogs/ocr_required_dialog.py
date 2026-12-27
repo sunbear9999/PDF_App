@@ -9,14 +9,13 @@ import os
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QApplication, QDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout,
+    QDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout,
 )
 
 from core.events.domains.help_events import HelpIntent, HelpPayload
-from core.events.domains.intelligence_events import IntelligenceEvent, ProcessingStatePayload
 from core.events.domains.tool_events import OCRIntent, OCRPayload, OCRStatus
 from gui.components.artifact_actions import bind_artifact_action
-from gui.components.model_dependency_tasks import ModelDependencyWorker
+from core.services.system.install_manager import InstallState
 
 OCR_DEPENDENCY_ID = "tesseract_ocr"
 HELP_TOPIC = "core.ocr.required"
@@ -50,7 +49,6 @@ class OcrRequiredDialog(QDialog):
         self.path = str(self.details.get("path") or "")
         self.source_id = str(self.details.get("source_id") or "")
         self.image_only = self.details.get("reason") == "needs_ocr_engine"
-        self._installer = None
         self._running = False
         self._connections = []
         self.setWindowTitle(TITLE)
@@ -62,6 +60,8 @@ class OcrRequiredDialog(QDialog):
         if bus is not None:
             self._connect(bus.ocr_status_updated, self._on_ocr_status)
             self._connect(bus.theme_changed, lambda _event, theme: self.apply_theme(theme))
+        if self._installer is not None:
+            self._connect(self._installer.installs.changed, self._on_install_changed)
         manager = getattr(app_context, "theme_manager", None)
         self.apply_theme(manager.get_theme() if manager else FALLBACK_THEME)
         self._refresh_engine()
@@ -164,32 +164,44 @@ class OcrRequiredDialog(QDialog):
         self.engine_label.setText(ENGINE_READY if ready else (
             ENGINE_MISSING if self._engine_installable()
             else str(self.details.get("ocr_engine_error") or ENGINE_MISSING)))
-        busy = self._running or self._installer is not None
+        installing = self._install_job() is not None
+        busy = self._running or installing
         self.install_button.setVisible(not ready)
-        self.install_button.setEnabled(not busy and self._engine_installable())
+        self.install_button.setText("Cancel installation" if installing else "Install OCR engine")
+        self.install_button.setEnabled(installing or (not busy and self._engine_installable()))
         for button in (self.replace_button, self.copy_button):
             button.setEnabled(ready and not busy and bool(self.path))
 
+    @property
+    def _installer(self):
+        return getattr(self.ctx, "model_install_service", None)
+
+    def _install_job(self):
+        job = self._installer.job(OCR_DEPENDENCY_ID) if self._installer else None
+        return job if job is not None and job.active else None
+
     def install_engine(self):
-        service = getattr(self.ctx, "model_dependency_service", None)
-        if not service or self._installer is not None:
+        if self._installer is None:
             return
-        self._installer = ModelDependencyWorker(service, OCR_DEPENDENCY_ID, QApplication.instance(), action="install")
-        self._installer.done.connect(self._on_installed, Qt.ConnectionType.QueuedConnection)
-        self._installer.progress.connect(self._on_install_progress, Qt.ConnectionType.QueuedConnection)
-        self.status.setText("Installing the OCR engine… approve the system permission prompt.")
-        self._installer.start()
+        if self._install_job() is not None:
+            self._installer.cancel(OCR_DEPENDENCY_ID)
+        else:
+            self._installer.start(OCR_DEPENDENCY_ID)
         self._refresh_engine()
 
-    def _on_install_progress(self, _identity, _current, _total, message):
-        self.status.setText(message)
+    def _on_install_changed(self, key):
+        if key != self._installer.key(OCR_DEPENDENCY_ID):
+            return
+        job = self._installer.job(OCR_DEPENDENCY_ID)
+        if job is None:
+            return
+        if job.active:
+            self.status.setText(job.message)
+            self._refresh_engine()
+        else:
+            self._on_installed(job.state is InstallState.DONE, job.error)
 
-    def _on_installed(self, identity, ok, error):
-        self._installer = None
-        bus = getattr(self.ctx, "bus", None)
-        if bus is not None:
-            bus.intelligence_state_changed.emit(
-                IntelligenceEvent.MODEL_DEPENDENCY_CHANGED, ProcessingStatePayload(dependency_id=identity))
+    def _on_installed(self, ok, error):
         self.status.setText("OCR engine installed." if ok else (error or "Installation failed.")[-MAX_ERROR_CHARS:])
         if ok and self.image_only:
             self._resume_image_source()
@@ -261,10 +273,7 @@ class OcrRequiredDialog(QDialog):
         self.ctx.bus.help_action_requested.emit(HelpIntent.SHOW_TOPIC, HelpPayload(topic_id=HELP_TOPIC))
 
     def closeEvent(self, event):
-        # OCR keeps running in the background service; only the installer
-        # (bound to this prompt) is cancelled.
-        if self._installer is not None:
-            self._installer.cancel()
+        # OCR and an installation both keep running in the background; Settings → AI Setup shows the latter.
         for signal, slot in self._connections:
             try:
                 signal.disconnect(slot)

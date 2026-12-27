@@ -1,0 +1,68 @@
+id: core.walkthrough.find_evidence
+version: 1
+title: Find evidence for a claim
+subtitle: Let a claim look through all your sources
+category: Finding and connecting evidence
+order: 20
+minutes: 7
+level: intermediate
+context: any_project
+prerequisites: [core.walkthrough.first_project]
+outcome: One of your claims has a passage beside it that you read and judged.
+help: [core.evidence.connect, core.workspace.research_checks]
+steps:
+- id: board
+  title: Open the board
+  text: Click {ui:Workspace} in the toolbar.
+  target: dock.workspace
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {condition: dock_open.workspaces}
+- id: claim
+  title: Write a claim that could be wrong
+  text: |
+    Press {ui:New card} on the board and choose **Claim**. Write one sentence.
+
+    "Libraries mattered" finds everything and nothing. "Libraries raised voter registration among immigrants" can be supported, and it can be contradicted.
+  target: workspace.new_card
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {more: project.claims}
+  tip: Do you have a claim already? Use that one and press "I did this".
+  help: core.workspace.overview
+- id: run
+  title: Search with it
+  text: |
+    Select the claim and press {ui:Find evidence} on the board, or right-click it and choose {ui:Find Evidence…}
+
+    A window lists passages from all your sources. This may take a few seconds.
+
+    Without an embedding model, only passages that share words with your claim are found. The window says so.
+  target: workspace.find_evidence
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {condition: window_open.find_evidence}
+  help: core.evidence.connect
+- id: read
+  title: Read before you add
+  text: |
+    The list is sorted by **relevance, not by agreement**. The first passage may be the best argument against you.
+
+    Press {ui:Jump to Source} on two of them and read what comes before and after.
+  done_when: {more: reader.jumps}
+  tip: Nothing in the list? Reword the claim in the words your sources use, or check that they were processed.
+- id: add
+  title: Add one that counts
+  text: |
+    Press the button that fits what you read:
+
+    - {ui:Supports}, if it gives a reason to believe the claim.
+    - {ui:Contradicts}, if it gives a reason against it.
+    - {ui:Add}, if it only belongs to the subject.
+
+    The passage appears beside the claim, with its source and page. If none fits, add none and press **I did this**. That is a result too.
+  done_when: {more: project.evidence_links}
+- id: against
+  title: Look for the other side
+  text: |
+    If everything you added supports the claim, search again with its opposite: write a second claim that says so, and use {ui:Find Evidence} on that.
+
+    What you cannot find is worth a note as well.
+  help: core.integrity

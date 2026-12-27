@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import os
-import time
 from typing import Any, Optional
 
 from PySide6.QtCore import QLockFile, QObject, Qt, QTimer, QUrl
@@ -16,30 +15,21 @@ from core.services.notifications import notify
 from core.utils import app_paths
 
 FOLDER = "opendeck"
-IMAGE_HOSTS = {"picsum.photos", "fastly.picsum.photos"}
-IMAGE_SECONDS = 30
 INNER_SCHEMES = {"data", "blob", "qrc", "about", "devtools", "chrome-extension"}
 
 
 class RequestGuard(QWebEngineUrlRequestInterceptor):
-    """Lets the page read its own folder and nothing else. A click on "Random photo (online)" opens
-    the photo service for a moment."""
+    """Lets the page read its own folder and nothing else."""
 
     def __init__(self, folder: str, parent: Optional[QObject] = None) -> None:
         super().__init__(parent)
         self._folder = os.path.normcase(os.path.realpath(folder)) + os.sep
-        self._images_until = 0.0
         self.blocked: list[str] = []
-
-    def allow_image(self) -> None:
-        self._images_until = time.monotonic() + IMAGE_SECONDS
 
     def allows(self, url: QUrl) -> bool:
         if url.scheme() in INNER_SCHEMES:
             return True
-        if url.isLocalFile():
-            return os.path.normcase(os.path.realpath(url.toLocalFile())).startswith(self._folder)
-        return url.scheme() == "https" and url.host() in IMAGE_HOSTS and time.monotonic() < self._images_until
+        return url.isLocalFile() and os.path.normcase(os.path.realpath(url.toLocalFile())).startswith(self._folder)
 
     def interceptRequest(self, info) -> None:
         url = info.requestUrl()

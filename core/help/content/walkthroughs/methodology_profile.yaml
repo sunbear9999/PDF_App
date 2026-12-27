@@ -1,0 +1,60 @@
+id: core.walkthrough.methodology_profile
+version: 1
+title: Make your own methodology profile
+subtitle: The methods books and guidance of your field
+category: Methods and AI
+order: 20
+minutes: 8
+level: intermediate
+prerequisites: [core.walkthrough.methodology_brainstorm]
+outcome: You have a profile with your own guidance.
+help: [core.methodology.profiles, core.methodology.documents, core.methodology.sharing]
+steps:
+- id: why
+  title: What a profile is
+  text: |
+    A named set of methods books, with instructions of your own. Somebody working with oral histories needs other advice than somebody running a survey.
+
+    You can make and edit profiles without any model. Using one in Brainstorm needs a chat model.
+- id: open
+  title: Open the library
+  text: |
+    In {ui:Research Assistant} → {ui:Brainstorm}, click {ui:Library} → {ui:Open Methodology Library…} The next steps happen in that window; keep it beside this panel.
+  target: brainstorm.library
+  before_actions: [{type: open_dock, dock_id: research}, {type: select_tab, dock_id: research, tab_index: 2}]
+  done_when: {condition: window_open.methodology_library}
+- id: create
+  title: Make a profile
+  text: |
+    Open the {ui:Profiles} tab. Either:
+
+    - {ui:Duplicate} the included profile, to start with its books, or
+    - {ui:New…} for an empty one.
+  done_when: {more: library.profiles}
+  help: core.methodology.profiles
+- id: guidance
+  title: Say how you work
+  text: |
+    In {ui:Your guidance}, write two or three sentences. For example:
+
+    > I work with interviews from the 1970s. Point out problems of memory and of who was asked. Suggest qualitative methods first.
+
+    Then press {ui:Save changes}. This text is sent to the model with each question, on this computer.
+  help: core.methodology.profiles
+- id: books
+  title: Choose the books
+  text: |
+    {ui:Add document} puts a book from the library into this profile. New files are added in the {ui:Documents} tab, or with {ui:Import new documents…}
+
+    - Untick {ui:Use} to leave a book out for now.
+    - {ui:Priority} decides between passages that fit equally well.
+
+    Add only books you may use. Papyrus keeps its own copy.
+  help: core.methodology.documents
+- id: use
+  title: Use it
+  text: |
+    {ui:Use for this project} makes it the choice for the open project; {ui:Make default} for all others.
+
+    To give the profile to a colleague, use {ui:Export…}. Your own books are not included unless you say so.
+  help: core.methodology.sharing

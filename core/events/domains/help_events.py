@@ -5,10 +5,11 @@ from .base import BasePayload
 
 
 class HelpIntent(Enum):
+    SHOW_WELCOME = auto()     # Open the Welcome Center
     SHOW_CENTER = auto()      # Open the searchable Help Center
     SHOW_TOPIC = auto()       # Open Help Center scrolled to a specific topic
-    SHOW_WALKTHROUGH = auto() # Open the non-modal Guided Research Walkthrough dock
-    START_TUTORIAL = auto()   # Begin an interactive tutorial by ID
+    SHOW_WALKTHROUGH = auto() # Open the walkthrough dock: tutorial_id, data={"list": True}, or the research one
+    START_TUTORIAL = auto()   # Open the walkthrough dock at tutorial_id
     STOP_TUTORIAL = auto()    # Cancel the running tutorial
     SHOW_WHATS_THIS = auto()  # Toggle What's This? cursor mode
     RESET_PROGRESS = auto()   # Clear all tutorial completion records

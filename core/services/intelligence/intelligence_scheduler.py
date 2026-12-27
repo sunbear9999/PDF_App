@@ -17,7 +17,7 @@ from core.models.producer_contract import (
 from core.registries.intelligence_producer_registry import IntelligenceProducerRegistry
 from core.services.intelligence.producers.builtin import register_builtin_producers
 from core.services.intelligence.scheduler_accounting import SchedulerAccounting
-from core.services.intelligence.stage_fingerprint import stage_fingerprint
+from core.services.intelligence.stage_fingerprint import matches_older_form, stage_fingerprint
 from core.services.intelligence.processing_policy_service import queue_priority
 
 _MEDIA = {"audio", "video"}
@@ -147,11 +147,11 @@ class IntelligenceScheduler(SchedulerAccounting):
         ):
             return False
         fingerprint = self._stage_fingerprint(source_id, stage, compute_hash=compute_hash)
-        return all(
-            (latest.get(key) or "") == (fingerprint.get(key) or "")
-            for key in ("input_hash", "settings_hash", "dependency_hash",
-                        "producer_version", "model_name")
-        )
+        changed = [key for key in ("input_hash", "settings_hash", "dependency_hash",
+                                   "producer_version", "model_name")
+                   if (latest.get(key) or "") != (fingerprint.get(key) or "")]
+        return not changed or (changed == ["dependency_hash"] and matches_older_form(
+            self, self._source_by_id(source_id) or {}, stage, latest.get("dependency_hash") or ""))
 
     # ------------------------------------------------------------- queueing
 

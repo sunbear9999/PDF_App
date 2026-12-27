@@ -1,0 +1,64 @@
+id: core.walkthrough.first_project
+version: 1
+title: Create a project and add a source
+subtitle: From an empty window to a document you can read
+category: Getting started
+order: 2
+minutes: 5
+level: beginner
+outcome: You have a project with one processed source.
+help: [core.project.create_open, core.documents.import, core.documents.processing_choices]
+steps:
+- id: prepare
+  title: Choose something to practise with
+  text: |
+    Pick one document you know well, ten to thirty pages if possible. You will see at once what Papyrus finds, and what it misses.
+
+    It should be a text you can select with the mouse. A scan needs one more step, explained in Help under *OCR*.
+- id: create
+  title: Create the project
+  text: |
+    Click {ui:Project}, then {ui:New Project...}. Choose a folder you back up, and a name.
+
+    To practise in a project you already have, choose {ui:Open Project...} instead.
+  target: toolbar.project_btn
+  done_when: {any: [{event: project.opened}, {condition: project.open}]}
+  help: core.project.create_open
+- id: add
+  title: Add your document
+  text: |
+    Click {ui:Add PDF} under the list on the left and choose the file. You can also drop files on the list.
+
+    **Process added sources** opens. It decides what Papyrus looks for:
+
+    - Keep the suggested preset. You can run more later.
+    - A grey step needs something that is not installed, and says what. The others work without it.
+
+    Then confirm. Papyrus does not copy the file, it remembers where it is.
+  target: explorer.add_btn
+  done_when: {more: project.sources}
+  help: core.documents.processing_choices
+- id: open
+  title: Open it
+  text: |
+    Click the document in the list. You can start reading right away; the processing goes on in the background.
+  target: dock.explorer
+  done_when: {event: source.opened}
+- id: found
+  title: Wait for the first results
+  text: |
+    The toolbar shows what is running. A short document takes seconds to a few minutes; a long book takes longer.
+
+    This step is marked as done as soon as the first results are stored.
+  done_when: {condition: project.has_findings}
+  help: core.intelligence.processing
+- id: end
+  title: What you have now
+  text: |
+    A project file, and a list of sources with what was found in them.
+
+    - Everything is saved as you work.
+    - Highlights in a PDF are written into that PDF. Keep an untouched copy if you need one.
+
+    Next: **Highlight and take notes**, or **Explore the Intelligence dock**.
+  help: core.project.backup

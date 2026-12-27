@@ -23,7 +23,9 @@ from typing import Optional
 from PySide6.QtCore import QObject
 
 from core.services._shared.qt_tasks import CallableWorker
+from core.services.system.install_manager import InstallManager, InstallState
 from core.services.system.memory_sampling import sample_system
+from core.utils.cancellation import raise_if_cancelled
 
 
 def _windows_adapter_name() -> str:
@@ -60,12 +62,14 @@ class AISetupService(QObject):
         user_data_dir: str,
         bus,
         parent: Optional[QObject] = None,
+        install_manager: Optional[InstallManager] = None,
     ):
         super().__init__(parent)
         self._registry = llm_backend_registry
         self._llm = llm_manager
         self._user_data_dir = user_data_dir
         self._bus = bus
+        self._installs = install_manager or InstallManager(self)
         self._settings_path = os.path.join(user_data_dir, "ai_settings.json")
         self._settings: dict = self._load_settings()
         self._active_workers: set = set()
@@ -294,97 +298,61 @@ class AISetupService(QObject):
     # Backend installation
     # -----------------------------------------------------------------------
 
-    def _async_install_backend(self, backend_id: str) -> None:
+    def _queue(self, key: str, label: str, operation, ids: dict, success: str, on_success) -> None:
+        """Put a download or installation on the application's queue and report it on the bus."""
         from core.events.domains.ai_setup_events import AISetupEvent, AISetupPayload
 
+        def run(report) -> None:
+            def progress(message: str, percent: int) -> None:
+                raise_if_cancelled(report.cancelled)        # also stops backends added by plugins
+                report.progress(message, percent)
+                self._bus.ai_setup_state_changed.emit(
+                    AISetupEvent.PROGRESS, AISetupPayload(message=message, pct=percent, **ids))
+            operation(progress)
+
+        def finished(job) -> None:
+            if job.state is InstallState.DONE:
+                on_success()
+                event, message = AISetupEvent.OPERATION_COMPLETE, success
+            else:
+                event, message = AISetupEvent.OPERATION_FAILED, job.error
+            self._bus.ai_setup_state_changed.emit(event, AISetupPayload(
+                message=message, data={"cancelled": job.state is InstallState.CANCELLED}, **ids))
+
+        self._installs.submit(key, label, run, finished)
+
+    def _status_changed(self, backend_id: str, message: str) -> None:
+        from core.events.domains.ai_setup_events import AISetupEvent, AISetupPayload
+        self._bus.ai_setup_state_changed.emit(
+            AISetupEvent.BACKEND_STATUS_CHANGED, AISetupPayload(backend_id=backend_id, message=message))
+
+    def _async_install_backend(self, backend_id: str) -> None:
         spec = self._registry.get(backend_id)
         if not spec:
             return
 
-        def _progress(msg: str, pct: int) -> None:
-            self._bus.ai_setup_state_changed.emit(
-                AISetupEvent.PROGRESS,
-                AISetupPayload(backend_id=backend_id, message=msg, pct=pct),
-            )
+        def installed() -> None:
+            if spec.is_installed():
+                self._async_set_active_backend(backend_id)
+            self._status_changed(backend_id, "installed")
 
-        def _run():
-            spec.install(_progress)
-
-        worker = CallableWorker(_run, self)
-
-        def _on_done():
-            try:
-                if spec.is_installed():
-                    self._async_set_active_backend(backend_id)
-                self._bus.ai_setup_state_changed.emit(
-                    AISetupEvent.BACKEND_STATUS_CHANGED,
-                    AISetupPayload(backend_id=backend_id, message="installed"),
-                )
-                self._bus.ai_setup_state_changed.emit(
-                    AISetupEvent.OPERATION_COMPLETE,
-                    AISetupPayload(backend_id=backend_id, message=f"{spec.name} installed successfully."),
-                )
-            finally:
-                self._active_workers.discard(worker)
-
-        def _on_err(msg: str):
-            self._bus.ai_setup_state_changed.emit(
-                AISetupEvent.OPERATION_FAILED,
-                AISetupPayload(backend_id=backend_id, message=msg),
-            )
-            self._active_workers.discard(worker)
-
-        worker.finished.connect(_on_done)
-        worker.error.connect(_on_err)
-        self._active_workers.add(worker)
-        worker.start()
+        self._queue(f"backend:{backend_id}", spec.name, spec.install, {"backend_id": backend_id},
+                    f"{spec.name} installed successfully.", installed)
 
     def _async_uninstall_backend(self, backend_id: str) -> None:
-        from core.events.domains.ai_setup_events import AISetupEvent, AISetupPayload
-
         spec = self._registry.get(backend_id)
         if not spec:
             return
 
-        def _progress(msg: str, pct: int) -> None:
-            self._bus.ai_setup_state_changed.emit(
-                AISetupEvent.PROGRESS,
-                AISetupPayload(backend_id=backend_id, message=msg, pct=pct),
-            )
+        def removed() -> None:
+            if self._settings.get("active_backend") == backend_id:
+                self._settings.pop("active_backend", None)
+                self._save_settings()
+                self.startup_check()
+            self._status_changed(backend_id, "uninstalled")
 
-        def _run():
-            spec.uninstall(_progress)
-
-        worker = CallableWorker(_run, self)
-
-        def _on_done():
-            try:
-                if self._settings.get("active_backend") == backend_id:
-                    self._settings.pop("active_backend", None)
-                    self._save_settings()
-                    self.startup_check()
-                self._bus.ai_setup_state_changed.emit(
-                    AISetupEvent.BACKEND_STATUS_CHANGED,
-                    AISetupPayload(backend_id=backend_id, message="uninstalled"),
-                )
-                self._bus.ai_setup_state_changed.emit(
-                    AISetupEvent.OPERATION_COMPLETE,
-                    AISetupPayload(backend_id=backend_id, message=f"{spec.name} uninstalled."),
-                )
-            finally:
-                self._active_workers.discard(worker)
-
-        worker.finished.connect(_on_done)
-        def _on_err_uninst(msg: str):
-            self._bus.ai_setup_state_changed.emit(
-                AISetupEvent.OPERATION_FAILED,
-                AISetupPayload(backend_id=backend_id, message=msg),
-            )
-            self._active_workers.discard(worker)
-
-        worker.error.connect(_on_err_uninst)
-        self._active_workers.add(worker)
-        worker.start()
+        self._queue(f"backend:{backend_id}", f"Removing {spec.name}", spec.uninstall, {"backend_id": backend_id},
+                    f"{spec.name} uninstalled.", removed)
 
     def _async_set_active_backend(self, backend_id: str) -> None:
         """Switch backends in a background thread to avoid freezing the GUI."""
@@ -445,7 +413,7 @@ class AISetupService(QObject):
             )
             self._active_workers.discard(worker)
 
-        worker.finished.connect(_on_done)
+        worker.succeeded.connect(_on_done)
         worker.error.connect(_on_err)
         self._active_workers.add(worker)
         worker.start()
@@ -474,42 +442,11 @@ class AISetupService(QObject):
         spec = self._registry.get(backend_id)
         if not spec:
             return
-
-        def _progress(msg: str, pct: int) -> None:
-            self._bus.ai_setup_state_changed.emit(
-                AISetupEvent.PROGRESS,
-                AISetupPayload(backend_id=backend_id, model_id=model_id, message=msg, pct=pct),
-            )
-
-        def _run():
-            spec.pull_model(model_id, _progress)
-
-        worker = CallableWorker(_run, self)
-
-        def _on_done():
-            try:
-                self._bus.ai_setup_state_changed.emit(
-                    AISetupEvent.MODEL_LIST_CHANGED,
-                    AISetupPayload(backend_id=backend_id, model_id=model_id),
-                )
-                self._bus.ai_setup_state_changed.emit(
-                    AISetupEvent.OPERATION_COMPLETE,
-                    AISetupPayload(backend_id=backend_id, model_id=model_id, message=f"{model_id} downloaded."),
-                )
-            finally:
-                self._active_workers.discard(worker)
-
-        def _on_err(msg: str):
-            self._bus.ai_setup_state_changed.emit(
-                AISetupEvent.OPERATION_FAILED,
-                AISetupPayload(backend_id=backend_id, model_id=model_id, message=msg),
-            )
-            self._active_workers.discard(worker)
-
-        worker.finished.connect(_on_done)
-        worker.error.connect(_on_err)
-        self._active_workers.add(worker)
-        worker.start()
+        ids = {"backend_id": backend_id, "model_id": model_id}
+        info = next((model for model in spec.catalog or [] if model.id == model_id), None)
+        self._queue(f"model:{backend_id}:{model_id}", info.name if info else model_id,
+                    lambda progress: spec.pull_model(model_id, progress), ids, f"{model_id} downloaded.",
+                    lambda: self._bus.ai_setup_state_changed.emit(AISetupEvent.MODEL_LIST_CHANGED, AISetupPayload(**ids)))
 
     def _remove_model(self, backend_id: str, model_id: str) -> None:
         from core.events.domains.ai_setup_events import AISetupEvent, AISetupPayload
@@ -616,44 +553,20 @@ class AISetupService(QObject):
     # -----------------------------------------------------------------------
 
     def _async_pull_tts_voice(self, voice_id: str) -> None:
-        from core.events.domains.ai_setup_events import AISetupEvent, AISetupPayload
-        from core.backends.tts_backend import pull_voice
+        from core.backends.tts_backend import VOICE_CATALOG, install_piper, pull_voice
+        from core.events.domains.ai_setup_events import PIPER_PROGRAM, AISetupEvent, AISetupPayload
 
-        def _progress(msg: str, pct: int) -> None:
-            self._bus.ai_setup_state_changed.emit(
-                AISetupEvent.PROGRESS,
-                AISetupPayload(voice_id=voice_id, message=msg, pct=pct),
-            )
-
-        def _run():
-            pull_voice(voice_id, _progress, self._user_data_dir)
-
-        worker = CallableWorker(_run, self)
-
-        def _on_done():
-            try:
-                self._bus.ai_setup_state_changed.emit(
-                    AISetupEvent.TTS_VOICE_LIST_CHANGED,
-                    AISetupPayload(voice_id=voice_id),
-                )
-                self._bus.ai_setup_state_changed.emit(
-                    AISetupEvent.OPERATION_COMPLETE,
-                    AISetupPayload(voice_id=voice_id, message=f"Voice '{voice_id}' downloaded."),
-                )
-            finally:
-                self._active_workers.discard(worker)
-
-        def _on_err(msg: str):
-            self._bus.ai_setup_state_changed.emit(
-                AISetupEvent.OPERATION_FAILED,
-                AISetupPayload(voice_id=voice_id, message=msg),
-            )
-            self._active_workers.discard(worker)
-
-        worker.finished.connect(_on_done)
-        worker.error.connect(_on_err)
-        self._active_workers.add(worker)
-        worker.start()
+        changed = lambda: self._bus.ai_setup_state_changed.emit(  # noqa: E731
+            AISetupEvent.TTS_VOICE_LIST_CHANGED, AISetupPayload(voice_id=voice_id))
+        if voice_id == PIPER_PROGRAM:
+            self._queue("program:piper", "Piper (reads text aloud)",
+                        lambda progress: install_piper(progress, self._user_data_dir), {"voice_id": voice_id},
+                        "Piper installed.", changed)
+            return
+        voice = next((item for item in VOICE_CATALOG if item.id == voice_id), None)
+        self._queue(f"voice:{voice_id}", f"Voice: {voice.name if voice else voice_id}",
+                    lambda progress: pull_voice(voice_id, progress, self._user_data_dir), {"voice_id": voice_id},
+                    f"Voice '{voice_id}' downloaded.", changed)
 
     def _remove_tts_voice(self, voice_id: str) -> None:
         from core.events.domains.ai_setup_events import AISetupEvent, AISetupPayload

@@ -46,6 +46,8 @@ class UITargetRegistry:
         self._targets: dict[str, _StoredRef] = {}
         self._topic_map: dict[str, str] = {}   # target_id → help topic_id
         self._conditions: dict[str, Callable[[], bool]] = {}
+        self._condition_families: dict[str, Callable[[str], bool]] = {}
+        self._counts: dict[str, Callable[[], Any]] = {}
         self._guide_provider: Optional[Callable[[dict], Optional[dict]]] = None
 
     # ------------------------------------------------------------------
@@ -80,6 +82,12 @@ class UITargetRegistry:
         self._targets.pop(target_id, None)
         self._topic_map.pop(target_id, None)
 
+    def remove_prefix(self, prefix: str) -> None:
+        """Forget every target and condition whose id starts with ``prefix`` (a plugin's own)."""
+        for table in (self._targets, self._topic_map, self._conditions):
+            for key in [key for key in table if prefix and key.startswith(prefix)]:
+                del table[key]
+
     # ------------------------------------------------------------------
     # Guided steps: conditions and the guide provider
     # ------------------------------------------------------------------
@@ -88,15 +96,39 @@ class UITargetRegistry:
         """A named check a guided step waits for ("the Research Assistant is open")."""
         self._conditions[condition_id] = check
 
+    def register_condition_family(self, prefix: str, check: Callable[[str], bool]) -> None:
+        """``check("research")`` answers for ``dock_open.research``, and so for every dock."""
+        self._condition_families[prefix] = check
+
+    def condition(self, condition_id: str) -> Optional[Callable[[], bool]]:
+        check = self._conditions.get(condition_id)
+        if check is not None:
+            return check
+        prefix, _, argument = condition_id.partition(".")
+        family = self._condition_families.get(prefix)
+        return (lambda: family(argument)) if family is not None and argument else None
+
+    def knows_condition(self, condition_id: str) -> bool:
+        return self.condition(condition_id) is not None
+
     def is_met(self, condition_id: str) -> bool:
         """True when the condition holds; an unregistered id means "that target is visible"."""
-        check = self._conditions.get(condition_id)
+        check = self.condition(condition_id)
         try:
             if check is not None:
                 return bool(check())
             return is_showing(self.resolve(condition_id))
         except RuntimeError:        # a deleted widget behind a resolver
             return False
+
+    def register_count(self, count_id: str, read: Callable[[], Any]) -> None:
+        """A number a walkthrough step can wait to see grow (core/help/walkthrough_counts.py)."""
+        self._counts[count_id] = read
+
+    def count(self, count_id: str) -> Any:
+        """A ``Count``, or None while it cannot be read."""
+        read = self._counts.get(count_id)
+        return read() if read is not None else None
 
     def set_guide_provider(self, provider: Optional[Callable[[dict], Optional[dict]]]) -> None:
         """``provider(action) -> {"target_id", "text", "done"}`` or None.

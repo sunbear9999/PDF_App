@@ -31,13 +31,18 @@ def _notify(text: str, level: str = "info") -> None:
 
 def open_review(app_context, proposal) -> bool:
     """Review from the chat: use one open workspace (this board, holding the cards it is about), or open one."""
-    manager = getattr(app_context, "dock_manager", None)
-    if manager is None:
-        return False
-    board = (proposal or {}).get("workspace_id") or 1
-    views = manager.get_inner_widgets("workspaces")
     about = {edit["node_id"] for edit in (proposal or {}).get("edits", [])} | {
         link[end] for link in (proposal or {}).get("links", []) for end in ("source", "target")}
+    view = open_view(app_context, (proposal or {}).get("workspace_id") or 1, about)
+    return view is not None and review(view, proposal)
+
+
+def open_view(app_context, board, about=frozenset()):
+    """An open workspace brought forward, best one showing ``board`` and the cards ``about``, or a new one."""
+    manager = getattr(app_context, "dock_manager", None)
+    if manager is None:
+        return None
+    views = manager.get_inner_widgets("workspaces")
     view = max(views, default=None, key=lambda item: (
         item.current_workspace_id == board, len(about & set(item.nodes)), item.isVisible()))
     if view is None:
@@ -46,7 +51,7 @@ def open_review(app_context, proposal) -> bool:
     elif isinstance(view.parentWidget(), QDockWidget):
         view.parentWidget().show()
         view.parentWidget().raise_()
-    return review(view, proposal)
+    return view
 
 
 def review(view, proposal) -> bool:

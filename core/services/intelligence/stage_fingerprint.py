@@ -34,8 +34,7 @@ def stage_fingerprint(scheduler: Any, source: Dict[str, Any], stage: str,
     return {
         "input_hash": artifacts.source_input_hash(source.get("path"), compute=compute_hash) if artifacts else "",
         "settings_hash": _hash(_relevant_settings(scheduler, source_id, stage, spec)),
-        "dependency_hash": _hash([_dependency_outputs(scheduler, source, stage), _project_inputs(scheduler, spec)]
-                                 if getattr(spec, "project_inputs", None) else _dependency_outputs(scheduler, source, stage)),
+        "dependency_hash": _dependency_hash(scheduler, source, stage, spec),
         # Stored as text: plugin specs may give versions as numbers.
         "producer_name": str((identity.producer_id if identity else "")
                              or getattr(spec, "handler_id", stage) or stage),
@@ -43,6 +42,24 @@ def stage_fingerprint(scheduler: Any, source: Dict[str, Any], stage: str,
         "model_role": ModelRole.EMBEDDING.value if stage == ProcessingStage.EMBEDDINGS.value else "",
         "model_name": _model_key(identity),
     }
+
+
+def _dependency_hash(scheduler, source, stage: str, spec, with_location: bool = False) -> str:
+    outputs = _dependency_outputs(scheduler, source, stage, with_location)
+    if getattr(spec, "project_inputs", None):
+        return _hash([outputs, _project_inputs(scheduler, spec)])
+    return _hash(outputs)
+
+
+def matches_older_form(scheduler: Any, source: Dict[str, Any], stage: str, recorded: str) -> bool:
+    """Whether a run recorded before file paths left the hash is still current.
+
+    Without this, every existing project would be processed again once.
+    """
+    if stage not in _BASE_PROSE_CONSUMERS or not recorded:
+        return False
+    spec = scheduler.stage_registry.get(stage) if scheduler.stage_registry else None
+    return recorded == _dependency_hash(scheduler, source, stage, spec, with_location=True)
 
 
 def _model_key(identity: Optional[ProducerIdentity]) -> str:
@@ -72,7 +89,7 @@ def _relevant_settings(scheduler, source_id: str, stage: str, spec) -> Dict[str,
     return relevant
 
 
-def _dependency_outputs(scheduler, source: Dict[str, Any], stage: str):
+def _dependency_outputs(scheduler, source: Dict[str, Any], stage: str, with_location: bool = False):
     db = getattr(scheduler.project_manager, "db_intelligence", None)
     registry = scheduler.stage_registry
     if not db or not registry:
@@ -86,7 +103,8 @@ def _dependency_outputs(scheduler, source: Dict[str, Any], stage: str):
         outputs.append({
             "stage": dependency,
             "input_hash": latest.get("input_hash"),
-            "outputs": db.artifact_fingerprint_rows(ids, base_prose=stage in _BASE_PROSE_CONSUMERS) if ids else [],
+            "outputs": db.artifact_fingerprint_rows(
+                ids, base_prose=stage in _BASE_PROSE_CONSUMERS, with_location=with_location) if ids else [],
         })
     return outputs
 

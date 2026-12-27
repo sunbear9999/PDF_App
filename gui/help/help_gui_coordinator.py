@@ -20,7 +20,8 @@ from typing import Optional, TYPE_CHECKING
 
 from PySide6.QtCore import QObject
 
-from core.events.domains.help_events import HelpEvent, HelpIntent, HelpPayload
+from core.events.domains.help_events import HelpEvent, HelpIntent
+from core.help.walkthrough_loader import RESEARCH_ID
 from core.utils.managed_signal_mixin import _ManagedSignalMixin
 from gui.help.whats_this_handler import WhatsThisHandler
 from gui.help.f1_help_handler import handle_f1_help
@@ -65,11 +66,7 @@ class HelpGUICoordinator(QObject, _ManagedSignalMixin):
             parent=self,
         )
 
-        # Create overlay EAGERLY so it is connected to engine.step_ready before
-        # any tutorial starts. HelpService is subscribed to the bus before us, so
-        # the engine runs start_tutorial() — and emits step_ready synchronously —
-        # before our _handle_intent ever fires. A lazy overlay would always miss
-        # that first emission and the tutorial card would never appear.
+        # Created now, so it hears the engine's first step_ready, which is emitted while a guide starts.
         self._ensure_overlay()
 
         self._track_connection(app_context.bus.help_action_requested, self._handle_intent)
@@ -88,14 +85,16 @@ class HelpGUICoordinator(QObject, _ManagedSignalMixin):
             initial_tab = (getattr(payload, "data", {}) or {}).get("tab", "") if payload else ""
             self._open_help_center(topic_id, initial_tab=initial_tab)
 
+        elif intent == HelpIntent.SHOW_WELCOME:
+            from gui.help.welcome_center import open_welcome
+            open_welcome(self._ctx, self._mw)
+
         elif intent == HelpIntent.SHOW_WALKTHROUGH:
-            dm = getattr(self._mw, "dock_manager", None)
-            if dm:
-                dm.spawn("walkthrough")
+            show_list = bool((getattr(payload, "data", {}) or {}).get("list")) if payload else False
+            self._open_walkthrough("" if show_list else getattr(payload, "tutorial_id", "") or RESEARCH_ID)
 
         elif intent == HelpIntent.START_TUTORIAL:
-            # Ensure the overlay exists so it can wire up to the engine
-            self._ensure_overlay()
+            self._open_walkthrough(getattr(payload, "tutorial_id", ""))
 
         elif intent == HelpIntent.SHOW_WHATS_THIS:
             if self._whats_this.is_active():
@@ -123,7 +122,7 @@ class HelpGUICoordinator(QObject, _ManagedSignalMixin):
     def _handle_event(self, event, payload) -> None:
         from core.services.notifications import notify
         if event == HelpEvent.TUTORIAL_COMPLETED:
-            notify("Tutorial completed!", "success")
+            notify("Walkthrough finished.", "success")
         elif event == HelpEvent.TUTORIAL_FAILED:
             reason = getattr(payload, "reason", "") if payload else ""
             short = reason[:160] if reason else "A tutorial target could not be found."
@@ -150,8 +149,21 @@ class HelpGUICoordinator(QObject, _ManagedSignalMixin):
         elif topic_id and dlg is not None and hasattr(dlg, "show_topic"):
             dlg.show_topic(topic_id)
 
+    def _open_walkthrough(self, walkthrough_id: str) -> None:
+        """Bring the dock forward, at one walkthrough or, without an id, at the list."""
+        manager = getattr(self._mw, "dock_manager", None)
+        if manager is None:
+            return
+        page = manager.spawn("walkthrough").widget()
+        if not walkthrough_id:
+            page.show_list()
+        elif not page.open(walkthrough_id):
+            page.show_list()
+            from core.services.notifications import notify
+            notify("That walkthrough is not part of this version.", "info", key="help.walkthrough_missing")
+
     def _ensure_overlay(self) -> None:
-        """Create the TutorialOverlay lazily on first tutorial start."""
+        """Create the TutorialOverlay once."""
         if self._overlay is not None:
             return
         hs = getattr(self._ctx, "help_service", None)

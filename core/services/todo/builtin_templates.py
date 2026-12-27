@@ -1,7 +1,7 @@
 """Built-in starter plans for the To-do list.
 
 * **Research walkthrough plan** is built from the Guided Research Walkthrough file
-  (``core/help/content/research_walkthrough.yaml``) each time it is used: one item per
+  (``core/help/content/walkthroughs/research_walkthrough.yaml``) each time it is used: one item per
   walkthrough step, its checklist as sub-steps, and the step's "Show me" guides. Editing
   the walkthrough updates the plan; nothing here repeats its wording.
 * **Question → sources → argument** is a shorter plan whose steps carry ▶ buttons that open

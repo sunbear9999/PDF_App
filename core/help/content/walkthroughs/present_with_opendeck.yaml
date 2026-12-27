@@ -1,0 +1,47 @@
+id: core.walkthrough.present_with_opendeck
+version: 1
+title: Make slides with OpenDeck
+subtitle: From an argument to a short talk
+category: Writing and sharing
+order: 20
+minutes: 8
+level: intermediate
+outcome: You have a short presentation and a copy of it in a file.
+help: [core.slides.overview, core.slides.offline]
+steps:
+- id: plan
+  title: Three slides first
+  text: |
+    Write down the question, your answer, and the one piece of evidence people should remember. That is a first version of the talk.
+- id: open
+  title: Open the Slideshow Maker
+  text: |
+    Click {ui:Slideshow Maker} in the toolbar. It takes a few seconds the first time. Everything in it works offline.
+  target: toolbar.slides_btn
+  before_actions: [{type: open_dock, dock_id: slides}]
+  done_when: {condition: dock_open.slides}
+- id: create
+  title: Make a presentation
+  text: |
+    Press {ui:Launch Studio} if you see the start page, then {ui:New Deck}, and pick a look.
+
+    OpenDeck has a {ui:Guided Tour} of its own for the details.
+- id: slides
+  title: Fill three slides
+  text: |
+    Click a text to change it. {ui:Add Slide} makes another one; drag the small slides to change their order.
+
+    Name the source on the slide where you show the evidence.
+- id: present
+  title: Try it
+  text: "{ui:Present Now} shows it on the whole screen. The arrow keys turn the slides, **Esc** ends the show."
+- id: keep
+  title: Keep a copy
+  text: |
+    **Slides are not part of your project.** They are kept in your Papyrus data folder on this computer.
+
+    - {ui:Export .odeck} makes a copy you can edit later. Keep it with your project.
+    - {ui:Download HTML} makes one file that plays in any browser.
+
+    There is no export to PDF or PowerPoint yet.
+  help: core.slides.overview

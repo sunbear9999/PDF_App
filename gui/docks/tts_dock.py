@@ -6,10 +6,14 @@ from core.events.event_bus import EventBus
 from core.pdf_utils import extract_filtered_blocks
 from core.utils.text_utils import sanitize_extracted_text
 from core.events.domains.tool_events import TTSIntent, TTSPayload, TTSStatus, TTSStatusPayload
+from gui.components.capability_gate import CapabilityGate
 from gui.icons import with_icon
+
+
 class TTSTab(QWidget):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, app_context=None):
         super().__init__(parent)
+        self._ctx = app_context
         self.bus = EventBus.get_instance()
         self.theme = None
         self.voice_mapping = {}
@@ -23,6 +27,9 @@ class TTSTab(QWidget):
         self.bus.pdf_switched.connect(self._on_pdf_switched)
 
         # Ask the service for available voices on boot
+        self._fetch_voices()
+
+    def _fetch_voices(self):
         self.bus.tts_action_requested.emit(TTSIntent.FETCH_VOICES, TTSPayload())
 
     def _build_ui(self):
@@ -103,6 +110,9 @@ class TTSTab(QWidget):
         self.btn_generate = with_icon(QPushButton("Generate & Save Audio"), "play")
         self.btn_generate.clicked.connect(self.request_generation)
         layout.addWidget(self.btn_generate)
+        self.run_gate = CapabilityGate(self._ctx, "reading.aloud", [self.btn_generate], self,
+                                       on_change=self._fetch_voices)
+        layout.addWidget(self.run_gate.notice)
 
         self.tab_scroll_area.setWidget(self.content_widget)
         outer_layout.addWidget(self.tab_scroll_area)

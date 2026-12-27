@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (QGraphicsView, QGraphicsScene, QMessageBox,
 from PySide6.QtCore import QPointF, Qt, QRectF, QRunnable, QThreadPool, Slot, QTimer
 from PySide6.QtGui import QColor, QCursor, QPen, QBrush, QFont, QPainter, QImage, QShortcut, QKeySequence
 
+from core.registries import release_availability as release
 from gui.workspace.workspace_items import Node, Edge
 from gui.workspace import ai_tools, argument_focus, board_sources, board_tools, card_blocks, connection_inspector, edge_style, graph_import_guard, node_type_change, source_jump, toolbar_buttons, type_pickers
 from core.utils.workspace_utils import (
@@ -319,7 +320,7 @@ class WorkspaceView(QGraphicsView):
         line1.setFrameShape(QFrame.Shape.VLine)
         row1_layout.addWidget(line1)
 
-        self.btn_ai_tools = with_icon(QPushButton("AI"), "ai")
+        self.btn_ai_tools = with_icon(QPushButton(release.label(release.BOARD_AI, "AI")), "ai")
         self.btn_ai_tools.setStyleSheet(compact_btn_style)
         self.ai_menu = self.create_ai_menu(self.btn_ai_tools)
         self.btn_ai_tools.setMenu(self.ai_menu)

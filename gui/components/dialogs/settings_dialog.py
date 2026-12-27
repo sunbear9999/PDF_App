@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from core.registries import release_availability
 from gui.base import BaseDialog
 from gui.components.tab_strip import SectionTabs
 from gui.icons import icon, with_icon
@@ -589,6 +590,11 @@ class LLMControlsTab(QWidget):
             f"QListWidget::item:selected {{ background: {bg_input}; color: {fg}; }}"
         )
         left_layout.addWidget(self._blueprint_list)
+        self.btn_prompts = QPushButton("Open the Prompt Editor")
+        self.btn_prompts.setToolTip("Change the instructions Papyrus sends to a model. Each can be restored.")
+        self.btn_prompts.setStyleSheet(self._button_style)
+        self.btn_prompts.clicked.connect(self._open_prompt_editor)
+        left_layout.addWidget(self.btn_prompts)
         splitter.addWidget(left)
 
         right = QWidget()
@@ -645,6 +651,8 @@ class LLMControlsTab(QWidget):
             bp_id = str(item.get("id") or "")
             if needle and needle not in label_text.lower() and needle not in bp_id.lower():
                 continue
+            if not release_availability.is_available(release_availability.BLUEPRINT_FEATURES.get(bp_id, "")):
+                continue
             row = self._blueprint_list.count()
             count = int(item.get("step_count") or 0)
             step_label = f"{count} LLM step" if count == 1 else f"{count} LLM steps"
@@ -665,6 +673,12 @@ class LLMControlsTab(QWidget):
             self._title.setText("No matching blueprints")
             self._step_hint.setText("Clear the filter to browse registered blueprints.")
             self._populate_steps([])
+
+    def _open_prompt_editor(self) -> None:
+        from gui.components.dialogs.prompt_editor_dialog import PromptEditorDialog
+        ctx, parent = self._ctx, self.window().parentWidget() or self.window()
+        ctx.dialog_manager.show(PromptEditorDialog, key="prompt_editor", singleton=True, factory=lambda:
+                                PromptEditorDialog(ctx.prompt_manager, parent, app_context=ctx))
 
     def _on_blueprint_selected(self, row: int) -> None:
         item = self._blueprint_list.item(row)
@@ -930,6 +944,8 @@ class GlobalSettingsDialog(BaseDialog):
         self._ai_setup_tab = AISetupSettingsTab(self._app_context, t, parent=self)
         self.tabs.addTab(self._ai_setup_tab, icon("ai", self.tabs), "AI Setup")
 
+        from gui.components.dialogs.general_settings_tab import GeneralSettingsTab
+        self.tabs.addTab(GeneralSettingsTab(self._app_context, self), icon("settings", self.tabs), "General")
         from gui.components.dialogs.reading_settings_tab import ReadingSettingsTab
         self.tabs.addTab(ReadingSettingsTab(self._app_context, self), "Reading")
         from gui.components.dialogs.workspace_settings_tab import WorkspaceSettingsTab
@@ -943,14 +959,12 @@ class GlobalSettingsDialog(BaseDialog):
         self._notifications_tab = NotificationsSettingsTab(self._app_context, parent=self)
         self.tabs.addTab(self._notifications_tab, icon("bell", self.tabs), "Notifications")
 
-        self._web_app_tab = ComingSoonSettingsTab(
-            "Web App",
-            "Coming soon. The web companion is disabled while this feature is still in progress.",
-            t,
-            parent=self,
-        )
-        self.tabs.addTab(self._web_app_tab, icon("phone", self.tabs), "Web App")
-        self.tabs.setTabToolTip(self.tabs.indexOf(self._web_app_tab), "Coming soon")
+        if release_availability.is_available(release_availability.WEB_COMPANION):
+            self._web_app_tab = ComingSoonSettingsTab(
+                "Web App", "Coming soon. The web companion is disabled while this feature is still in progress.",
+                t, parent=self)
+            web = self.tabs.addTab(self._web_app_tab, icon("phone", self.tabs), "Web App")
+            self.tabs.setTabToolTip(web, "Coming soon")
 
         self._llm_controls_tab = LLMControlsTab(self._app_context, t, parent=self)
         self.tabs.addTab(self._llm_controls_tab, icon("brain", self.tabs), "LLM Controls")
@@ -1003,9 +1017,11 @@ class GlobalSettingsDialog(BaseDialog):
         self._btn_cancel.clicked.connect(self.reject)
         outer.addWidget(btn_bar)
 
-    def focus_ai_setup(self) -> None:
+    def focus_ai_setup(self, target: str = "") -> None:
         if hasattr(self, "_ai_setup_tab"):
             self.tabs.setCurrentWidget(self._ai_setup_tab)
+            if target and hasattr(self._ai_setup_tab, "focus_item"):
+                self._ai_setup_tab.focus_item(target)
 
     def focus_memory(self) -> None:
         if hasattr(self, "_memory_tab"):

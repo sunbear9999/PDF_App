@@ -4,7 +4,10 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QScrollArea, QFrame)
 from core.events.event_bus import EventBus
 from core.events.domains.tool_events import OCRIntent, OCRPayload, OCRStatus, OCRStatusPayload
+from gui.components.capability_gate import CapabilityGate
 from gui.components.flow_layout import FlowLayout
+
+
 class OCRTab(QWidget):
     def __init__(self, app_context=None, parent=None):
         super().__init__(parent)
@@ -69,6 +72,8 @@ class OCRTab(QWidget):
         control_layout.addWidget(self.status_label)
         control_layout.addStretch()
         layout.addLayout(control_layout)
+        self.run_gate = CapabilityGate(self._ctx, "source.ocr", [self.run_ocr_btn], self)
+        layout.addWidget(self.run_gate.notice)
 
         self.tab_scroll_area.setWidget(self.content_widget)
         outer_layout.addWidget(self.tab_scroll_area)

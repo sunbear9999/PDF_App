@@ -22,18 +22,22 @@ from typing import Optional
 from PySide6.QtWidgets import QDockWidget, QTabBar
 
 from core.help.ui_target_registry import is_showing
+from core.registries import release_availability
+from gui.help.feature_targets import install_feature_targets
 from gui.icons import split_symbol
 
 TOOLBAR_OPENERS = {        # dock id → (target id, button text)
     "research": ("toolbar.research_btn", "Research Assistant"),
     "workspaces": ("toolbar.workspace_btn", "Workspace"),
     "essays": ("toolbar.essays_btn", "Writing"),
-    "walkthrough": ("toolbar.help_btn", "Help → Research Walkthrough"),
+    "walkthrough": ("toolbar.help_btn", "Help → All Guided Walkthroughs"),
 }
 OTHER_TOOLS = ("toolbar.other_tools_btn", "Other Tools")
 DOCK_ALIASES = {"workspace": "workspaces"}
 RESEARCH_TABS = {0: "Chat", 1: "Research Agent", 2: "Brainstorm", 3: "Search",
                  4: "Analysis", 5: "Custom Tools", 6: "Blueprint Editor"}
+TAB_FEATURES = {1: release_availability.RESEARCH_AGENT, 4: release_availability.ANALYSIS_MODE,
+                5: release_availability.BLUEPRINT_TOOLS, 6: release_availability.BLUEPRINT_TOOLS}
 
 
 def install_guidance(registry, main_window, app_context) -> None:
@@ -95,6 +99,9 @@ def install_guidance(registry, main_window, app_context) -> None:
         lambda: getattr(getattr(getattr(research(), "tab_search", None), "manual_search", None),
                         "input_field", None))
 
+    registry.register_condition_family("dock_open", lambda d: dock_open(DOCK_ALIASES.get(d, d)))
+    registry.register_condition_family("research_tab", lambda i: i.isdigit() and research_tab(int(i)))
+    registry.register_condition_family("intel_view", intel_view)
     registry.register_resolver("dock.explorer", lambda: main_window.findChild(QDockWidget, "DocExplorerDock"))
 
     def menu_name(dock_id: str) -> str:
@@ -106,12 +113,10 @@ def install_guidance(registry, main_window, app_context) -> None:
         return spec.label if spec is not None else view_id
 
     def provider(action: dict) -> Optional[dict]:
-        """Conditions are registered as guides are asked for, so plugin docks and views work too."""
         dock_id = DOCK_ALIASES.get(action.get("dock_id", ""), action.get("dock_id", ""))
         if action.get("type") == "open_dock":
             if dock_id not in dm.registry and dock_id != "source_viewer":
                 return None
-            registry.register_condition(f"dock_open.{dock_id}", lambda d=dock_id: dock_open(d))
             hidden = behind_tab(dock_id)
             if hidden is not None:
                 registry.register_resolver(
@@ -123,19 +128,20 @@ def install_guidance(registry, main_window, app_context) -> None:
             return _open_dock_guide(dock_id, menu_name(dock_id))
         if action.get("type") == "select_tab" and dock_id == "research":
             index = int(action.get("tab_index", 0) or 0)
-            registry.register_condition(f"research_tab.{index}", lambda i=index: research_tab(i))
+            if not release_availability.is_available(TAB_FEATURES.get(index, "")):
+                return None                         # a tab this version leaves out has no button to show
             return {"target_id": f"research.tab_button.{index}", "done": f"research_tab.{index}",
                     "text": f"Click the **{RESEARCH_TABS.get(index, 'highlighted')}** tab on the left edge "
                             "of the Research Assistant."}
         if action.get("type") == "select_tab" and dock_id == "intelligence" and action.get("view_id"):
             view_id = action["view_id"]
-            registry.register_condition(f"intel_view.{view_id}", lambda v=view_id: intel_view(v))
             return {"target_id": "intelligence.tab_strip", "done": f"intel_view.{view_id}",
                     "text": f"Click the **{view_label(view_id)}** tab here. Hover over an emoji tab to see "
                             "its name; scroll the bar sideways if it is out of view."}
         return None
 
     registry.set_guide_provider(provider)
+    install_feature_targets(registry, main_window)
 
 
 def _open_dock_guide(dock_id: str, name: str) -> Optional[dict]:

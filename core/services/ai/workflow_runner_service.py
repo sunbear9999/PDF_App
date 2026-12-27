@@ -8,6 +8,15 @@ from core.engine.master_runner import MasterActionRunner
 from core.events.domains.workflow_events import WorkflowEvent, WorkflowIntent, WorkflowPayload
 from core.events.domains.workspace_events import WorkspaceEvent
 from core.events.event_bus import EventBus
+from core.models.capability_models import CHECKING
+
+
+class WorkflowNotReady(RuntimeError):
+    """The run would fail, because something it needs is not installed. The text says what."""
+
+    def __init__(self, state) -> None:
+        super().__init__(state.message)
+        self.state = state
 
 
 class WorkflowRunnerService(QObject):
@@ -65,6 +74,7 @@ class WorkflowRunnerService(QObject):
         self.bus = event_bus or EventBus.get_instance()
         self.ui_router = ui_router
         self.model_provider = model_provider
+        self.capability_service = None          # set by PapyrusCore once AI Setup is known
         self._selected_workspace_node_ids: list[str] = []
         self._open_workspace_id = 1
         self.bus.workflow_action_requested.connect(self.handle_intent)
@@ -96,21 +106,41 @@ class WorkflowRunnerService(QObject):
                     f"Registered workflow blueprint not found: "
                     f"{payload.blueprint_id or '<unspecified>'}"
                 )
-            self.run_blueprint(
-                blueprint,
-                payload.initial_state,
-                is_express=payload.is_express,
-                job_name=payload.job_name,
-                job_type=payload.job_type,
-                request_id=payload.job_id,
-                target_id=payload.target_id,
-                blueprint_id=getattr(payload, "blueprint_id", None),
-            )
+            try:
+                self.run_blueprint(
+                    blueprint,
+                    payload.initial_state,
+                    is_express=payload.is_express,
+                    job_name=payload.job_name,
+                    job_type=payload.job_type,
+                    request_id=payload.job_id,
+                    target_id=payload.target_id,
+                    blueprint_id=getattr(payload, "blueprint_id", None),
+                )
+            except WorkflowNotReady as exc:
+                self._refuse(exc, blueprint, payload)
         elif intent == WorkflowIntent.ABORT_WORKFLOW:
             if payload.job_id:
                 self._abort_requested_workflow(payload.job_id)
             else:
                 self._abort_active_workflow()
+
+    def _require_ready(self, blueprint) -> None:
+        """The last check before a run, for every route the interface did not already close."""
+        if self.capability_service is None:
+            return
+        state = self.capability_service.for_blueprint(blueprint)
+        if not state.available and state.reason != CHECKING:
+            raise WorkflowNotReady(state)
+
+    def _refuse(self, error: WorkflowNotReady, blueprint, payload) -> None:
+        from core.services.notifications import OPEN_AI_SETUP, NotificationAction, notify
+        notify(str(error), "warning", key=f"workflow.not_ready.{error.state.target}", cooldown=5,
+               action=NotificationAction("Open AI Setup", OPEN_AI_SETUP, {"target": error.state.target}))
+        self.bus.workflow_state_changed.emit(WorkflowEvent.FAILED, WorkflowPayload(
+            blueprint=blueprint, job_id=payload.job_id, errors=str(error), target_id=payload.target_id))
+        if payload.target_id:                   # the tab that asked shows it and frees its button
+            self.bus.ui_render_requested.emit(payload.target_id, {"type": "error", "message": str(error)})
 
     def run_blueprint(self, blueprint, initial_state: Optional[dict] = None, request_id: Optional[str] = None, **kwargs):
         runner = self.prepare_runner(blueprint, initial_state or {})
@@ -126,6 +156,7 @@ class WorkflowRunnerService(QObject):
     def prepare_runner(self, blueprint, initial_state: Optional[dict] = None):
         if blueprint is None:
             raise ValueError("Workflow blueprint is required.")
+        self._require_ready(blueprint)
         state = dict(initial_state or {})
         state.setdefault(
             "_selected_workspace_node_ids",

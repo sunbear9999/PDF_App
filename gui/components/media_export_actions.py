@@ -4,6 +4,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QEvent, QThread, Qt, Signal
 from PySide6.QtWidgets import QApplication, QFileDialog
 
+from gui.components.capability_gate import capability_state
 from gui.registry.action_spec import ActionSpec
 from gui.registry.context_menu_registry import ContextMenuContext
 from core.services.notifications import notify
@@ -166,6 +167,11 @@ class MediaExportActions(QObject):
         extension = "mka" if source_type == "audio" else "mkv"
         media_filter = f"Media copy with selectable subtitles (*.{extension})"
         filters = {media_filter: ("media", extension), **TEXT_FILTERS}
+        burning = capability_state(self.ctx, "media.burn_captions")
+        if burning is not None and not burning.available:       # a file dialog cannot grey out one type
+            filters.pop(media_filter)
+            extension = "txt"
+            self._status(burning.message + " Transcript files can be saved without it.")
         dialog = QFileDialog(self.viewer, "Save with Transcript — choose a file type")
         dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
         dialog.setFileMode(QFileDialog.FileMode.AnyFile)

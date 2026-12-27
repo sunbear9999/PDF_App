@@ -13,12 +13,20 @@ from PySide6.QtGui import QPageLayout, QPageSize
 from core.utils import app_paths
 from gui.icons import with_icon
 from gui.components.flow_layout import FlowLayout, flow_policy
+from gui.utils.offline_web import OfflineGuard
+
+_CONTENT = "window.quill ? window.quill.root.innerHTML : ''"
+# Text the user typed since the last look; '' when there is none.
+_CHANGED = ("(window.quill && window.essayChanged) ? (window.essayChanged = false, window.quill.root.innerHTML) : ''")
+
 
 class EssayTab(QWidget):
     def __init__(self, project_manager, parent=None):
         super().__init__(parent)
         self.project_manager = project_manager
         self.current_essay_id = str(uuid.uuid4())
+        self._title_changed = False
+        self._project = project_manager.project_filepath        # whose essays are on screen
         
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
@@ -36,12 +44,13 @@ class EssayTab(QWidget):
         self.essay_selector.currentIndexChanged.connect(self._on_selector_changed)
         self.top_layout.addWidget(self.essay_selector)
         
-        btn_new = with_icon(QPushButton("New"), "add")
+        self.btn_new = btn_new = with_icon(QPushButton("New"), "add")
         btn_new.clicked.connect(self._create_new_essay)
         self.top_layout.addWidget(btn_new)
         
         self.title_input = QLineEdit()
         self.title_input.setPlaceholderText("Essay Title...")
+        self.title_input.textEdited.connect(lambda _text: setattr(self, "_title_changed", True))
         self.title_input.setStyleSheet("font-size: 14px; font-weight: bold; padding: 4px; border: none; border-bottom: 1px solid #555;")
         self.top_layout.addWidget(self.title_input, stretch=1)
 
@@ -70,7 +79,9 @@ class EssayTab(QWidget):
         profile.setSpellCheckLanguages(["en-US"])
 
         self.web_view = QWebEngineView()
-        self.web_view.settings().setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True)
+        self.web_view.settings().setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
+        self._offline_guard = OfflineGuard(self)
+        self.web_view.page().setUrlRequestInterceptor(self._offline_guard)
         self.web_view.settings().setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True)
         self.stack.addWidget(self.web_view)
         
@@ -123,13 +134,30 @@ class EssayTab(QWidget):
             self.save_essay_state(callback_after=load_next)
 
     def _create_new_essay(self):
-        def spawn_new():
-            self.current_essay_id = str(uuid.uuid4())
-            self.title_input.clear()
-            if hasattr(self, 'web_view'):
-                self.web_view.page().runJavaScript("if(window.quill) { window.quill.setContents([]); }")
-            self.refresh_essay_list(auto_load=False)
-        self.save_essay_state(callback_after=spawn_new)
+        self.save_essay_state(callback_after=self._start_empty)
+
+    def _start_empty(self):
+        self.current_essay_id = str(uuid.uuid4())
+        self._title_changed = False
+        self.title_input.clear()
+        self.web_view.page().runJavaScript(
+            "if(window.quill) { window.quill.setContents([], 'silent'); window.essayChanged = false; }")
+        self.refresh_essay_list(auto_load=False)
+
+    def show_project(self):
+        """A project was opened: nothing of another one may stay on screen or be saved here."""
+        before, self._project = self._project, self.project_manager.project_filepath
+        if before == self._project:
+            return
+        if not before:                                  # typed before there was a project: keep it
+            self.save_essay_state(callback_after=lambda: self.refresh_essay_list(auto_load=True))
+            return
+        same_essay = self.current_essay_id              # a copy made with Save As holds it too
+        self._start_empty()
+        if self.project_manager.get_essay(same_essay):
+            self.load_essay(same_essay)
+        else:
+            self.refresh_essay_list(auto_load=True)
 
     def _init_editor(self):
         root_dir = app_paths.program_dir()
@@ -270,6 +298,7 @@ class EssayTab(QWidget):
                         placeholder: 'Start drafting your essay...',
                         modules: {{ toolbar: toolbarOptions }}
                     }});
+                    window.quill.on('text-change', () => {{ window.essayChanged = true; }});
                     
                     var toolbar = document.querySelector('.ql-toolbar');
                     if (toolbar) {{
@@ -286,6 +315,7 @@ class EssayTab(QWidget):
         data = self.project_manager.get_essay(essay_id)
         if data:
             self.current_essay_id = data["id"]
+            self._title_changed = False
             self.title_input.setText(data["title"])
             self.refresh_essay_list(auto_load=False)
             safe_content = json.dumps(data.get("content", ""))
@@ -293,6 +323,8 @@ class EssayTab(QWidget):
             (function checkAndPaste() {{
                 if (window.quill) {{
                     window.quill.root.innerHTML = {safe_content};
+                    window.quill.update('silent');
+                    window.essayChanged = false;
                 }} else {{
                     setTimeout(checkAndPaste, 100);
                 }}
@@ -301,18 +333,23 @@ class EssayTab(QWidget):
             if hasattr(self, 'web_view'):
                 self.web_view.page().runJavaScript(js_code)
 
-    def save_essay_state(self, callback_after=None):
+    def save_essay_state(self, callback_after=None, only_if_changed=False):
+        """Store what is on screen. The page answers later; by then another project may be open."""
+        project = self.project_manager.project_filepath
+        whole = not only_if_changed or self._title_changed
+        self._title_changed = False
         id_to_save = self.current_essay_id
         title_to_save = self.title_input.text().strip() or "Untitled Essay"
 
         def on_js_result(content):
-            if content and content != "<p><br></p>": 
+            same_project = self.project_manager.project_filepath == project
+            if content and content != "<p><br></p>" and same_project:
                 self.project_manager.upsert_essay(id_to_save, title_to_save, content)
             if callback_after:
                 callback_after()
             
         if hasattr(self, 'web_view') and self.web_view.page():
-            self.web_view.page().runJavaScript("window.quill ? window.quill.root.innerHTML : ''", on_js_result)
+            self.web_view.page().runJavaScript(_CONTENT if whole else _CHANGED, on_js_result)
         else:
             if callback_after: callback_after()
 

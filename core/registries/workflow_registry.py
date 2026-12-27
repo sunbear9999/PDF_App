@@ -355,14 +355,14 @@ def build_default_blueprint_node_type_registry() -> BlueprintNodeTypeRegistry:
         ),
         WorkflowNodeType(
             "workflow.python_script", "Python Script", "Transform", "PYTHON_SCRIPT",
-            "Run a sandboxed Python snippet to transform or inspect state data. "
+            "Run Python code to transform or inspect state data. It is not sandboxed: it has your own rights. "
             "Access state via the 'state' dict. Set result = your_value to return output.",
             step_cls=PythonScriptStep,
             input_schema={
                 "script": {
                     "type": "code",
                     "label": "Python Script",
-                    "description": "Sandboxed Python code. Available globals:\n"
+                    "description": "Python code, run with your own rights. Available globals:\n"
                                    "  state  — dict of all workflow state (read-only snapshot)\n"
                                    "  result — set this to return a value\n"
                                    "  workflow_api.emit_event(type, payload) — fire an event\n\n"

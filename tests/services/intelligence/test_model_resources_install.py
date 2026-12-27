@@ -23,11 +23,11 @@ def test_new_model_entries_pin_every_file_and_name_their_validator(tmp_path):
                                      "geonames_gazetteer": "use_gazetteer"}
 
 
-def test_dataset_install_builds_index_records_digest_and_removes(tmp_path):
+def test_dataset_install_builds_index_records_digest_and_removes(tmp_path, file_server):
     _geonames(tmp_path)    # writes cities.zip, admin1.txt, countries.txt fixtures
     service = ModelDependencyService(str(tmp_path / "models"))
     spec = service.get("geonames_gazetteer")
-    spec.dataset_urls = {name: (tmp_path / file).as_uri() for name, file in
+    spec.dataset_urls = {name: file_server.add(file, (tmp_path / file).read_bytes()) for name, file in
                          (("cities", "cities.zip"), ("admin1", "admin1.txt"), ("countries", "countries.txt"))}
     assert service.status("geonames_gazetteer") == "missing"
     result = service.install("geonames_gazetteer")
@@ -39,7 +39,7 @@ def test_dataset_install_builds_index_records_digest_and_removes(tmp_path):
     assert service.remove("geonames_gazetteer")["ok"] and service.status("geonames_gazetteer") == "missing"
 
 
-def test_dataset_with_too_few_rows_is_rejected(tmp_path):
+def test_dataset_with_too_few_rows_is_rejected(tmp_path, file_server):
     (tmp_path / "admin1.txt").write_text("", encoding="utf-8")
     (tmp_path / "countries.txt").write_text("", encoding="utf-8")
     import zipfile
@@ -47,8 +47,8 @@ def test_dataset_with_too_few_rows_is_rejected(tmp_path):
         handle.writestr("cities500.txt", "")
     service = ModelDependencyService(str(tmp_path / "models"))
     service.get("geonames_gazetteer").dataset_urls = {
-        "cities": (tmp_path / "cities.zip").as_uri(), "admin1": (tmp_path / "admin1.txt").as_uri(),
-        "countries": (tmp_path / "countries.txt").as_uri()}
+        "cities": file_server.add("cities.zip", (tmp_path / "cities.zip").read_bytes()), "admin1": file_server.add("admin1.txt", (tmp_path / "admin1.txt").read_bytes()),
+        "countries": file_server.add("countries.txt", (tmp_path / "countries.txt").read_bytes())}
     result = service.install("geonames_gazetteer")
     assert not result["ok"] and "only 0 places" in result["error"]
 

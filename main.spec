@@ -9,26 +9,31 @@
 
 import os
 import sys
+from importlib.util import find_spec
 
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
 sys.path.insert(0, os.path.join(SPECPATH, 'release'))
+sys.path.insert(1, SPECPATH)
 import make_notices
 import make_windows_files
+from core.plugins.plugin_folders import BUNDLED
 
 WINDOWS = sys.platform == 'win32'
 NOTICES = os.path.join(workpath, 'THIRD_PARTY_NOTICES.txt')
 make_notices.write(NOTICES)
+ONNXRUNTIME = os.path.dirname(find_spec('onnxruntime').origin)
 ICON, VERSION_DETAILS = make_windows_files.make(workpath)
 
 
 def plugin_files():
     """The plugin loader reads plugins from disk by path, so they are shipped as files."""
-    for folder, folders, files in os.walk('plugins'):
-        folders[:] = [name for name in folders if name not in ('__pycache__', 'dbs', 'tests')]
-        for name in files:
-            if not name.endswith(('.pyc', '.db', '.sqlite3')):
-                yield os.path.join(folder, name), folder
+    for plugin in BUNDLED:
+        for folder, folders, files in os.walk(os.path.join('plugins', plugin)):
+            folders[:] = [name for name in folders if name not in ('__pycache__', 'dbs', 'tests')]
+            for name in files:
+                if not name.endswith(('.pyc', '.db', '.sqlite3')):
+                    yield os.path.join(folder, name), folder
 
 
 def plugin_imports():
@@ -54,7 +59,8 @@ datas = [
     ('core/analysis_templates.json', 'core'),
     ('core/bias_datasets/*.json', 'core/bias_datasets'),
     ('core/help/content/*.json', 'core/help/content'),
-    ('core/help/content/*.yaml', 'core/help/content'),
+    ('core/help/content/walkthroughs/*.yaml', 'core/help/content/walkthroughs'),
+    ('core/help/content/topics/*.yaml', 'core/help/content/topics'),
     ('assets', 'assets'),
     ('qtwebengine_dictionaries', 'qtwebengine_dictionaries'),
     ('gui/components/examples/*.gif', 'gui/components/examples'),
@@ -66,6 +72,10 @@ hiddenimports = [
     'PySide6.QtMultimedia', 'PySide6.QtMultimediaWidgets', 'PySide6.QtSvg',
     'faster_whisper', 'ctranslate2',
     'fastapi', 'multipart', 'python_multipart', 'qrcode', 'PIL', 'PIL.Image',
+    # Prepares GLiNER after its download. The other modules are found only through a path that
+    # onnxruntime adds while running, so PyInstaller has to be told about them.
+    'onnxruntime.quantization', 'sympy', 'fusion_utils', 'onnx_model', 'float16',
+    'shape_infer_helper', 'symbolic_shape_infer',
     'huggingface_hub', 'duckdb', 'pyarrow', 'pandas', 'pyzotero', 'pyzotero.zotero',
 ] + plugin_imports() \
   + [name for package in ('core', 'gui', 'web') for name in collect_submodules(package)] \
@@ -74,12 +84,12 @@ hiddenimports = [
 # Never shipped: development tools, and packages the app only uses when a developer installed them.
 excludes = ['tests', 'tools', 'release', 'pytest', '_pytest', 'tkinter', 'PyInstaller', 'pyarmor',
             'pymupdf.layout', 'pymupdf_layout', 'spacy', 'torch', 'IPython', 'matplotlib', 'py',
-            'sympy', 'mpmath', 'jinja2', 'markupsafe', 'pydot', 'simplejson', 'uvloop', 'httptools',
+            'jinja2', 'markupsafe', 'pydot', 'simplejson', 'uvloop', 'httptools',
             'watchfiles', 'itsdangerous', 'tzlocal']
 
 a = Analysis(
     ['main.py'],
-    pathex=[SPECPATH],
+    pathex=[SPECPATH, os.path.join(ONNXRUNTIME, 'transformers'), os.path.join(ONNXRUNTIME, 'tools')],
     binaries=collect_dynamic_libs('onnxruntime') + collect_dynamic_libs('tokenizers'),
     datas=datas,
     hiddenimports=hiddenimports,

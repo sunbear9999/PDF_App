@@ -21,9 +21,10 @@ Usage::
         }
 
         def execute(self, context: StepContext, inputs: dict) -> dict:
-            import urllib.request
-            with urllib.request.urlopen(inputs["url"]) as r:
-                return {"html": r.read().decode("utf-8", errors="replace")}
+            # PLUGIN_API is the ``api`` kept from on_load. ``api.network`` refuses until the user
+            # allows internet access for the plugin; never open connections any other way.
+            page = PLUGIN_API.network.get_bytes(inputs["url"])
+            return {"html": page.content.decode("utf-8", errors="replace")}
 
 Then register it in on_load::
 

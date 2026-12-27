@@ -1,0 +1,83 @@
+id: core.walkthrough.methodology_brainstorm
+version: 1
+title: Brainstorm with research methods
+subtitle: Advice on how to investigate, with its sources
+category: Methods and AI
+order: 10
+minutes: 8
+level: intermediate
+context: any_project
+outcome: You have advice on method and have read where it comes from.
+help: [core.brainstorm.overview, core.methodology.overview, core.methodology.citations]
+steps:
+- id: idea
+  title: Two kinds of sources
+  text: |
+    Papyrus includes three open books on research methods. They help with **how** to investigate a question: how to choose cases, search a literature, or handle a biased source.
+
+    They are never used as evidence **about** your subject. That comes from your own sources.
+  help: core.methodology.overview
+- id: open
+  title: Open Brainstorm
+  text: |
+    Click {ui:Research Assistant}, then {ui:Brainstorm} on its left edge.
+
+    {ui:Methods guidance} should be ticked. The list beside it chooses the profile: which books are used.
+  target: brainstorm.guidance
+  before_actions: [{type: open_dock, dock_id: research}, {type: select_tab, dock_id: research, tab_index: 2}]
+  done_when: {condition: research_tab.2}
+  without:
+    capability: ai.brainstorm
+    text: Brainstorm needs a chat model. The books themselves can be read without one.
+    go_to: by_hand
+    label: Use the books without AI
+- id: ask
+  title: Ask about method
+  text: |
+    Describe your question, what you have, and what worries you. For example:
+
+    > I study how local newspapers covered a strike in 1912. I have two papers, both owned by employers. How do I deal with that?
+
+    Click {ui:Send}. Without a graphics card, an answer can take a few minutes.
+  target: brainstorm.input
+  before_actions: [{type: open_dock, dock_id: research}, {type: select_tab, dock_id: research, tab_index: 2}]
+  done_when: {more: project.brainstorm_replies}
+  without:
+    capability: ai.brainstorm
+    go_to: by_hand
+    label: Use the books without AI
+  tip: Ask for objections, other explanations, or what you would need to see to change your mind.
+- id: sources
+  title: Check where the advice comes from
+  text: |
+    **[M1]** and the like are citations from the books. **[P1]** comes from your own sources, if you ticked {ui:Project evidence}.
+
+    Open the sources under the answer and press {ui:Read in Papyrus} on one. Does the book say what the answer says it does?
+
+    Advice without a citation is the model's own.
+  target: brainstorm.guidance
+  help: core.methodology.citations
+- id: decide
+  title: Turn it into a step
+  text: |
+    Pick **one** thing to do and write it down: a comparison to make, a kind of source to look for, a term to define.
+
+    The decision about your method is yours, and you should be able to explain it without mentioning a model.
+  next: end
+- id: by_hand
+  title: Use the books directly
+  text: |
+    In {ui:Brainstorm}, click {ui:Library} → {ui:Open Methodology Library…} In {ui:Documents}, select a book and press {ui:Read}.
+
+    Look for the chapter closest to your problem: finding a question, reviewing literature, choosing a design, or ethics. Note one piece of advice and its page.
+  target: brainstorm.library
+  before_actions: [{type: open_dock, dock_id: research}, {type: select_tab, dock_id: research, tab_index: 2}]
+  done_when: {condition: window_open.methodology_library}
+  help: core.methodology.documents
+- id: end
+  title: Your own books
+  text: |
+    You can add the methods books of your field and tell Papyrus how you work.
+
+    Next: **Make your own methodology profile**.
+  help: core.methodology.profiles

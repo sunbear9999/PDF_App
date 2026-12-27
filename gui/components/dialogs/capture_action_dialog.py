@@ -9,6 +9,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QCheckBox, QDialogButtonBox, QLabel, QVBoxLayout
 
+from core.registries import release_availability as release
+from gui.components.capability_gate import CapabilityGate
 from gui.base import BaseDialog
 
 ACTION_SAVE = "save_card"
@@ -35,7 +37,7 @@ def default_actions(selection, model: str) -> set:
 
 
 class CaptureActionDialog(BaseDialog):
-    def __init__(self, selection, model: str = "", parent=None, theme=None):
+    def __init__(self, selection, model: str = "", parent=None, theme=None, app_context=None):
         super().__init__("Data Select", theme=theme, parent=parent, modal=True, delete_on_close=False)
         self.update_theme(theme or {})
         self.selection = selection
@@ -49,8 +51,8 @@ class CaptureActionDialog(BaseDialog):
             layout.addWidget(thumb)
         self.boxes = {
             ACTION_SAVE: QCheckBox("Save as a chart card on the workspace"),
-            ACTION_APPROXIMATE: QCheckBox(f"Approximate the data with a vision model ({model})" if model
-                                          else "Approximate the data with a vision model"),
+            ACTION_APPROXIMATE: QCheckBox(release.label(release.CHART_DATA, "Approximate the data with a vision model")
+                                          + (f": {model}" if model else "")),
             ACTION_TABLE: QCheckBox("Send the table to the Data Dock"),
         }
         self.boxes[ACTION_SAVE].setToolTip("Keeps the picture as a Chart card with its source and page or time.")
@@ -71,6 +73,9 @@ class CaptureActionDialog(BaseDialog):
             hint.setWordWrap(True)
             hint.setObjectName("CaptureHint")
             layout.addWidget(hint)
+            self.vision_gate = CapabilityGate(app_context, "ai.image_questions", parent=self)
+            layout.addWidget(self.vision_gate.notice)
+            hint.setVisible(self.vision_gate.available)         # the notice says it better, with a link
         text_color = self.theme.get("text_main", "#f3f6fb")
         muted = self.theme.get("text_muted", "#aab4c3")
         self.setStyleSheet(self.styleSheet() + (

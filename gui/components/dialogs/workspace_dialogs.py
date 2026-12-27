@@ -85,6 +85,9 @@ class DeclutterSettingsDialog(QDialog):
         self.cb_enable_ai.setChecked(True)
         self.cb_enable_ai.toggled.connect(self._toggle_slider)
         layout.addWidget(self.cb_enable_ai)
+        from gui.components.capability_gate import CapabilityGate
+        self.meaning_gate = CapabilityGate(getattr(parent, "_ctx", None), "search.meaning", [self.cb_enable_ai], self)
+        layout.addWidget(self.meaning_gate.notice)
         
         # Strength Slider
         self.slider_layout = QVBoxLayout()
@@ -133,7 +136,7 @@ class DeclutterSettingsDialog(QDialog):
 
     def get_settings(self):
         # Returns (use_ai: bool, strength_multiplier: float from 0.0 to 2.0)
-        use_ai = self.cb_enable_ai.isChecked()
+        use_ai = self.cb_enable_ai.isChecked() and self.meaning_gate.available
         # Map 0-100 slider to a 0.0 to 2.0 multiplier
         strength = self.slider.value() / 50.0 
         return use_ai, strength

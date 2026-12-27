@@ -9,7 +9,7 @@ from core.services.notifications.models import OPEN_AI_SETUP, OPEN_MEMORY_SETTIN
 from gui.components.toast_manager import ToastManager
 
 
-def open_settings(app_context, parent=None, focus: str = ""):
+def open_settings(app_context, parent=None, focus: str = "", target: str = ""):
     """Open (or raise) the global Settings dialog, optionally on one tab."""
     from gui.components.dialogs.settings_dialog import GlobalSettingsDialog
     manager = getattr(app_context, "dialog_manager", None)
@@ -20,7 +20,7 @@ def open_settings(app_context, parent=None, focus: str = ""):
         factory=lambda: GlobalSettingsDialog(app_context, parent=parent))
     method = getattr(dialog, f"focus_{focus}", None) if focus else None
     if callable(method):
-        method()
+        method(target) if target else method()
     return dialog
 
 
@@ -34,7 +34,7 @@ def install_toasts(main_window, app_context) -> ToastManager:
         return manager
 
     def settings_action(focus: str):
-        return lambda _payload: open_settings(app_context, main_window, focus)
+        return lambda payload: open_settings(app_context, main_window, focus, str((payload or {}).get("target", "")))
 
     service.register_action(OPEN_AI_SETUP, settings_action("ai_setup"), on_ui=True)
     service.register_action(OPEN_MEMORY_SETTINGS, settings_action("memory"), on_ui=True)

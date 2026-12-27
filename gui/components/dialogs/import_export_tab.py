@@ -400,7 +400,7 @@ class _SecurityWarningDialog(QDialog):
         layout.setSpacing(12)
         layout.setContentsMargins(16, 16, 16, 16)
 
-        warn_lbl = with_icon(QLabel("This pack contains executable content"), "warning")
+        warn_lbl = with_icon(QLabel("This pack can change how Papyrus works"), "warning")
         warn_lbl.setStyleSheet(
             f"color: {warn_color}; font-size: 14px; font-weight: bold;"
         )
@@ -410,7 +410,8 @@ class _SecurityWarningDialog(QDialog):
             CATEGORY_DISPLAY_NAMES.get(c, c) for c in unsafe_cats
         )
         body = QLabel(
-            f"The following categories can execute arbitrary code on your system:\n\n"
+            f"Plugins are programs and run with your rights. Blueprints and steps can change your "
+            f"projects; those that contain program code are left out. This pack has:\n\n"
             f"  {cat_names}\n\n"
             f"Only import packs from sources you trust. Malicious packs could "
             f"compromise your system or data."
@@ -1204,14 +1205,17 @@ class _ImportPanel(QWidget, UnifiedThemedMixin):
         self._pack_service.import_pack(self._current_file, selection, renames)
 
     def _on_imported(self, summary: dict) -> None:
+        left_out = getattr(self._pack_service, "left_out", [])
+        refused = ("\n\nNot imported, because they contain program code:\n"
+                   + "\n".join(f"  • {name}" for name in left_out)) if left_out else ""
         if not summary:
-            QMessageBox.information(self, "Import Complete", "No items were imported.")
+            QMessageBox.information(self, "Import Complete", "No items were imported." + refused)
             return
         lines = [
             f"  • {CATEGORY_DISPLAY_NAMES.get(cat, cat)}: {count} item(s)"
             for cat, count in summary.items()
         ]
-        msg = "Successfully imported:\n" + "\n".join(lines)
+        msg = "Successfully imported:\n" + "\n".join(lines) + refused
         notify(f"Pack imported: {sum(summary.values())} item(s)", "success")
         QMessageBox.information(self, "Import Complete", msg)
 

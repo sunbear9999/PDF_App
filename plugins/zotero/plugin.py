@@ -55,7 +55,8 @@ class Plugin:
     name = "Zotero Integration"
     version = "1.0.0"
     dependencies: list = []
-    requires_internet: bool = False
+    requires_internet: bool = True          # only to add PDFs to a Zotero account; the rest is local
+    network_hosts = ["api.zotero.org", "zotero.org", "amazonaws.com"]
 
     def __init__(self):
         self._db = None
@@ -425,6 +426,7 @@ class Plugin:
             library_id=config.get("pyzotero_library_id", "") if config else "",
             library_type=config.get("pyzotero_library_type", "user") if config else "user",
             api_key=config.get("pyzotero_api_key", "") if config else "",
+            web_allowed=lambda: bool(self._api and self._api.network.is_allowed),
         )
         probe = client.probe()
         if probe.write_capable:

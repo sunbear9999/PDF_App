@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Optional
 
 from core.help.models import TutorialDefinition
+from core.registries import release_availability
 
 
 class TutorialRegistry:
@@ -53,6 +54,10 @@ class TutorialRegistry:
 
     def get(self, tutorial_id: str) -> Optional[TutorialDefinition]:
         return self._tutorials.get(tutorial_id)
+
+    def listed(self) -> list[TutorialDefinition]:
+        """The tutorials to offer: not those of a feature this version does not include."""
+        return [t for t in self._tutorials.values() if release_availability.is_available(t.release)]
 
     def get_by_category(self, category: str) -> list[TutorialDefinition]:
         return [t for t in self._tutorials.values() if t.category == category]

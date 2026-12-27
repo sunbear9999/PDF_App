@@ -1,0 +1,65 @@
+id: core.walkthrough.write_with_quill
+version: 1
+title: Write an essay with citations
+subtitle: The essay writer, called Quill
+category: Writing and sharing
+order: 10
+minutes: 8
+level: intermediate
+context: any_project
+prerequisites: [core.walkthrough.notes_and_highlights]
+outcome: You have a saved text with one citation, and a list of works.
+help: [core.essay.overview, core.citations.overview]
+steps:
+- id: open
+  title: Open the essay writer
+  text: Click {ui:Writing} in the toolbar.
+  target: dock.essays
+  before_actions: [{type: open_dock, dock_id: essays}]
+  done_when: {condition: dock_open.essays}
+- id: start
+  title: Start a text
+  text: |
+    Type a title at the top. {ui:New} starts another essay and saves the one you had.
+
+    **Already have a map?** On the board, right-click a section card and choose *Send Outline to Essay Writer*. You get its claims in order, with their evidence.
+  target: essays.title
+  before_actions: [{type: open_dock, dock_id: essays}]
+  done_when: {type: essays.title}
+- id: paragraph
+  title: Write one paragraph
+  text: |
+    Write three sentences: the point, the evidence for it, and what follows. Leave a gap where the citation goes.
+
+    What you write is saved in the project every few seconds.
+  target: dock.essays
+  before_actions: [{type: open_dock, dock_id: essays}]
+  done_when: {more: project.essay_text}
+- id: cite
+  title: Put in a citation
+  text: |
+    1. In the source, select the passage you rely on.
+    2. Right-click → {ui:Copy In-Text Citation}.
+    3. Paste it into your paragraph.
+  target: dock.source_viewer
+  help: core.citations.overview
+- id: works
+  title: Make the list of works
+  text: |
+    Open {ui:Other Tools} → {ui:Citations}. Choose a style, **check each source's authors, title and year**, and press {ui:Generate Works Cited}.
+
+    Papyrus reads these details from the files, and many files have them wrong.
+  before_actions: [{type: open_dock, dock_id: citations}]
+  done_when: {condition: dock_open.citations}
+  help: core.citations.overview
+- id: save
+  title: Export
+  text: |
+    {ui:Export PDF} makes a PDF on Letter paper. You can go on writing afterwards; the essay stays in the project.
+  target: dock.essays
+  before_actions: [{type: open_dock, dock_id: essays}]
+- id: end
+  title: Before you hand it in
+  text: |
+    Open every citation once more and read the passage. Compare the list of works with your style guide.
+  help: core.integrity

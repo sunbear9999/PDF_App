@@ -11,15 +11,18 @@ from __future__ import annotations
 import os
 from html import escape
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
-    QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout,
+    QFrame, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 from core.events.domains.metadata_events import TagEvent, TagIntent, TagPayload
 from core.events.event_bus import EventBus
+from gui.components.capability_gate import CapabilityGate
 from gui.components.checkable_choice_list import CheckableChoiceList
 
+WIDTH, HEIGHT = 640, 720
 _CATEGORY_LABELS = {
     "document": "Documents", "image": "Images", "audio": "Audio",
     "video": "Video", "data": "Data files (CSV/XLSX)",
@@ -34,7 +37,16 @@ class ProcessingImportDialog(QDialog):
         self._categories = _categories_for(self._ctx, paths or [])
         self.setWindowTitle("Process added sources")
         self.setMinimumWidth(560)
-        root = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        area = QScrollArea(self)                # the stage list is taller than small screens
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        body = QWidget(area)
+        body.setObjectName("ImportPlan")
+        root = QVBoxLayout(body)
+        area.setWidget(body)
+        outer.addWidget(area, 1)
         info = QLabel(
             "Choose what Papyrus may run after import. Everything here runs "
             "locally (deterministic rules or optional small models); generative "
@@ -49,19 +61,23 @@ class ProcessingImportDialog(QDialog):
         self.preview.setWordWrap(True)
         self.preview.setAccessibleName("Processing plan preview")
         root.addWidget(self.preview)
+        # Outside the group above: a switched-off group would switch the link off too.
+        self.setup_gate = CapabilityGate(self._ctx, self._setup_state, parent=self)
+        outer.addWidget(self.setup_gate.notice)
         self.remember = QCheckBox("Remember this preset as the project default")
-        root.addWidget(self.remember)
+        outer.addWidget(self.remember)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
         )
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
-        root.addWidget(buttons)
+        outer.addWidget(buttons)
         self.preset.currentIndexChanged.connect(self._sync_checks)
         self.transcription.currentIndexChanged.connect(self._refresh_preview)
         self.override_group.toggled.connect(self._refresh_preview)
         self._sync_checks()
         self._apply_theme(parent)
+        self.resize(WIDTH, HEIGHT)
 
     def _build_tag_options(self) -> QGroupBox:
         group = QGroupBox("Add with tags")
@@ -87,7 +103,7 @@ class ProcessingImportDialog(QDialog):
         self.new_tag_color_button = QPushButton("Color")
         self.new_tag_color_button.clicked.connect(self._pick_new_tag_color)
         self._style_new_tag_color()
-        add_button = QPushButton("Create & Select")
+        add_button = QPushButton("Create && Select")
         add_button.clicked.connect(self._create_import_tag)
         create_row.addWidget(self.new_tag_name, 1)
         create_row.addWidget(self.new_tag_color_button)
@@ -167,20 +183,30 @@ class ProcessingImportDialog(QDialog):
         group.setCheckable(True)
         group.setChecked(False)
         layout = QVBoxLayout(group)
-        self.checks = {}
+        self.checks, self.gates = {}, {}
         registry = getattr(self._ctx, "intelligence_stage_registry", None)
         specs = [spec for spec in (registry.all() if registry else [])
                  if any(c in spec.source_categories for c in self._categories)]
         if not specs:
             layout.addWidget(QLabel("Stage list unavailable (no stage registry)."))
         for spec in specs:
-            text = " — ".join(filter(None, [spec.display_label, spec.description]))
-            check = QCheckBox(f"{text}  ·  {spec.cost_hint}" if spec.cost_hint else text)
+            text = f"{spec.display_label}  ·  {spec.cost_hint}" if spec.cost_hint else spec.display_label
+            check = QCheckBox(text.replace("&", "&&"))      # a single one would underline the next letter
+            about = QLabel(spec.description)
+            about.setWordWrap(True)
+            about.setIndent(24)
+            about.setEnabled(False)             # quieter than the choice itself
             check.setProperty("stage_id", spec.id)
+            check.setProperty("stage_label", spec.display_label)
             check.setToolTip(spec.description)
             check.toggled.connect(self._refresh_preview)
             layout.addWidget(check)
+            layout.addWidget(about)
             self.checks[spec.id] = check
+            gate = CapabilityGate(self._ctx, "stage." + spec.id, [check], self, on_change=self._sync_checks,
+                                  improvements=True)
+            layout.addWidget(gate.notice)
+            self.gates[spec.id] = gate
         self.override_group = group
         return group
 
@@ -197,7 +223,7 @@ class ProcessingImportDialog(QDialog):
             "accent": "#b366ff",
         }
         self.setStyleSheet(f"""
-            QDialog {{
+            QDialog, QWidget#ImportPlan {{
                 background-color: {theme['bg_main']};
                 color: {theme['text_main']};
             }}
@@ -266,11 +292,35 @@ class ProcessingImportDialog(QDialog):
             for stage in self._plans.preview(selection, category).runnable
         }
 
+    def _waiting(self, stages):
+        """Stages of a plan that cannot run until something is installed."""
+        return [stage for stage in stages if stage in self.gates and not self.gates[stage].available]
+
+    def _setup_state(self):
+        """What the current choices need that is not there, in one sentence."""
+        service = getattr(self._ctx, "capability_service", None)
+        if service is None or not self._plans or not hasattr(self, "remember"):
+            return None
+        waiting = self._waiting(self._planned())
+        needed = ["stage." + stage for stage in waiting]
+        labels = [self.checks[stage].property("stage_label") for stage in waiting]
+        if self.transcription.currentData() == "always" and {"audio", "video"} & set(self._categories):
+            if not service.available("source.transcription"):
+                needed.append("source.transcription")
+                labels.append("Transcription")
+        return service.together(needed, f"Part of this plan ({', '.join(labels)})") if needed else None
+
+    def _planned(self):
+        return list(dict.fromkeys(
+            item.stage for category in self._categories
+            for item in self._plans.preview(self.selection(), category).items if item.selected))
+
     def _sync_checks(self):
         enabled = self._preset_stages(self.preset.currentData())
+        waiting = self._waiting(self.checks)
         for stage_id, check in self.checks.items():
             check.blockSignals(True)
-            check.setChecked(stage_id in enabled)
+            check.setChecked(stage_id in enabled and stage_id not in waiting)
             check.blockSignals(False)
         self._refresh_preview()
 
@@ -281,18 +331,24 @@ class ProcessingImportDialog(QDialog):
         parts = []
         for category in self._categories:
             plan = self._plans.preview(self.selection(), category)
+            waiting = self._waiting([i.stage for i in plan.items])
             stages = [f"{escape(i.label)} <i>({escape(i.reason)})</i>"
-                      for i in plan.items if i.selected]
+                      for i in plan.items if i.selected and i.stage not in waiting]
             name = _CATEGORY_LABELS.get(category, category.title())
             parts.append(f"<b>{escape(name)}:</b> " + (", ".join(stages) or "nothing"))
         self.preview.setText("Will run — " + "<br>".join(parts))
+        if hasattr(self, "setup_gate"):
+            self.setup_gate.refresh()
 
     def selection(self):
         preset = self.preset.currentData()
         defaults = self._preset_stages(preset)
         overrides = {}
         if self.override_group.isChecked():
+            waiting = self._waiting(self.checks)
             for stage_id, check in self.checks.items():
+                if stage_id in waiting:         # not a choice of the user: the preset still decides
+                    continue
                 value = check.isChecked()
                 if value != (stage_id in defaults):
                     overrides[stage_id] = value

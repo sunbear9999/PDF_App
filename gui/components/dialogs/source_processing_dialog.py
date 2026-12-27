@@ -1,7 +1,7 @@
 """Live source plan, local processing commands and model readiness."""
 import uuid
 from PySide6.QtCore import QTimer, Qt, QSignalBlocker
-from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QToolBar, QSplitter, QScrollArea, QWidget
+from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QToolBar, QSplitter, QScrollArea, QWidget, QPushButton
 from core.models.intelligence_models import ProcessingMode
 from core.events.domains.workflow_events import WorkflowIntent, WorkflowEvent, WorkflowPayload
 from core.events.domains.intelligence_events import IntelligenceEvent, ProcessingStatePayload
@@ -11,6 +11,8 @@ from gui.components.artifact_tasks import ArtifactTaskRunner
 from gui.components.artifact_actions import bind_artifact_action
 from gui.components.processing_stage_table import ProcessingStageTable
 from gui.components.model_dependency_card import ModelDependencyCard
+from gui.components.capability_gate import open_ai_setup
+from gui.icons import with_icon
 
 REFRESH_DELAY_MS = 200
 
@@ -54,6 +56,8 @@ class SourceProcessingDialog(QDialog):
             self._connect(bus.intelligence_state_changed, self._invalidated, queued=True)
             self._connect(bus.workflow_state_changed, self._workflow, queued=True)
             self._connect(bus.project_clearing_started, self._project_closed)
+        if capabilities := getattr(app_context, "capability_service", None):
+            self._connect(capabilities.changed, self._invalidated)
         self.reload()
 
     def _connect(self, signal, slot, queued=False):
@@ -171,7 +175,7 @@ class SourceProcessingDialog(QDialog):
             button.setEnabled(name == "guide" or (name == "cancel" and bool(self._job)) or
                               (name != "cancel" and bool(self.data.get("source_id")) and not self._job and not model_busy and (not self._dirty or name == "save_plan")))
         self.buttons["discard_plan"].setEnabled(self._dirty and not self._job and not model_busy)
-        if (self.table.rows.get(self.table.current_stage()) or {}).get("readiness") == "unavailable":
+        if (self.table.rows.get(self.table.current_stage()) or {}).get("readiness") in {"unavailable", "blocked_model"}:
             self.buttons["run_selected"].setEnabled(False)
             self.buttons["force_selected"].setEnabled(False)
 
@@ -263,6 +267,11 @@ class SourceProcessingDialog(QDialog):
             label.setWordWrap(True)
             label.setTextFormat(Qt.TextFormat.PlainText)
             layout.addWidget(label)
+        if row.get("setup_target") or row.get("setup_topic"):
+            link = with_icon(QPushButton("Set up in AI Setup" if row["readiness"] == "blocked_model"
+                                         else "See options in AI Setup", body), "settings")
+            link.clicked.connect(lambda *_, target=row.get("setup_target", ""): open_ai_setup(self.ctx, target, self))
+            layout.addWidget(link, 0, Qt.AlignmentFlag.AlignLeft)
         catalog = {entry["id"]: entry for entry in self.data.get("models") or []}
         for key in row.get("model_dependencies") or []:
             if key in catalog:

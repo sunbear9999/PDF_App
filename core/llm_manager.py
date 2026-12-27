@@ -433,9 +433,6 @@ class OllamaProvider:
     """Talks to a local Ollama HTTP server."""
 
     EMBEDDING_MODEL = "nomic-embed-text"
-    # Shown only when the Ollama server cannot be reached to list real models;
-    # kept as a named default rather than inline literals (rules.md 2.13/16.3).
-    FALLBACK_MODEL_SUGGESTIONS = ["qwen2.5:7b", "llama3", "mistral"]
 
     def __init__(self, api_base: str = ""):
         self.api_base = api_base or f"{ollama_base_url()}/api"
@@ -641,16 +638,14 @@ class OllamaProvider:
         try:
             response = requests.get(f"{self.api_base}/tags", timeout=3)
             if response.status_code == 200:
-                models = [
+                return [
                     m["name"] for m in response.json().get("models", [])
                     if m["name"] != self.EMBEDDING_MODEL
                     and not m["name"].startswith(f"{self.EMBEDDING_MODEL}:")
                 ]
-                if models:
-                    return models
         except Exception as exc:
             print(f"[OllamaProvider] Error fetching models: {exc}")
-        return list(self.FALLBACK_MODEL_SUGGESTIONS)
+        return []                       # never a suggestion: callers take these as installed
 
     def preload_model(self, model_name: str) -> None:
         if not model_name:

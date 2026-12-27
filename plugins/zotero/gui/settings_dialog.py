@@ -210,6 +210,7 @@ class ZoteroSettingsDialog(QDialog):
             library_id=self.library_id.text().strip(),
             library_type=self.library_type.currentData() or "user",
             api_key=self.api_key.text().strip(),
+            web_allowed=lambda: self._api.network.is_allowed,
         )
         self._probe_result = client.probe()
         db_status = "available" if self._db and self._db.is_available() else "not found"

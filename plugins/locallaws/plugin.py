@@ -14,6 +14,7 @@ class Plugin:
     version = "1.2.0"
     dependencies: list = []
     requires_internet: bool = True
+    network_hosts = ["courtlistener.com", "huggingface.co", "extensions.duckdb.org"]
 
     def __init__(self):
         self._api: Optional["PapyrusAPI"] = None

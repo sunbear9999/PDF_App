@@ -34,6 +34,14 @@ class BaseTab(QWidget):
         # Subclasses register built-ins; plugins register via extension_registry.
         self._context_contributors: list = []
 
+    def gate_run(self, source, controls):
+        """Switch off what starts a run while something is missing; saved results stay readable.
+
+        Returns the notice to place beside the controls (see gui/components/capability_gate)."""
+        from gui.components.capability_gate import CapabilityGate
+        self.run_gate = CapabilityGate(self.app_context, source, controls, self)
+        return self.run_gate.notice
+
     # ------------------------------------------------------------------
     # Context contributor API
     # ------------------------------------------------------------------

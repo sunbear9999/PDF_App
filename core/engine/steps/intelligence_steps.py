@@ -333,7 +333,10 @@ class CitationValidateStep(BaseStep):
             sentence = parts[index].strip()
             if len(sentence) < 20:
                 continue
-            score, match = cls._best_match(sentence, blocks)
+            cited = set(re.findall(r"\bS\d+\b", sentence))        # the passage the model names, if it fits
+            score, match = cls._best_match(sentence, [block for block in blocks if block.get("label") in cited])
+            if not match or score < MIN_CITATION_MATCH_SCORE:
+                score, match = cls._best_match(sentence, blocks)
             if not match or score < MIN_CITATION_MATCH_SCORE:
                 unsupported.append(sentence)
                 continue

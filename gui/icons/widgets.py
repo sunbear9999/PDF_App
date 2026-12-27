@@ -83,14 +83,19 @@ def set_help_markdown(browser: Any, text: str) -> None:
     size = browser.fontMetrics().height()
     tint = browser.palette().color(browser.foregroundRole())
 
+    used = {}
+
     def picture(match: re.Match) -> str:
         name = resolve(match.group(1))
         if not name:
             return ""
-        image = engine.pixmap(name, size, tint)
-        document.addResource(QTextDocument.ResourceType.ImageResource, QUrl(f"papyrus-icon:{name}"), image)
+        used[name] = engine.pixmap(name, size, tint)
         return f"![{name}](papyrus-icon:{name})"
-    browser.setMarkdown(HELP_ICON.sub(picture, text))
+    from core.help.markup import show_labels
+    browser.setMarkdown(HELP_ICON.sub(picture, show_labels(text)))
+    for name, image in used.items():            # loading a text forgets the pictures of the one before
+        document.addResource(QTextDocument.ResourceType.ImageResource, QUrl(f"papyrus-icon:{name}"), image)
+    document.markContentsDirty(0, document.characterCount())
 
 
 def _text(target: Any) -> str:

@@ -7,6 +7,9 @@ from typing import Any, Optional
 from .base import BasePayload
 
 
+PIPER_PROGRAM = "__piper__"      # voice_id that means the speech program itself
+
+
 class AISetupIntent(Enum):
     INSTALL_BACKEND = auto()
     UNINSTALL_BACKEND = auto()

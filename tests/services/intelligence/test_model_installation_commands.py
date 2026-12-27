@@ -21,7 +21,7 @@ def test_cancel_running_package_command_terminates_subprocess():
     assert started.wait(2)
     stop.set()
     worker.join(2)
-    assert not worker.is_alive() and result == [{"ok": False, "error": "Cancelled"}]
+    assert not worker.is_alive() and result == [{"ok": False, "cancelled": True, "error": "Cancelled"}]
 
 
 def test_precancelled_package_command_does_not_spawn(monkeypatch):

@@ -16,7 +16,9 @@ from PySide6.QtCore import QObject, QPointF
 
 from core.models.ontology_model import EntityType as E
 from core.models.ontology_model import RelationType as R
+from core.registries import release_availability as release
 from core.services.knowledge import workspace_ai_results as results
+from gui.components.capability_gate import gate_menu_action
 from gui.icons import with_spec
 from gui.utils.window_fit import fit_to_screen
 
@@ -147,16 +149,13 @@ def build_menu(view, parent_widget):
     """The 🤖 menu: the registered generative tools, each saying what it sends and returns."""
     from PySide6.QtWidgets import QMenu
     from core.events.domains.workspace_events import WorkspaceEvent, WorkspaceEventPayload
-    menu = QMenu("Generative AI tools", parent_widget)
+    menu = QMenu(release.label(release.BOARD_AI, "Generative AI tools"), parent_widget)
     menu.setToolTipsVisible(True)
     WorkspaceAITools.for_view(view)
-    llm = view._llm() if hasattr(view, "_llm") else None
     registry = getattr(view._ctx, "workspace_ai_tools_registry", None)
-    if not (llm and getattr(llm, "ai_enabled", False)) or registry is None:
-        action = menu.addAction("Local AI is not set up (AI Setup)")
-        action.setEnabled(False)
+    if registry is None:
         return menu
-    header = menu.addAction("These tools use a local generative model. Check every result.")
+    header = menu.addAction(release.label(release.BOARD_AI, "Generative AI tools") + ": check every result.")
     header.setEnabled(False)
     menu.addSeparator()
     bus = getattr(view._ctx, "bus", None) or getattr(view, "bus", None)
@@ -167,4 +166,5 @@ def build_menu(view, parent_widget):
             WorkspaceEvent.RUN_AI_TOOL, WorkspaceEventPayload(
                 tool_id=t, workspace_id=view.current_workspace_id,
                 selected_ids=[n.node_id for n in view._selected_nodes()])))
+        gate_menu_action(menu, view._ctx, "ai.workspace_tools", action)
     return menu

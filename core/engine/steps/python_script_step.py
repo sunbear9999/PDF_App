@@ -14,7 +14,7 @@ class PythonScriptStep(BaseStep):
     step_type = "PYTHON_SCRIPT"
     label = "Python Script"
     category = "Transform"
-    description = "Run a constrained local transform script."
+    description = "Run a Python script. It is not sandboxed: it has the user's own rights."
     input_schema = {
         "script": {"type": "string", "label": "Python Script", "required": True},
     }
