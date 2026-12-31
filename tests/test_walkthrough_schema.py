@@ -15,6 +15,7 @@ KNOWN_WALKTHROUGH_TARGETS = {
     "toolbar.research_btn",
     "toolbar.workspace_btn",
     "toolbar.essays_btn",
+    "toolbar.intelligence_btn",
     "toolbar.other_tools_btn",
     "dock.research",
     "dock.notes",

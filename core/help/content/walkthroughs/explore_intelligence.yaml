@@ -22,7 +22,7 @@ steps:
 - id: open
   title: Open the dock
   text: |
-    Open {ui:Other Tools} → {ui:Intelligence}.
+    Click {ui:Intelligence} on the top toolbar.
 
     At the top you choose one source or the whole project. While you read, the dock can follow the open source.
   target: intelligence.scope

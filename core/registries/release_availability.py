@@ -13,7 +13,6 @@ ON, BETA, OFF = "on", "beta", "hidden"
 
 RESEARCH_AGENT = "research_agent"
 ANALYSIS_MODE = "analysis_mode"
-WEB_COMPANION = "web_companion"
 BIAS_LAB = "bias_lab"
 BLUEPRINT_TOOLS = "blueprint_tools"     # Blueprint Editor, Custom Tools and Extract Claims
 BOARD_AI = "board_ai"                   # Draft Outline, Find Weakpoints, Suggest Groups
@@ -23,7 +22,6 @@ CHART_DATA = "chart_data"               # a vision model reads the values of a c
 RELEASE: Dict[str, str] = {
     RESEARCH_AGENT: OFF,
     ANALYSIS_MODE: OFF,             # shown only after its reliability test, by the owner's decision
-    WEB_COMPANION: OFF,
     BIAS_LAB: OFF,                  # its scores have not been checked against anything
     BLUEPRINT_TOOLS: OFF,           # may run scripts; Extract Claims never gets to show its list
     BOARD_AI: BETA,

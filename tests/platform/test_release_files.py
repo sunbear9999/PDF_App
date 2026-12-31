@@ -23,14 +23,14 @@ def test_every_requirement_has_licence_information(tmp_path):
     packages = make_notices.write(str(tmp_path / "notices.txt"))
     text = (tmp_path / "notices.txt").read_text(encoding="utf-8")
     assert {"pyside6", "pymupdf", "chromadb"} <= set(packages)
-    assert "GNU LESSER GENERAL PUBLIC LICENSE" in text and "OpenDeck 2.1.3 by Chris Glaske: AGPL-3.0" in text
+    assert "GNU LESSER GENERAL PUBLIC LICENSE" in text and "GNU AFFERO GENERAL PUBLIC LICENSE" in text
 
 
 def test_notices_hold_the_full_text_of_everything_else():
     text = (ROOT / "THIRD_PARTY_NOTICES.txt").read_text(encoding="utf-8")
     for heading, path in make_notices.OTHER_TEXTS.items():
         assert heading in text and (ROOT / path).read_text(encoding="utf-8").strip() in text, heading
-    for part in ("Copyright (c) 2017-2024, Slab", "Copyright (c) Tailwind Labs", "Copyright (c) Meta Platforms", "Fonticons",
+    for part in ("Copyright (c) 2017-2024, Slab",
                  "Princeton University", "Reserved Font Name", "Kevin Atkinson", "fast-diff 1.3.0", "parchment 3.0.0"):
         assert part in text, part
     for line in make_notices.data_lines():
@@ -101,7 +101,7 @@ def test_exe_details_and_icon(tmp_path):
 
 def test_no_code_turns_certificate_checks_off():
     risky = re.compile(r"_create_unverified_context|verify\s*=\s*False|CERT_NONE")
-    for folder in ("core", "gui", "plugins", "web/server", "release"):
+    for folder in ("core", "gui", "plugins", "release"):
         for path in (ROOT / folder).rglob("*.py"):
             assert not risky.search(path.read_text(encoding="utf-8")), path
 

@@ -19,7 +19,7 @@ from core.utils import app_paths
 from core.version import __version__
 
 PACKAGES = ("PySide6", "PyMuPDF", "chromadb", "onnxruntime", "tokenizers", "faster-whisper", "ctranslate2",
-            "fastapi", "duckdb", "pyarrow", "numpy")
+            "duckdb", "pyarrow", "numpy")
 SAFE_TAGS = ("Startup", "System", "SelfCheck", "PluginLoader", "UiStallMonitor")
 SAFE_ERRORS = ("ImportError", "ModuleNotFoundError", "PermissionError", "FileNotFoundError", "OSError",
                "MemoryError")                       # their messages name files and modules; both are cleaned

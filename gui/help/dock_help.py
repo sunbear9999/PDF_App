@@ -10,7 +10,7 @@ from core.events.domains.help_events import HelpIntent, HelpPayload
 from gui.icons import with_icon
 
 DOCK_TOPICS = {
-    "research": "core.chat.overview", "slides": "core.slides.overview", "data_dock": "core.data.overview",
+    "research": "core.chat.overview", "data_dock": "core.data.overview",
     "workspaces": "core.workspace.overview", "notes": "core.notes.overview", "intelligence": "core.intelligence.overview",
     "dicts": "core.dictionary.overview", "essays": "core.essay.overview", "citations": "core.citations.overview",
     "ocrs": "core.ocr.overview", "audios": "core.tts.overview", "scratchpads": "core.notes.scratchpads",

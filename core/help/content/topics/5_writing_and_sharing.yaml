@@ -86,41 +86,6 @@
 
     The Reading list's **Add to To find** appends a line per work ({icon:todo} author, year, title, DOI, where it was cited) to a scratchpad called “To find”, creating it the first time. Papyrus only adds lines and skips a work that is already listed, so your own notes and edits stay as they are, even if the pad is open while lines arrive.
 
-- id: core.slides.overview
-  title: Making slides
-  summary: Make, present and export a slideshow without internet.
-  category: Writing and Sharing
-  subcategory: Slides
-  level: beginner
-  keywords: [slides, slideshow, presentation, opendeck, deck, powerpoint, present, html]
-  related_topics: [core.slides.offline, core.essay.overview]
-  tutorial_ids: [core.walkthrough.present_with_opendeck]
-  body: |
-    Open {ui:Slideshow Maker} from the toolbar. It is OpenDeck, which is included in Papyrus.
-
-    1. Start a presentation, or open one you made before.
-    2. Click text on a slide to edit it. Drag slides on the left to change their order.
-    3. **Present Now** shows it full screen.
-    4. **Download HTML** makes one file that plays in any browser. **Export .odeck** makes a copy you can edit later or move to another computer.
-
-    There is no PDF or PowerPoint export yet.
-
-    **Decks are not part of a project.** Export the `.odeck` file and keep it with the project's backup.
-
-- id: core.slides.offline
-  title: Slideshow Maker offline
-  summary: Slides are made, saved and exported on your computer.
-  category: Writing and Sharing
-  subcategory: Slides
-  level: advanced
-  keywords: [slides, slideshow, presentation, opendeck, offline, export, odeck]
-  body: |
-    The Slideshow Maker is OpenDeck, which is included in Papyrus with its fonts and icons. Making, editing, saving, presenting and exporting slides needs no internet connection.
-
-    - **Where decks are kept:** on this computer, in your Papyrus data folder. They are not part of a project. Export a deck as **.odeck** to keep a copy or move it.
-    - **Exported HTML** holds its own fonts and icons, so it looks the same without a connection. Pictures that you linked from the web still need one.
-    - **Web links** open in your browser.
-
 - id: core.packs.overview
   title: Sharing templates and settings (PPacks)
   summary: A .ppack file carries blueprints, prompts, templates, themes and methodology profiles, not your research.

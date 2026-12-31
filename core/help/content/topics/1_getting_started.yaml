@@ -13,7 +13,7 @@
   body: |
     Papyrus is a research workspace. You collect sources in a project, read and annotate them, find evidence, connect it into arguments, and write.
 
-    **Most of it works without any AI model:** reading, highlighting, notes, tags, searching by words, citations, timelines, the workspace, essays and slides.
+    **Most of it works without any AI model:** reading, highlighting, notes, tags, searching by words, citations, timelines, the workspace and essays.
 
     You can add more, one piece at a time: search by meaning, better recognition of names, text from scans, text from recordings, or a chat model that runs on your computer. [What each kind does](topic:core.setup.kinds_of_processing)
 
@@ -22,11 +22,10 @@
     | To do this | Open |
     |---|---|
     | Read and highlight | The **Source Viewer** in the middle |
-    | See what a source mentions, claims and cites | {ui:Other Tools} → {ui:Intelligence} |
+    | See what a source mentions, claims and cites | {ui:Intelligence} |
     | Connect claims and evidence | {ui:Workspace} |
     | Search, chat and brainstorm | {ui:Research Assistant} |
     | Write | {ui:Writing} |
-    | Make slides | {ui:Slideshow Maker} |
     | Keep track of what to do | {ui:Other Tools} → {ui:To-do} |
 
     ## What stays yours
@@ -184,7 +183,7 @@
     1. **Make a project:** {icon:folder} **Project** → {ui:New Project...}.
     2. **Add a source** you know well: {ui:Add PDF} in the source list, or drop files on it. Keep the suggested steps and start.
     3. **Read and mark** three passages that matter: select text, right-click, {ui:Highlight...}.
-    4. **Look at what was found:** {ui:Other Tools} → {ui:Intelligence}. Open one item and jump to where it is in the text.
+    4. **Look at what was found:** {ui:Intelligence}. Open one item and jump to where it is in the text.
     5. **Write down one claim** in the {ui:Workspace} and use {ui:Find Evidence} on it.
     6. **Keep your question in view:** {ui:Other Tools} → {ui:To-do}.
 

@@ -40,14 +40,6 @@ psutil==7.2.2
 requests==2.34.2
 pydantic==2.13.4
 
-# --- Web companion ---
-fastapi==0.138.0
-starlette==1.1.0
-uvicorn==0.48.0
-websockets==16.0
-python-multipart==0.0.32
-qrcode[pil]==8.2
-
 # --- Plugins (Local Laws, Zotero) ---
 duckdb==1.5.4
 pyarrow==24.0.0

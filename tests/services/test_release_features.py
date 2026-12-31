@@ -10,7 +10,7 @@ from core.registries import release_availability as release
 from core.services.packs.pack_service import PackService
 from core.services.packs.script_guard import carries_code
 
-HIDDEN = {release.RESEARCH_AGENT, release.ANALYSIS_MODE, release.WEB_COMPANION, release.BIAS_LAB, release.BLUEPRINT_TOOLS}
+HIDDEN = {release.RESEARCH_AGENT, release.ANALYSIS_MODE, release.BIAS_LAB, release.BLUEPRINT_TOOLS}
 BETA = {release.BOARD_AI, release.METHODS_GUIDANCE, release.CHART_DATA}
 SCRIPT = {"step_id": "run", "step_type": "PYTHON_SCRIPT", "inputs": {"script": "result = 1"}}
 QUERY = {"step_id": "ask", "step_type": "LLM_QUERY", "inputs": {"query": "{user_input}"}}

@@ -6,7 +6,6 @@
   ["transcribe", "speech to text", "Whisper", "interview", "recording"],
   ["semantic search", "search by meaning", "embedding", "vector", "RAG"],
   ["reference", "bibliography", "citation", "works cited"],
-  ["presentation", "slides", "slideshow", "PowerPoint", "OpenDeck"],
   ["essay", "write", "draft", "Quill", "paper"],
   ["mind map", "canvas", "board", "workspace", "argument map"],
   ["annotation", "highlight", "note", "comment"],

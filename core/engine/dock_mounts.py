@@ -39,9 +39,6 @@ ENTITY_DISCOVERY_TOOLBAR      = "entity_discovery:toolbar"
 OCR_TOOLBAR                   = "ocr_dock:toolbar"
 OCR_CONTEXT_MENU_RESULT       = "ocr_dock:context_menu:result"
 
-# ── Slideshow Dock ────────────────────────────────────────────────────
-SLIDESHOW_TOOLBAR             = "slideshow_dock:toolbar"
-
 # ── Citation Dock ─────────────────────────────────────────────────────
 CITATION_CONTEXT_MENU_ENTRY   = "citation_dock:context_menu:entry"
 CITATION_TOOLBAR              = "citation_dock:toolbar"

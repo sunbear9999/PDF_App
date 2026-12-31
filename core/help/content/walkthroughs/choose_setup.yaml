@@ -12,7 +12,7 @@ steps:
 - id: none_needed
   title: What works with nothing installed
   text: |
-    Reading, highlights, notes, the board, argument maps, essays, slides, search by words and rule-based extraction work now. Many people need nothing more.
+    Reading, highlights, notes, the board, argument maps, essays, search by words and rule-based extraction work now. Many people need nothing more.
 
     You can stop here and come back when you miss something.
   help: core.papyrus.overview

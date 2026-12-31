@@ -11,7 +11,7 @@ import main
 
 SHOTS = sys.argv[1] if len(sys.argv) > 1 else ""
 SIZES = ((960, 493), (1280, 720))
-WEB_PAGES = ("slides", "essays")                   # need a web engine; their Qt parts are ordinary rows
+WEB_PAGES = ("essays",)  # needs a web engine
 DIALOGS = ("open_about", "open_diagnostics")
 sys.argv = sys.argv[:1]
 problems = []
@@ -51,7 +51,14 @@ def check(app, window):
         for dock_id in window.dock_manager.registry:
             if dock_id in WEB_PAGES:
                 continue
-            dock = window.dock_manager.spawn(dock_id)
+            if dock_id == "intelligence":
+                button = window.top_toolbar.btn_intelligence
+                assert button.isVisible() and not button.visibleRegion().isEmpty()
+                assert all(a.text() != "Intelligence" for a in window.top_toolbar.btn_other_tools.menu().actions())
+                button.click()
+                dock, = window.dock_manager.get_instances(dock_id)
+            else:
+                dock = window.dock_manager.spawn(dock_id)
             pump(app, .25)
             problems.extend(f"{width}: {dock_id} ({dock.width()} wide): {item}" for item in cut(dock))
             if SHOTS:

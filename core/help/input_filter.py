@@ -5,7 +5,7 @@ Hears clicks and keys on one control and everything inside it.
 
 It never listens to the whole application: a Python filter there is called for every object in
 Papyrus, also for those a web page is still building, and PySide then crashes. It happened when
-the essay writer or the slides opened while a step waited for a click or for typing.
+the essay writer opened while a step waited for a click or for typing.
 Qt core only (duck-typed widgets).
 """
 from __future__ import annotations

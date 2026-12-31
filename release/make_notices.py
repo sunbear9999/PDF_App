@@ -38,14 +38,9 @@ Qt 6 (through PySide6): LGPL-3.0. Papyrus uses the unmodified Qt libraries as se
 Qt WebEngine: contains Chromium (BSD and other licences). Credits: https://doc.qt.io/qt-6/qtwebengine-licensing.html
 FFmpeg: LGPL-2.1 or later in Qt Multimedia; the copy in PyAV also holds x264 and x265, which makes it
   GPL-2.0 or later. Source: https://ffmpeg.org/, https://www.videolan.org/developers/x264.html, https://x265.org/
-OpenDeck 2.1.3 by Chris Glaske: AGPL-3.0. Source: https://github.com/chrisglaske/opendeck
-  Changed for Papyrus; assets/opendeck/MODIFICATIONS.md lists every change with its date. Licence: assets/opendeck/LICENSE
-  It includes Tailwind CSS 3.4.1 (MIT), Font Awesome Free 6.4.0 (icons CC BY 4.0, fonts OFL 1.1, code MIT; by
-  @fontawesome, https://fontawesome.com) and the fonts Inter, Roboto, Playfair Display, Space Grotesk and Space Mono (OFL 1.1).
 Quill 2.0.2, unchanged: BSD-3-Clause. It contains parchment, quill-delta, lodash, eventemitter3 and fast-diff.
 Lucide icons: ISC, with parts from Feather (MIT).
 Inter font for the program window: SIL Open Font License 1.1.
-Web companion: React, React DOM and Scheduler (MIT); PDF.js (Apache-2.0, Mozilla Foundation).
 English spelling dictionary: from the Chromium project, made from SCOWL by Kevin Atkinson.
 English dictionary: Open English WordNet 2026, CC BY 4.0, derived from Princeton WordNet; converted for Papyrus.
 Journal and retraction data: OpenAlex, DOAJ and Retraction Watch (Crossref), each CC0 1.0; selections made for Papyrus.
@@ -54,19 +49,11 @@ The full texts follow after the Python packages.
 """
 # Shown in full: heading -> file in the repository.
 OTHER_TEXTS = {
-    "OpenDeck: changes made for Papyrus": "assets/opendeck/MODIFICATIONS.md",
-    "OpenDeck (and Papyrus): GNU Affero General Public License 3.0": "assets/opendeck/LICENSE",
-    "Tailwind CSS": "release/licenses/Tailwind-CSS.txt",
-    "Font Awesome Free": "assets/opendeck/vendor/fontawesome/LICENSE.txt",
-    **{f"{name} font": f"assets/opendeck/vendor/fonts/{folder}/LICENSE.txt" for name, folder in (
-        ("Inter", "inter"), ("Roboto", "roboto"), ("Playfair Display", "playfair-display"),
-        ("Space Grotesk", "space-grotesk"), ("Space Mono", "space-mono"))},
+    "Papyrus: GNU Affero General Public License 3.0": "LICENSE",
     "Inter font (program window)": "assets/fonts/inter/LICENSE.txt",
     "Quill": "assets/quill/LICENSE.txt",
     "Packages inside Quill": "assets/quill/quill.js.LICENSE.txt",
     "Lucide icons": "assets/icons/lucide/LICENSE",
-    "React, React DOM, Scheduler": "release/licenses/React.txt",
-    "PDF.js": "release/licenses/Apache-2.0.txt",
     "English spelling dictionary": "qtwebengine_dictionaries/en-US-LICENSE.txt",
     "English dictionary": "assets/dictionary/LICENSE.txt",
     "Journal and retraction data": "assets/journal_data/README.txt",

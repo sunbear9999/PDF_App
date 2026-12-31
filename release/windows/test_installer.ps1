@@ -48,7 +48,7 @@ foreach ($name in "openalex_journals.sqlite", "doaj_journals.sqlite", "retractio
 $old = @(Get-ChildItem "$app" -Recurse -Include "metrics.db", "default_english.json")
 Assert ($old.Count -eq 0) "the withdrawn journal and dictionary files are not installed"
 
-# The self-check runs with the network closed for Papyrus: journal data and slides must work offline.
+# The self-check runs with the network closed for Papyrus: journal data must work offline.
 $rules = @()
 try {
     foreach ($exe in @(Get-ChildItem "$app" -Recurse -Include "Papyrus.exe", "QtWebEngineProcess.exe")) {

@@ -32,7 +32,7 @@ from tests import capability_helpers as setups
 APP = QApplication.instance() or QApplication([])
 CORE = {"find_your_way", "first_project", "choose_setup", "notes_and_highlights", "explore_intelligence", "find_evidence",
         "connect_evidence", "argument_map", "methodology_brainstorm"}
-HIGH = {"methodology_profile", "share_ppack", "write_with_quill", "present_with_opendeck", "search_sources",
+HIGH = {"methodology_profile", "share_ppack", "write_with_quill", "search_sources",
         "chat_citations", "back_up_project"}
 NAMES = sorted(CORE | HIGH)
 NEEDS_MODEL = {"methodology_brainstorm", "chat_citations", "search_sources"}

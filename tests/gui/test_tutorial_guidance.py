@@ -97,7 +97,8 @@ def test_guidance_targets_describe_toolbar_and_menu_openers_and_tabs():
     from types import SimpleNamespace
     from gui.help.guidance_targets import install_guidance
     registry = UITargetRegistry()
-    dm = SimpleNamespace(registry={"research": SimpleNamespace(menu_name="Research Assistant"),
+    dm = SimpleNamespace(registry={"notes": SimpleNamespace(menu_name="Notes List"),
+                                   "research": SimpleNamespace(menu_name="Research Assistant"),
                                    "intelligence": SimpleNamespace(menu_name="Intelligence")},
                          get_inner_widgets=lambda _d: [], get_instances=lambda _d: [])
     spec = SimpleNamespace(id="reading_list", label="Reading list", icon="books")
@@ -106,7 +107,9 @@ def test_guidance_targets_describe_toolbar_and_menu_openers_and_tabs():
     research = registry.guide_for({"type": "open_dock", "dock_id": "research"})
     assert research["target_id"] == "toolbar.research_btn" and "Research Assistant" in research["text"]
     intel = registry.guide_for({"type": "open_dock", "dock_id": "intelligence"})
-    assert intel["target_id"] == "toolbar.other_tools_btn" and "**Intelligence**" in intel["text"]
+    assert intel["target_id"] == "toolbar.intelligence_btn" and "**Intelligence**" in intel["text"]
+    notes = registry.guide_for({"type": "open_dock", "dock_id": "notes"})
+    assert notes["target_id"] == "toolbar.other_tools_btn" and "Notes List" in notes["text"]
     tab = registry.guide_for({"type": "select_tab", "dock_id": "research", "tab_index": 3})
     assert tab["target_id"] == "research.tab_button.3" and "Search" in tab["text"]
     view = registry.guide_for({"type": "select_tab", "dock_id": "intelligence", "view_id": "reading_list"})

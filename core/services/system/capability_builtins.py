@@ -179,7 +179,6 @@ def _capabilities() -> List[CapabilitySpec]:
         CapabilitySpec("source.legacy_doc", "Opening old .doc files", (LIBREOFFICE,)),
         CapabilitySpec("media.burn_captions", "Writing captions into a video", (FFMPEG,)),
         CapabilitySpec("reading.aloud", "Reading aloud", (SPEECH,), help_topic="core.tts.overview"),
-        CapabilitySpec("web.companion", "The web companion", feature=release.WEB_COMPANION),
     ]
 
 

@@ -74,12 +74,6 @@ def register_default_docks(dock_manager, window_ref):
         dock.setWidget(TTSTab(app_context=w.app_context))
         return dock
 
-    def make_slides(w):
-        dock = QDockWidget("Slideshow Maker", w)
-        from gui.docks.slideshow_dock import SlideshowTab
-        dock.setWidget(SlideshowTab(w.project_manager))
-        return dock
-
     def make_data_dock(w):
         dock = QDockWidget("Data Dock", w)
         from gui.docks.data_dock import DataDockView
@@ -106,7 +100,6 @@ def register_default_docks(dock_manager, window_ref):
 
     dm = dock_manager
     dm.register(DockDefinition("research", "SingleResearchDock", "Research Assistant", R, True, make_research))
-    dm.register(DockDefinition("slides", "SlideshowDock", "Slideshow Maker", R, False, make_slides))
     dm.register(DockDefinition("data_dock", "SingleDataDock", "Data Dock", R, True, make_data_dock))
     dm.register(DockDefinition("workspaces", "WorkspaceDock", "Workspaces", R, False, make_workspace))
     dm.register(DockDefinition("notes", "NotesDock", "Notes List", R, True, make_notes))

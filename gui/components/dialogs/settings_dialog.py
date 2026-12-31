@@ -829,39 +829,6 @@ class LLMControlsTab(QWidget):
         return str(value).strip().lower() in {"1", "true", "yes", "on"}
 
 
-class ComingSoonSettingsTab(QWidget):
-    """Inert placeholder for work-in-progress settings areas."""
-
-    def __init__(self, title: str, message: str, theme: dict, parent=None) -> None:
-        super().__init__(parent)
-        self._theme = theme or {}
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(28, 28, 28, 28)
-        layout.setSpacing(10)
-        layout.addStretch()
-
-        title_lbl = QLabel(title)
-        title_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title_lbl.setStyleSheet(
-            f"color: {self._theme.get('text_muted', '#999')}; "
-            "font-size: 20px; font-weight: 700;"
-        )
-        layout.addWidget(title_lbl)
-
-        body = QLabel(message)
-        body.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        body.setWordWrap(True)
-        body.setStyleSheet(
-            f"color: {self._theme.get('text_muted', '#999')}; "
-            "font-size: 13px; padding: 0 48px;"
-        )
-        layout.addWidget(body)
-        layout.addStretch()
-
-    def apply_changes(self) -> None:
-        return
-
-
 # ──────────────────────────────────────────────────────────────────────────────
 # GlobalSettingsDialog
 # ──────────────────────────────────────────────────────────────────────────────
@@ -958,13 +925,6 @@ class GlobalSettingsDialog(BaseDialog):
         from gui.components.dialogs.notifications_settings_tab import NotificationsSettingsTab
         self._notifications_tab = NotificationsSettingsTab(self._app_context, parent=self)
         self.tabs.addTab(self._notifications_tab, icon("bell", self.tabs), "Notifications")
-
-        if release_availability.is_available(release_availability.WEB_COMPANION):
-            self._web_app_tab = ComingSoonSettingsTab(
-                "Web App", "Coming soon. The web companion is disabled while this feature is still in progress.",
-                t, parent=self)
-            web = self.tabs.addTab(self._web_app_tab, icon("phone", self.tabs), "Web App")
-            self.tabs.setTabToolTip(web, "Coming soon")
 
         self._llm_controls_tab = LLMControlsTab(self._app_context, t, parent=self)
         self.tabs.addTab(self._llm_controls_tab, icon("brain", self.tabs), "LLM Controls")

@@ -64,27 +64,27 @@ datas = [
     ('assets', 'assets'),
     ('qtwebengine_dictionaries', 'qtwebengine_dictionaries'),
     ('gui/components/examples/*.gif', 'gui/components/examples'),
-    ('web/frontend/dist', 'web/frontend/dist'),
 ] + list(plugin_files()) + collect_data_files('faster_whisper') + collect_data_files('chromadb')
 
 hiddenimports = [
     'chromadb.telemetry.product.posthog', 'chromadb.api.rust',
     'PySide6.QtMultimedia', 'PySide6.QtMultimediaWidgets', 'PySide6.QtSvg',
     'faster_whisper', 'ctranslate2',
-    'fastapi', 'multipart', 'python_multipart', 'qrcode', 'PIL', 'PIL.Image',
+    'PIL', 'PIL.Image',
     # Prepares GLiNER after its download. The other modules are found only through a path that
     # onnxruntime adds while running, so PyInstaller has to be told about them.
     'onnxruntime.quantization', 'sympy', 'fusion_utils', 'onnx_model', 'float16',
     'shape_infer_helper', 'symbolic_shape_infer',
     'huggingface_hub', 'duckdb', 'pyarrow', 'pandas', 'pyzotero', 'pyzotero.zotero',
 ] + plugin_imports() \
-  + [name for package in ('core', 'gui', 'web') for name in collect_submodules(package)] \
-  + collect_submodules('tokenizers') + collect_submodules('uvicorn')
+  + [name for package in ('core', 'gui') for name in collect_submodules(package)] \
+  + collect_submodules('tokenizers')
 
 # Never shipped: development tools, and packages the app only uses when a developer installed them.
 excludes = ['tests', 'tools', 'release', 'pytest', '_pytest', 'tkinter', 'PyInstaller', 'pyarmor',
             'pymupdf.layout', 'pymupdf_layout', 'spacy', 'torch', 'IPython', 'matplotlib', 'py',
             'jinja2', 'markupsafe', 'pydot', 'simplejson', 'uvloop', 'httptools',
+            'fastapi', 'starlette', 'multipart', 'python_multipart', 'qrcode', 'websockets',
             'watchfiles', 'itsdangerous', 'tzlocal']
 
 a = Analysis(

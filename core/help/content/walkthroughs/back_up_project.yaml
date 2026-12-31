@@ -39,9 +39,7 @@ steps:
   title: Put it somewhere else
   text: |
     Copy the project and your documents to another disk or a place you trust. A copy on the same disk does not help when the disk fails.
-
-    Slides are kept outside projects: export them as `.odeck` files.
-  help: core.slides.overview
+  help: core.project.backup
 - id: open_elsewhere
   title: On another computer
   text: |

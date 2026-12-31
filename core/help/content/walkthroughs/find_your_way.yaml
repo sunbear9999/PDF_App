@@ -46,7 +46,7 @@ steps:
 - id: intelligence
   title: What Papyrus found
   text: |
-    Click {ui:Other Tools}, then {ui:Intelligence}.
+    Click {ui:Intelligence} on the top toolbar.
 
     Its tabs list names, claims, citations and dates found in your sources. Each one leads back to the passage it came from.
   target: dock.intelligence

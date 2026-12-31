@@ -1,1 +1,0 @@
-"""Public archive provider adapters."""

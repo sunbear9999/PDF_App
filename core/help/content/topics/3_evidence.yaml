@@ -12,7 +12,7 @@
   capabilities: [stage.entities, stage.claims, stage.entity_embeddings]
   tutorial_ids: [core.walkthrough.explore_intelligence]
   body: |
-    Open {ui:Other Tools} → {ui:Intelligence}. Each tab shows one kind of thing:
+    Click {ui:Intelligence} on the top toolbar. Each tab shows one kind of thing:
 
     | Tab | Use it to |
     |---|---|

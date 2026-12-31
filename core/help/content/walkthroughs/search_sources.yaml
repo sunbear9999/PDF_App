@@ -30,7 +30,7 @@ steps:
 - id: kinds
   title: Search what was found
   text: |
-    Open {ui:Other Tools} → {ui:Intelligence}, choose the whole project at the top, and type in {ui:Search this tab…}.
+    Click {ui:Intelligence} on the top toolbar, choose the whole project at the top, and type in {ui:Search this tab…}.
 
     The {ui:Explore} tab searches everything at once.
   target: intelligence.scope

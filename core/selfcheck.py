@@ -21,11 +21,11 @@ from core.version import __version__
 REQUIRED_FILES = (
     ("icon.png",), ("assets", "quill", "quill.js"), ("assets", "quill", "LICENSE.txt"),
     ("assets", "dictionary", "english.json"), ("assets", "dictionary", "LICENSE.txt"), ("assets", "journal_data", "README.txt"),
-    ("assets", "opendeck", "index.html"), ("assets", "opendeck", "MODIFICATIONS.md"), ("assets", "opendeck", "vendor", "fonts", "fonts.css"), ("assets", "fonts", "inter", "Inter-Regular.ttf"),
+    ("assets", "fonts", "inter", "Inter-Regular.ttf"),
     ("assets", "icons", "lucide", "LICENSE"), ("core", "analysis_templates.json"),
     ("assets", "methodology", "manifest.json"), ("assets", "methodology", "meaning_index.npz"),
     ("core", "help", "content", "topics", "1_getting_started.yaml"), ("core", "help", "content", "synonyms.json"),
-    ("core", "help", "content", "walkthroughs", "research_walkthrough.yaml"), ("assets", "example_project", "README.md"), ("web", "frontend", "dist", "index.html"),
+    ("core", "help", "content", "walkthroughs", "research_walkthrough.yaml"), ("assets", "example_project", "README.md"),
     ("plugins", "zotero", "plugin.py"),
 )
 
@@ -215,22 +215,9 @@ def _dictionary(folder: str) -> str:
     return f"{count:,} entries"
 
 
-def _slides(folder: str) -> str:
-    """OpenDeck loads its own fonts and icons, keeps data, and asks no other computer for anything."""
-    import importlib
-    return importlib.import_module("gui.docks.opendeck_web").self_check(os.path.join(folder, "slides"))
-
-
-def _web_companion() -> str:
-    import uvicorn
-    from fastapi import FastAPI
-    uvicorn.Config(FastAPI(), log_level="warning", use_colors=False)
-    return f"uvicorn {uvicorn.__version__}"
-
-
 def _app_modules() -> str:
     import importlib
-    for name in ("core.papyrus_core", "gui.main_window", "web.server.app"):
+    for name in ("core.papyrus_core", "gui.main_window"):
         importlib.import_module(name)
     return "application code"
 
@@ -271,9 +258,9 @@ def run_self_check(output_path: str = "", example_folder: str = "") -> int:
             "model_conversion": lambda: _model_conversion(folder),
             "vector_store": lambda: _vector_store(folder), "documents": lambda: _documents(folder),
             "project": lambda: _project(folder), "multimedia": _multimedia, "speech": _speech,
-            "web_companion": _web_companion, "application": _app_modules, "plugins": _plugin_modules,
+            "application": _app_modules, "plugins": _plugin_modules,
             "example_project": _example_project, "journal_data": _journal_data, "dictionary": lambda: _dictionary(folder),
-            "web_engine": _web_engine, "slides": lambda: _slides(folder),
+            "web_engine": _web_engine,
             "learning": _learning, "installing": lambda: _installing(folder),
         }
         if example_folder:

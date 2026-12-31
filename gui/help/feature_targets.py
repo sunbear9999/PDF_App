@@ -41,8 +41,7 @@ WINDOWS = {         # name → class of the window
 def install_feature_targets(registry, main_window) -> None:
     manager = main_window.dock_manager
     toolbar = getattr(main_window, "top_toolbar", None)
-    for target_id, name in (("toolbar.settings_btn", "btn_settings"), ("toolbar.slides_btn", "btn_slides")):
-        registry.register_resolver(target_id, lambda name=name: getattr(toolbar, name, None))
+    registry.register_resolver("toolbar.settings_btn", lambda: getattr(toolbar, "btn_settings", None))
     registry.register_resolver("explorer.add_btn", lambda: _explorer(main_window))
     for target_id, (dock_id, *paths) in CONTROLS.items():
         registry.register_resolver(target_id, lambda d=dock_id, p=paths: _shown(_content(manager, d), p))

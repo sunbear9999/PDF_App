@@ -9,8 +9,7 @@ import pytest
 from core.utils import subprocess_utils
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCES = [path for folder in ("core", "gui", "plugins", "web") for path in (ROOT / folder).rglob("*.py")
-           if "node_modules" not in path.parts]
+SOURCES = [path for folder in ("core", "gui", "plugins") for path in (ROOT / folder).rglob("*.py")]
 
 
 def test_programs_are_started_only_through_the_shared_helper():
@@ -72,23 +71,16 @@ log_setup.setup(sys.argv[1])
 print("a message with an arrow →")
 from tqdm import tqdm
 list(tqdm([1, 2]))
-import uvicorn
-from fastapi import FastAPI
-uvicorn.Config(FastAPI(), log_level="warning", use_colors=False)
 sys.stdout.flush()
 open(os.path.join(sys.argv[1], "done"), "w", encoding="utf-8").close()
 """
 
 
-def test_downloads_and_web_server_work_without_a_console(tmp_path):
+def test_downloads_work_without_a_console(tmp_path):
     result = subprocess.run([sys.executable, "-c", NO_CONSOLE, str(tmp_path)], cwd=ROOT, timeout=60,
                             capture_output=True, text=True)
     assert (tmp_path / "done").exists(), result.stderr
     assert "→" in (tmp_path / "papyrus.log").read_text(encoding="utf-8")
-
-
-def test_web_server_does_not_ask_for_console_colours():
-    assert "use_colors=False" in (ROOT / "web" / "server" / "runtime.py").read_text(encoding="utf-8")
 
 
 def test_pdf_worker_starts_before_the_interface_is_imported(tmp_path):

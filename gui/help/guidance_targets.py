@@ -30,6 +30,7 @@ TOOLBAR_OPENERS = {        # dock id → (target id, button text)
     "research": ("toolbar.research_btn", "Research Assistant"),
     "workspaces": ("toolbar.workspace_btn", "Workspace"),
     "essays": ("toolbar.essays_btn", "Writing"),
+    "intelligence": ("toolbar.intelligence_btn", "Intelligence"),
     "walkthrough": ("toolbar.help_btn", "Help → All Guided Walkthroughs"),
 }
 OTHER_TOOLS = ("toolbar.other_tools_btn", "Other Tools")

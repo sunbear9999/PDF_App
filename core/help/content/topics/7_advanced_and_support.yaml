@@ -74,7 +74,7 @@
   body: |
     Papyrus is free software under the GNU Affero General Public License. You may use, study, share and change it. If you pass on a changed version, or let others use it over a network, you must offer its source code under the same licence.
 
-    What you make with Papyrus belongs to you. The licence does not cover your documents, notes, essays or slides.
+    What you make with Papyrus belongs to you. The licence does not cover your documents, notes or essays.
 
     Help → {ui:About Papyrus} lists the licences of the programs, books, fonts and data that come with it, and has a button for the {ui:Source code}. Models that you install have their own licences.
 

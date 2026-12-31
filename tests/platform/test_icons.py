@@ -35,7 +35,7 @@ def _strings(path):
 
 def test_no_emoji_in_interface_text():
     found = []
-    for folder in ("gui", "core", "plugins", "web/server"):
+    for folder in ("gui", "core", "plugins"):
         for path in (ROOT / folder).rglob("*.py"):
             name = path.relative_to(ROOT).as_posix()
             if name in DATA_FILES or name.startswith(DATA_FOLDERS):

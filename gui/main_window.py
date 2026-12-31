@@ -428,6 +428,7 @@ class MainWindow(QMainWindow):
                 ("toolbar.research_btn", "btn_research", "core.chat.overview"),
                 ("toolbar.workspace_btn", "btn_workspaces", "core.workspace.overview"),
                 ("toolbar.essays_btn", "btn_essays", "core.essay.overview"),
+                ("toolbar.intelligence_btn", "btn_intelligence", "core.intelligence.overview"),
                 ("toolbar.other_tools_btn", "btn_other_tools", "core.papyrus.overview"),
             ):
                 btn = getattr(toolbar, attr, None)

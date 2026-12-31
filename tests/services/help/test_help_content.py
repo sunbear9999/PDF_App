@@ -37,7 +37,7 @@ QUESTIONS = {
     "contradictions": "core.", "timeline": "core.intelligence", "wrong entity type": "core.intelligence",
     "methodology": "core.methodology", "brainstorm": "core.", "chat ignores my source": "core.",
     "citation style": "core.citations", "bibliography": "core.citations", "zotero": "core.zotero", "essay": "core.",
-    "slideshow": "core.", "share templates": "core.packs", "plugin internet": "core.", "privacy": "core.privacy",
+    "share templates": "core.packs", "plugin internet": "core.", "privacy": "core.privacy",
     "keyboard shortcuts": "core.", "antivirus": "core.", "retracted paper": "core.sources", "blueprint": "core.",
 }
 
@@ -78,7 +78,8 @@ def test_old_ids_still_open(topics):
         pytest.skip("needs the project's history")
     old = json.loads(shown.stdout)
     old = old if isinstance(old, list) else old["topics"]
-    assert [row["id"] for row in old if topics.get(row["id"]) is None] == []
+    # Only the retired editor has no replacement page in this release.
+    assert {row["id"] for row in old if topics.get(row["id"]) is None} == {"core.slides.offline"}
 
 
 def test_links_lead_somewhere(topics, tutorials):
@@ -119,7 +120,7 @@ def _interface_text() -> str:
 
 
 def test_names_of_buttons_exist_in_the_app(topics):
-    interface = _interface_text() + (ROOT / "assets/opendeck/index.html").read_text(encoding="utf-8")
+    interface = _interface_text()
     wrong = {(page.id, label) for page in topics.all_topics() for label in markup.UI_LABEL.findall(page.body)
              if label not in interface and label not in WRITTEN_BY_THE_SYSTEM}
     wrong |= {(path.name, label) for path in Path(WALKTHROUGHS_DIR).glob("*.yaml")

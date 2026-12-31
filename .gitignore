@@ -32,16 +32,6 @@
 !gui/components/examples/*.gif
 !plugins/**/*.py
 !plugins/stock_research/README.md
-!web/**/*.py
-!web/requirements-web.txt
-!web/frontend/dist/**
-# Frontend source, so dist/ can be rebuilt (npm install && npm run build in web/frontend)
-!web/frontend/index.html
-!web/frontend/package.json
-!web/frontend/package-lock.json
-!web/frontend/tsconfig.json
-!web/frontend/vite.config.ts
-!web/frontend/src/**
 !assets/**
 !qtwebengine_dictionaries/**
 
@@ -72,7 +62,6 @@ env/
 .venv/
 build/
 dist/
-!web/frontend/dist/
 .pyarmor/
 /tools/
 /docs/

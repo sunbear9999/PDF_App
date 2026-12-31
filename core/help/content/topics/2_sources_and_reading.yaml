@@ -278,7 +278,7 @@
     | You want | Use | Needs |
     |---|---|---|
     | A word in this document or the project | The search bar above the source: {ui:Find in document...} | Nothing |
-    | Names, dates, claims | {ui:Other Tools} → {ui:Intelligence}, the search box in each tab | Nothing |
+    | Names, dates, claims | {ui:Intelligence}, the search box in each tab | Nothing |
     | Passages for one of your claims | {ui:Find Evidence} on a workspace card | Better with embeddings |
     | Passages with the same meaning | {ui:Research Assistant} → {ui:Search} → **RAG Search** | An embedding model |
     | Where to start reading | **Reading list** in Intelligence | Better with embeddings |
