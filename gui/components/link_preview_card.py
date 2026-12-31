@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QComboBox, QFrame, QLabel, QPushButton, QTextBrows
 from gui.components import open_doi
 from gui.components.settings_styles import card_style, label_style, input_style, btn_default
 from gui.theme.theme import ThemeManager
+from gui.theme.live_style import themed_style
 
 
 class LinkPreviewCard(QFrame):
@@ -44,10 +45,11 @@ class LinkPreviewCard(QFrame):
 
     def show_hit(self, hit, position):
         theme = ThemeManager().get_theme()
-        self.setStyleSheet("QFrame#ReadingLinkPreview {"+card_style(theme)+"} "
-                           "QLabel {"+label_style(theme)+"} "
-                           "QTextBrowser, QComboBox {"+input_style(theme)+label_style(theme)+"} "
-                           "QPushButton {"+btn_default(theme)+"}")
+        themed_style(self, lambda t: (
+            "QFrame#ReadingLinkPreview {"+card_style(t)+"} "
+                           "QLabel {"+label_style(t)+"} "
+                           "QTextBrowser, QComboBox {"+input_style(t)+label_style(t)+"} "
+                           "QPushButton {"+btn_default(t)+"}"), theme)
         self._alternatives = hit.get("alternatives") or [hit]
         self.targets.blockSignals(True)
         self.targets.clear()

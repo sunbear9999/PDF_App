@@ -11,16 +11,14 @@ from PySide6.QtCore import QTimer, Qt
 from PySide6.QtWidgets import QCheckBox, QComboBox, QGridLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from gui.components.settings_styles import theme_value as _t, label_style as _label_style, btn_primary as _btn_primary, btn_default as _btn_default, input_style as _input_style
+from gui.theme.live_style import themed_style
 
 
 class DefaultsSection:
     def _build_defaults_section(self, t: dict) -> QWidget:
-        bg = _t(t, "bg_main")
-        fg = _t(t, "text_main")
-        muted = _t(t, "text_muted")
 
         w = QWidget()
-        w.setStyleSheet(f"background: {bg};")
+        themed_style(w, lambda t: f"background: {_t(t, 'bg_main')};", t)
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
@@ -28,11 +26,11 @@ class DefaultsSection:
 
         def _lbl(text):
             l = QLabel(text)
-            l.setStyleSheet(f"color: {fg}; background: transparent;")
+            themed_style(l, lambda t: f"color: {_t(t, 'text_main')}; background: transparent;", t)
             return l
 
         role_hdr = QLabel("Model roles")
-        role_hdr.setStyleSheet(f"color: {muted}; background: transparent; font-weight: 700;")
+        themed_style(role_hdr, lambda t: f"color: {_t(t, 'text_muted')}; background: transparent; font-weight: 700;", t)
         lay.addWidget(role_hdr)
 
         role_grid = QGridLayout()
@@ -52,19 +50,19 @@ class DefaultsSection:
         ]
         for row, (role, label) in enumerate(role_rows):
             combo = QComboBox()
-            combo.setStyleSheet(_input_style(t))
+            themed_style(combo, _input_style, t)
             combo.currentIndexChanged.connect(lambda _idx=0, r=role: self._update_role_download_button(r))
             download_btn = QPushButton("Download")
             download_btn.setFixedWidth(92)
-            download_btn.setStyleSheet(_btn_primary(t))
+            themed_style(download_btn, _btn_primary, t)
             download_btn.clicked.connect(lambda _checked=False, r=role: self._on_download_role_model(r))
             reset_btn = QPushButton("Reset")
             reset_btn.setFixedWidth(70)
-            reset_btn.setStyleSheet(_btn_default(t))
+            themed_style(reset_btn, _btn_default, t)
             reset_btn.clicked.connect(lambda _checked=False, r=role: self._on_reset_model_role(r))
             help_lbl = QLabel()
             help_lbl.setWordWrap(True)
-            help_lbl.setStyleSheet(_label_style(t, muted=True, size=11))
+            themed_style(help_lbl, lambda t: _label_style(t, muted=True, size=11), t)
             role_grid.addWidget(_lbl(label), row, 0)
             role_grid.addWidget(combo, row, 1)
             role_grid.addWidget(download_btn, row, 2)
@@ -76,27 +74,27 @@ class DefaultsSection:
         lay.addLayout(role_grid)
 
         intel_hdr = QLabel("Background intelligence")
-        intel_hdr.setStyleSheet(f"color: {muted}; background: transparent; font-weight: 700;")
+        themed_style(intel_hdr, lambda t: f"color: {_t(t, 'text_muted')}; background: transparent; font-weight: 700;", t)
         lay.addWidget(intel_hdr)
 
         intel_grid = QGridLayout()
         intel_grid.setSpacing(8)
         intel_grid.setColumnStretch(1, 1)
         self._processing_mode_combo = QComboBox()
-        self._processing_mode_combo.setStyleSheet(_input_style(t))
+        themed_style(self._processing_mode_combo, _input_style, t)
         for label, value in [
             ("Minimal", "minimal"), ("Balanced", "balanced"),
             ("Deep", "deep"), ("Manual", "manual"),
         ]:
             self._processing_mode_combo.addItem(label, value)
         self._background_level_combo = QComboBox()
-        self._background_level_combo.setStyleSheet(_input_style(t))
+        themed_style(self._background_level_combo, _input_style, t)
         for label, value in [
             ("Off", "off"), ("Low", "low"), ("Normal", "normal"), ("Aggressive", "aggressive"),
         ]:
             self._background_level_combo.addItem(label, value)
         self._auto_transcribe_combo = QComboBox()
-        self._auto_transcribe_combo.setStyleSheet(_input_style(t))
+        themed_style(self._auto_transcribe_combo, _input_style, t)
         for label, value in [("Never", "never"), ("Ask", "ask"), ("Always", "always")]:
             self._auto_transcribe_combo.addItem(label, value)
         intel_grid.addWidget(_lbl("Default processing mode:"), 0, 0)
@@ -108,7 +106,7 @@ class DefaultsSection:
         lay.addLayout(intel_grid)
 
         stored_hdr = QLabel("Stored intelligence")
-        stored_hdr.setStyleSheet(f"color: {muted}; background: transparent; font-weight: 700;")
+        themed_style(stored_hdr, lambda t: f"color: {_t(t, 'text_muted')}; background: transparent; font-weight: 700;", t)
         lay.addWidget(stored_hdr)
         checks = [
             ("auto_embed_sources", "Auto-embed sources"),
@@ -126,20 +124,20 @@ class DefaultsSection:
         self._intelligence_checks.clear()
         for idx, (key, label) in enumerate(checks):
             cb = QCheckBox(label)
-            cb.setStyleSheet(_label_style(t, muted=False, size=12))
+            themed_style(cb, lambda t: _label_style(t, muted=False, size=12), t)
             self._intelligence_checks[key] = cb
             checks_grid.addWidget(cb, idx // 2, idx % 2)
         lay.addLayout(checks_grid)
 
         warn = QLabel("Changing the embedding role marks embedding-dependent artifacts stale for rebuild.")
         warn.setWordWrap(True)
-        warn.setStyleSheet(_label_style(t, muted=True, size=11))
+        themed_style(warn, lambda t: _label_style(t, muted=True, size=11), t)
         lay.addWidget(warn)
 
         save_btn = QPushButton("Save Defaults")
         save_btn.setFixedHeight(32)
         save_btn.setFixedWidth(140)
-        save_btn.setStyleSheet(_btn_primary(t))
+        themed_style(save_btn, _btn_primary, t)
         save_btn.clicked.connect(self._on_save_defaults)
         lay.addWidget(save_btn, alignment=Qt.AlignmentFlag.AlignRight)
         return w

@@ -10,6 +10,8 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from PySide6.QtWidgets import QCheckBox, QFrame, QLabel, QVBoxLayout
+from gui.components.settings_styles import theme_value
+from gui.theme.live_style import themed_style
 
 ENHANCER_SETTING = "use_sentence_role_enhancer"
 
@@ -19,10 +21,9 @@ class SentenceRoleSetupCard(QFrame):
         super().__init__(parent)
         self._ctx = app_context
         self.setObjectName("SentenceRoleSetupCard")
-        self.setStyleSheet(
-            f"QFrame#SentenceRoleSetupCard {{ background: {theme.get('bg_panel', '#2b2b2b')}; "
-            f"border: 1px solid {theme.get('border', '#444')}; border-radius: 6px; }}"
-        )
+        themed_style(self, lambda t: (
+            f"QFrame#SentenceRoleSetupCard {{ background: {t.get('bg_panel', '#2b2b2b')}; "
+            f"border: 1px solid {t.get('border', '#444')}; border-radius: 6px; }}"), theme)
         layout = QVBoxLayout(self)
         title = QLabel("Sentence-role classification (argument roles)")
         title.setStyleSheet("font-weight: 700; background: transparent;")
@@ -95,7 +96,7 @@ def status_text(status: Dict[str, Any]) -> str:
     return " ".join(lines)
 
 
-def catalog_detail_labels(dep: Dict[str, Any], muted: str) -> List[QLabel]:
+def catalog_detail_labels(dep: Dict[str, Any], theme: Dict[str, str] | None = None) -> List[QLabel]:
     """Hardware, evaluation and license lines for a model catalog row."""
     labels = []
     for caption, key in (("Hardware", "hardware"), ("Evaluation", "evaluation"),
@@ -103,6 +104,7 @@ def catalog_detail_labels(dep: Dict[str, Any], muted: str) -> List[QLabel]:
         if dep.get(key):
             label = QLabel(f"{caption}: {dep[key]}")
             label.setWordWrap(True)
-            label.setStyleSheet(f"color: {muted}; background: transparent; font-size: 11px;")
+            themed_style(label, lambda t: (
+                f"color: {theme_value(t, 'text_muted')}; background: transparent; font-size: 11px;"), theme)
             labels.append(label)
     return labels

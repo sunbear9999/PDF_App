@@ -8,6 +8,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QFrame, QLabel
 
 from gui.base.core import FALLBACK_THEME
+from gui.theme.live_style import themed_style
 
 
 def theme_value(theme: dict, key: str, fallback: str = "") -> str:
@@ -87,11 +88,11 @@ def divider(t: dict) -> QFrame:
     line = QFrame()
     line.setFrameShape(QFrame.Shape.HLine)
     line.setFixedHeight(1)
-    line.setStyleSheet(f"background: {theme_value(t, 'border', '#444')}; border: none;")
+    themed_style(line, lambda t: f"background: {theme_value(t, 'border', '#444')}; border: none;", t)
     return line
 
 
 def section_header(text: str, t: dict) -> QLabel:
     label = QLabel(text)
-    label.setStyleSheet(section_header_style(t))
+    themed_style(label, section_header_style, t)
     return label

@@ -11,6 +11,7 @@ from gui.utils.document_helpers import active_pdf_paths, document_labels, prune_
 from core.engine.workflow_context import load_global_ai_settings
 from core.registries import local_features
 from gui.icons import with_icon
+from gui.theme.live_style import themed_style
 
 class ContextFilterDialog(QDialog):
     def __init__(self, project_manager, current_docs, current_tags, current_logic, theme, parent=None,
@@ -45,7 +46,7 @@ class ContextFilterDialog(QDialog):
         # --- NEW: MASTER AUTOPILOT ---
         self.chk_autopilot = with_icon(QCheckBox("Global Auto-Pilot (AI determines context & tools dynamically)"), "ai")
         self.chk_autopilot.setChecked(self.global_settings.get("autopilot_enabled", False))
-        self.chk_autopilot.setStyleSheet(f"font-weight: bold; color: {theme.get('accent', '#b366ff') if theme else '#b366ff'}; padding: 4px;")
+        themed_style(self.chk_autopilot, lambda t: f"font-weight: bold; color: {t.get('accent', '#b366ff')}; padding: 4px;", theme)
         self.chk_autopilot.toggled.connect(self._on_autopilot_toggled)
         layout.addWidget(self.chk_autopilot)
         
@@ -160,10 +161,10 @@ class ContextFilterDialog(QDialog):
         layout.addLayout(btn_layout)
 
         if theme:
-            self.setStyleSheet(f"background-color: {theme.get('bg_main', '#1e1e1e')}; color: {theme.get('text_main', '#fff')};")
-            self.list_docs.setStyleSheet(f"background-color: {theme.get('bg_input', '#2b2b2b')}; border: 1px solid {theme.get('border', '#444')};")
-            self.list_tags.setStyleSheet(f"background-color: {theme.get('bg_input', '#2b2b2b')}; border: 1px solid {theme.get('border', '#444')};")
-            btn_save.setStyleSheet(f"background-color: {theme.get('accent', '#b366ff')}; color: white; font-weight: bold; padding: 6px; border-radius: 4px;")
+            themed_style(self, lambda t: f"background-color: {t.get('bg_main', '#1e1e1e')}; color: {t.get('text_main', '#fff')};", theme)
+            themed_style(self.list_docs, lambda t: f"background-color: {t.get('bg_input', '#2b2b2b')}; border: 1px solid {t.get('border', '#444')};", theme)
+            themed_style(self.list_tags, lambda t: f"background-color: {t.get('bg_input', '#2b2b2b')}; border: 1px solid {t.get('border', '#444')};", theme)
+            themed_style(btn_save, lambda t: f"background-color: {t.get('accent', '#b366ff')}; color: white; font-weight: bold; padding: 6px; border-radius: 4px;", theme)
 
     def _on_document_list_changed(self, event, payload):
         if event in {DocumentEvent.DOCUMENT_ADDED, DocumentEvent.PDF_REMOVED, DocumentEvent.PDF_RENAMED}:

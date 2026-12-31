@@ -2,11 +2,14 @@
 import json
 from PySide6.QtWidgets import QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QHeaderView
 from PySide6.QtCore import Qt
+from gui.theme.live_style import follow_theme
 
 class DynamicDataTableWidget(QWidget):
     def __init__(self, json_data, theme=None, parent=None):
         super().__init__(parent)
         self.theme = theme
+        self.table = QTableWidget()
+        follow_theme(self, self.update_theme)
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
 
@@ -24,7 +27,9 @@ class DynamicDataTableWidget(QWidget):
             if isinstance(json_data, dict): json_data = [json_data]
             
         if not json_data or not isinstance(json_data[0], dict):
-            self.layout.addWidget(QTableWidget()) # Empty fallback
+            self.layout.addWidget(self.table) # Empty fallback
+            if theme:
+                self.update_theme(theme)
             return
 
         # Extract headers dynamically from the first object
@@ -52,6 +57,7 @@ class DynamicDataTableWidget(QWidget):
             self.update_theme(theme)
 
     def update_theme(self, theme):
+        self.theme = theme
         bg_color = theme.get('bg_input', '#2b2b2b')
         text_color = theme.get('text_main', '#ffffff')
         border_color = theme.get('border', '#444')

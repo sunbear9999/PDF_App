@@ -32,7 +32,7 @@ class WorkspaceAIResultsDialog(QDialog):
         notice = with_icon(QLabel(NOTICE), "ai")
         notice.setWordWrap(True)
         notice.setAccessibleName("Generative AI notice")
-        notice.setStyleSheet("color: #b58900;")
+        notice.setProperty("state", "warning")
         layout.addWidget(notice)
         self.body = {"text": self._text, "issues": self._issues, "groups": self._groups}[kind](layout)
         self.buttons = QHBoxLayout()

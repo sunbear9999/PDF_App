@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QPushButton,
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCursor
 from gui.icons import with_icon
+from gui.theme.live_style import hold_theme, themed_style
 
 class WorkspaceReviewDialog(QDialog):
     def __init__(self, ai_json_str, theme=None, parent=None):
@@ -13,6 +14,7 @@ class WorkspaceReviewDialog(QDialog):
         self.setWindowTitle("Review AI Changes")
         self.setMinimumSize(400, 300)
         self.theme = theme
+        hold_theme(self, "theme")
         self.ai_json_str = ai_json_str
         
         # Determine what the AI is trying to do
@@ -53,7 +55,7 @@ class WorkspaceReviewDialog(QDialog):
         
         if self.stats["error"]:
             lbl_err = with_icon(QLabel(f"<b>Warning:</b> The AI returned malformed data.<br><i>{self.stats['error']}</i>"), "warning")
-            lbl_err.setStyleSheet("color: #ff4444;")
+            themed_style(lbl_err, lambda t: f"color: {t.get('error', '#ff4444')};", self.theme)
             summary_layout.addWidget(lbl_err)
         else:
             if self.stats["nodes"] > 0:
@@ -62,7 +64,7 @@ class WorkspaceReviewDialog(QDialog):
                 summary_layout.addWidget(with_icon(QLabel(f"<b>Connect:</b> {self.stats['edges']} Edges"), "link"))
             if self.stats["deletes"] > 0:
                 lbl_del = with_icon(QLabel(f"<b>Delete:</b> {self.stats['deletes']} Nodes"), "delete")
-                if self.theme: lbl_del.setStyleSheet(f"color: {self.theme.get('error', '#ff4444')};")
+                if self.theme: themed_style(lbl_del, lambda t: f"color: {t.get('error', '#ff4444')};", self.theme)
                 summary_layout.addWidget(lbl_del)
                 
             if sum(v for k, v in self.stats.items() if k != "error") == 0:
@@ -108,13 +110,11 @@ class WorkspaceReviewDialog(QDialog):
 
     def _apply_theme(self):
         if not self.theme: return
-        self.setStyleSheet(f"background-color: {self.theme.get('bg_main', '#1e1e1e')}; color: {self.theme.get('text_main', '#fff')};")
+        themed_style(self, lambda t: f"background-color: {t.get('bg_main', '#1e1e1e')}; color: {t.get('text_main', '#fff')};", self.theme)
         
-        btn_style = f"background-color: {self.theme.get('bg_panel', '#333')}; border: 1px solid {self.theme.get('border', '#444')}; padding: 8px; border-radius: 4px; font-weight: bold; color: {self.theme.get('text_main', '#fff')};"
-        self.btn_reject.setStyleSheet(btn_style)
+        themed_style(self.btn_reject, lambda t: f"background-color: {t.get('bg_panel', '#333')}; border: 1px solid {t.get('border', '#444')}; padding: 8px; border-radius: 4px; font-weight: bold; color: {t.get('text_main', '#fff')};", self.theme)
         
-        approve_style = f"background-color: {self.theme.get('success', '#00cc66')}; border: none; padding: 8px; border-radius: 4px; font-weight: bold; color: white;"
-        self.btn_approve.setStyleSheet(approve_style)
+        themed_style(self.btn_approve, lambda t: f"background-color: {t.get('success', '#00cc66')}; border: none; padding: 8px; border-radius: 4px; font-weight: bold; color: white;", self.theme)
         
-        self.btn_raw.setStyleSheet(f"background: transparent; color: {self.theme.get('text_muted', '#aaa')}; text-align: left; border: none;")
-        self.raw_view.setStyleSheet(f"background-color: rgba(0,0,0,0.2); border: 1px solid {self.theme.get('border', '#444')}; color: {self.theme.get('text_muted', '#aaa')};")
+        themed_style(self.btn_raw, lambda t: f"background: transparent; color: {t.get('text_muted', '#aaa')}; text-align: left; border: none;", self.theme)
+        themed_style(self.raw_view, lambda t: f"background-color: rgba(0,0,0,0.2); border: 1px solid {t.get('border', '#444')}; color: {t.get('text_muted', '#aaa')};", self.theme)

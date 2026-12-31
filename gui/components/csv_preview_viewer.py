@@ -10,14 +10,23 @@ show identical parsed data.
 """
 from __future__ import annotations
 
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QTableView, QVBoxLayout, QWidget
 
 from core.events.domains.data_dock_events import DataDockIntent, DataDockPayload
 from core.events.domains.document_events import SourceEvent
-from core.events.domains.gui_events import GuiEvent
 from core.events.event_bus import EventBus
 from gui.docks.data_dock import SpreadsheetModel
+from gui.theme.live_style import themed_style
+
+
+def _table_style(t: dict) -> str:
+    return f"""
+        QTableView {{ background-color: {t['bg_input']}; color: {t['text_main']}; border: 1px solid {t['border']}; }}
+        QTableView::item {{ padding: 4px; border: 1px solid {t['border']}; }}
+        QHeaderView::section {{
+            background-color: {t['bg_panel']}; color: {t['text_main']}; padding: 4px; border: 1px solid {t['border']};
+        }}
+    """
 
 
 class CsvPreviewViewer(QWidget):
@@ -52,13 +61,10 @@ class CsvPreviewViewer(QWidget):
         self.table_view.setModel(self.model)
         self.table_view.setEditTriggers(QTableView.EditTrigger.NoEditTriggers)
 
-        # Apply theme-aware styling to ensure readability across themes
-        self._apply_table_stylesheet()
-
+        themed_style(self.table_view, _table_style)
         layout.addWidget(self.table_view)
 
         self.bus.source_opened.connect(self._on_source_opened)
-        self.bus.gui_action_requested.connect(self._on_gui_action)
 
         kr = getattr(app_context, "keybinding_registry", None)
         if kr is not None:
@@ -83,49 +89,6 @@ class CsvPreviewViewer(QWidget):
         self._state = loader.callback(path) if loader and loader.callback else None
         self.model.set_state(self._state)
         self._open_in_data_dock_btn.setEnabled(self._state is not None)
-
-    def _on_gui_action(self, event, payload):
-        """Re-theme table when display settings or theme changes."""
-        if event in (GuiEvent.SOURCE_VIEWER_SETTINGS_CHANGED, GuiEvent.THEME_CHANGED):
-            self._apply_table_stylesheet()
-
-    def _apply_table_stylesheet(self) -> None:
-        """Apply theme-aware colors to the table for readability."""
-        # Get colors from theme or settings
-        theme_manager = getattr(self._ctx, "theme_manager", None)
-        bg_color = "#FFFFFF"
-        text_color = "#000000"
-        header_color = "#F5F5F5"
-        border_color = "#CCCCCC"
-
-        if theme_manager and hasattr(theme_manager, "get_current_theme"):
-            theme = theme_manager.get_current_theme()
-            if theme:
-                # Extract colors from theme dict if available
-                bg_color = theme.get("colors", {}).get("background", bg_color)
-                text_color = theme.get("colors", {}).get("text", text_color)
-                header_color = theme.get("colors", {}).get("header_bg", header_color)
-                border_color = theme.get("colors", {}).get("border", border_color)
-
-        # Apply stylesheet ensuring text is always readable
-        stylesheet = f"""
-            QTableView {{
-                background-color: {bg_color};
-                color: {text_color};
-                border: 1px solid {border_color};
-            }}
-            QTableView::item {{
-                padding: 4px;
-                border: 1px solid {border_color};
-            }}
-            QHeaderView::section {{
-                background-color: {header_color};
-                color: {text_color};
-                padding: 4px;
-                border: 1px solid {border_color};
-            }}
-        """
-        self.table_view.setStyleSheet(stylesheet)
 
     def _open_in_data_dock(self) -> None:
         if self._state is None:

@@ -14,6 +14,7 @@ from core.services.system.setup_installer import SetupInstaller
 from core.services.system.setup_items import SetupGoal, SetupItem, size_text
 from gui.components.ai_setup.item_card import SetupItemCard
 from gui.components.settings_styles import btn_primary, label_style, theme_value
+from gui.theme.live_style import hold_theme, themed_style
 
 HIGHLIGHT_MS = 4000
 
@@ -33,21 +34,22 @@ class GoalSection(QFrame):
         self.toggle.setText(goal.title)
         self.toggle.setCheckable(bool(goal.items))
         self.toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.toggle.setStyleSheet(f"QToolButton {{ color: {theme_value(theme, 'text_main')}; background: transparent; "
-                                  "border: none; font-size: 14px; font-weight: 700; padding: 4px 2px; }")
+        themed_style(self.toggle, lambda t: (
+            f"QToolButton {{ color: {theme_value(t, 'text_main')}; background: transparent; "
+                                  "border: none; font-size: 14px; font-weight: 700; padding: 4px 2px; }"), theme)
         self.toggle.toggled.connect(self._open)
         self.state = QLabel()
-        self.state.setStyleSheet(label_style(theme, muted=True, size=12))
+        themed_style(self.state, lambda t: label_style(t, muted=True, size=12), theme)
         self.state.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         top.addWidget(self.toggle)
         top.addWidget(self.state, 1)
         layout.addLayout(top)
         summary = QLabel(goal.summary)
         summary.setWordWrap(True)
-        summary.setStyleSheet(label_style(theme, muted=True, size=12))
+        themed_style(summary, lambda t: label_style(t, muted=True, size=12), theme)
         layout.addWidget(summary)
         self.install_all = QPushButton()
-        self.install_all.setStyleSheet(btn_primary(theme))
+        themed_style(self.install_all, btn_primary, theme)
         self.install_all.clicked.connect(lambda: self.install_requested.emit(list(self._needed)))
         layout.addWidget(self.install_all, 0, Qt.AlignmentFlag.AlignLeft)
         self.body = QWidget(self)
@@ -58,7 +60,7 @@ class GoalSection(QFrame):
             body.addWidget(self._card(item, theme))
         if goal.extras:
             also = QLabel("Also useful")
-            also.setStyleSheet(label_style(theme, muted=True, size=12) + " font-weight: 700;")
+            themed_style(also, lambda t: label_style(t, muted=True, size=12) + " font-weight: 700;", theme)
             body.addWidget(also)
             for item in goal.extras:
                 body.addWidget(self._card(item, theme))
@@ -104,6 +106,7 @@ class GoalsPage(QWidget):
     def __init__(self, app_context, theme: dict, parent=None) -> None:
         super().__init__(parent)
         self._ctx, self._theme = app_context, theme
+        hold_theme(self, "_theme")
         self._service = app_context.capability_service
         self.installer = SetupInstaller(app_context.bus, app_context.install_manager, app_context.model_install_service)
         self.sections: Dict[str, GoalSection] = {}
@@ -113,11 +116,11 @@ class GoalsPage(QWidget):
         self._layout.setContentsMargins(0, 0, 0, 0)
         self._layout.setSpacing(4)
         title = QLabel("What do you want Papyrus to do?")
-        title.setStyleSheet(label_style(theme, size=16) + " font-weight: 700;")
+        themed_style(title, lambda t: label_style(t, size=16) + " font-weight: 700;", theme)
         intro = QLabel("Everything runs on this computer. Nothing is downloaded until you press Install, and you can "
                        "come back and change your mind at any time.")
         intro.setWordWrap(True)
-        intro.setStyleSheet(label_style(theme, muted=True, size=12))
+        themed_style(intro, lambda t: label_style(t, muted=True, size=12), theme)
         self._layout.addWidget(title)
         self._layout.addWidget(intro)
         self._service.changed.connect(self.refresh)

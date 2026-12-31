@@ -14,6 +14,7 @@ from core.utils import app_paths
 from gui.icons import with_icon
 from gui.components.flow_layout import FlowLayout, flow_policy
 from gui.utils.offline_web import OfflineGuard
+from gui.theme.live_style import themed_style
 
 _CONTENT = "window.quill ? window.quill.root.innerHTML : ''"
 # Text the user typed since the last look; '' when there is none.
@@ -51,7 +52,8 @@ class EssayTab(QWidget):
         self.title_input = QLineEdit()
         self.title_input.setPlaceholderText("Essay Title...")
         self.title_input.textEdited.connect(lambda _text: setattr(self, "_title_changed", True))
-        self.title_input.setStyleSheet("font-size: 14px; font-weight: bold; padding: 4px; border: none; border-bottom: 1px solid #555;")
+        themed_style(self.title_input, lambda t: (
+            f"font-size: 14px; font-weight: bold; padding: 4px; border: none; border-bottom: 1px solid {t['border']};"))
         self.top_layout.addWidget(self.title_input, stretch=1)
 
         # --- ZOOM CONTROLS ---
@@ -179,6 +181,7 @@ class EssayTab(QWidget):
                     display: flex; flex-direction: column; background: #1e1e1e; 
                 }}
                 
+                :root {{ --text: #e0e0e0; --panel: #2d2d2d; --line: #444; }}
                 .ql-toolbar.ql-snow {{ 
                     flex-shrink: 0; 
                     background: #2d2d2d; border: none !important; border-bottom: 1px solid #111 !important; 
@@ -229,12 +232,12 @@ class EssayTab(QWidget):
                     overflow-y: visible !important;
                 }}
                 
-                .ql-snow .ql-stroke {{ stroke: #e0e0e0; }}
-                .ql-snow .ql-fill, .ql-snow .ql-stroke.ql-fill {{ fill: #e0e0e0; }}
-                .ql-snow .ql-picker {{ color: #e0e0e0; }}
-                .ql-snow .ql-picker-options {{ background-color: #2d2d2d; border-color: #444; }}
+                .ql-snow .ql-stroke {{ stroke: var(--text); }}
+                .ql-snow .ql-fill, .ql-snow .ql-stroke.ql-fill {{ fill: var(--text); }}
+                .ql-snow .ql-picker {{ color: var(--text); }}
+                .ql-snow .ql-picker-options {{ background-color: var(--panel); border-color: var(--line); }}
                 
-                .ql-editor.ql-blank::before {{ color: #888; font-style: italic; left: 1in; }}
+                .ql-editor.ql-blank::before {{ color: var(--text); opacity: 0.55; font-style: italic; left: 1in; }}
                 .ql-snow .ql-picker.ql-size .ql-picker-label::before, .ql-snow .ql-picker.ql-size .ql-picker-item::before {{ content: attr(data-value); }}
                 .ql-snow .ql-picker.ql-size .ql-picker-label:not([data-value])::before {{ content: '16px'; }}
                 .ql-snow .ql-picker.ql-font .ql-picker-label::before, .ql-snow .ql-picker.ql-font .ql-picker-item::before {{ content: attr(data-value); text-transform: capitalize; }}
@@ -255,6 +258,10 @@ class EssayTab(QWidget):
             <script>
                 function applyTheme(bg_main, bg_panel, bg_input, text_main, border, accent) {{
                     document.body.style.backgroundColor = bg_main;
+                    var colors = document.documentElement.style;       // toolbar icons, menus, placeholder
+                    colors.setProperty('--text', text_main);
+                    colors.setProperty('--panel', bg_panel);
+                    colors.setProperty('--line', border);
                     
                     // Apply the paper color to the expanding wrapper, not Quill
                     var editorContainer = document.getElementById('editor-container');

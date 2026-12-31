@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QCheckBox, QDialogButtonBox, QLabel, QVBoxLayout
 from core.registries import release_availability as release
 from gui.components.capability_gate import CapabilityGate
 from gui.base import BaseDialog
+from gui.theme.live_style import themed_style
 
 ACTION_SAVE = "save_card"
 ACTION_APPROXIMATE = "approximate"
@@ -76,13 +77,11 @@ class CaptureActionDialog(BaseDialog):
             self.vision_gate = CapabilityGate(app_context, "ai.image_questions", parent=self)
             layout.addWidget(self.vision_gate.notice)
             hint.setVisible(self.vision_gate.available)         # the notice says it better, with a link
-        text_color = self.theme.get("text_main", "#f3f6fb")
-        muted = self.theme.get("text_muted", "#aab4c3")
-        self.setStyleSheet(self.styleSheet() + (
-            f"QCheckBox {{ color: {text_color}; spacing: 8px; padding: 5px 2px; }}"
-            f"QCheckBox:disabled {{ color: {muted}; }}"
-            f"QLabel#CaptureHint {{ color: {muted}; }}"
-        ))
+        base = self.styleSheet()
+        themed_style(self, lambda t: base + (
+            f"QCheckBox {{ color: {t.get('text_main', '#f3f6fb')}; spacing: 8px; padding: 5px 2px; }}"
+            f"QCheckBox:disabled {{ color: {t.get('text_muted', '#aab4c3')}; }}"
+            f"QLabel#CaptureHint {{ color: {t.get('text_muted', '#aab4c3')}; }}"), self.theme)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self._accept_valid)
         buttons.rejected.connect(self.reject)

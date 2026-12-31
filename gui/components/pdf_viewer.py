@@ -18,15 +18,20 @@ from core.events.domains.project_events import ProjectEvent, ProjectEventPayload
 from core.events.domains.data_dock_events import DataDockIntent
 from core.models.data_dock_models import PdfRegion
 from gui.theme.theme import ThemeManager
+from gui.theme.live_style import themed_style
+
+
+def _overlay_button_style(t: dict) -> str:
+    return (f"QPushButton {{ background: {t['bg_input']}; color: {t['text_main']}; border: 1px solid {t['border']}; "
+            f"border-radius: 4px; padding: 2px 8px; }} QPushButton:hover {{ border-color: {t['accent']}; }} "
+            f"QPushButton:checked {{ background: {t['accent']}; color: white; }}")
+
+
 class PageHUD(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setStyleSheet("""
-            background-color: rgba(30, 30, 30, 200);
-            border-radius: 8px;
-            color: white;
-            padding: 4px;
-        """)
+        themed_style(self, lambda t: (
+            f"background-color: {t['bg_panel']}; color: {t['text_main']}; border-radius: 8px; padding: 4px;"))
         self.setWindowFlags(self.windowFlags() | Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         layout = QHBoxLayout(self)
@@ -35,21 +40,12 @@ class PageHUD(QFrame):
         self.line_edit = QLineEdit(self)
         self.line_edit.setFixedWidth(40)
         self.line_edit.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.line_edit.setStyleSheet("""
-            background: #222;
-            color: white;
-            border: 1px solid #444;
-            border-radius: 4px;
-            padding: 2px 4px;
-        """)
+        themed_style(self.line_edit, lambda t: (
+            f"background: {t['bg_input']}; color: {t['text_main']}; border: 1px solid {t['border']}; "
+            "border-radius: 4px; padding: 2px 4px;"))
         self.label_total = QLabel("/ 1", self)
         self.btn_jump = QPushButton("Jump", self)
-        self.btn_jump.setStyleSheet("""
-            background: #444;
-            color: white;
-            border-radius: 4px;
-            padding: 2px 8px;
-        """)
+        themed_style(self.btn_jump, _overlay_button_style)
         layout.addWidget(self.label_page)
         layout.addWidget(self.line_edit)
         layout.addWidget(self.label_total)
@@ -179,24 +175,14 @@ class PDFViewer(QGraphicsView):
         self.data_select_btn = QPushButton("Data Select", self.viewer_toolbar)
         self.data_select_btn.setCheckable(True)
         self.data_select_btn.setToolTip("Drag over a chart or table: save it as a chart card, approximate its data with a vision model, or send a table to the Data Dock")
-        self.data_select_btn.setStyleSheet("""
-            background: #285e61;
-            color: white;
-            border-radius: 4px;
-            padding: 2px 8px;
-        """)
+        themed_style(self.data_select_btn, _overlay_button_style)
         self.data_select_btn.toggled.connect(self._set_data_select_mode)
         toolbar_layout.addWidget(self.data_select_btn)
 
         self.reading_mode_btn = QPushButton("Reading Mode", self.viewer_toolbar)
         self.reading_mode_btn.setCheckable(True)
         self.reading_mode_btn.setToolTip("Read this PDF one word at a time")
-        self.reading_mode_btn.setStyleSheet("""
-            background: #3b4a6b;
-            color: white;
-            border-radius: 4px;
-            padding: 2px 8px;
-        """)
+        themed_style(self.reading_mode_btn, _overlay_button_style)
         self.reading_mode_btn.clicked.connect(self.toggle_reading_mode)
         toolbar_layout.addWidget(self.reading_mode_btn)
 

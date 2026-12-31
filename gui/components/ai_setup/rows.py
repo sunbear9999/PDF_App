@@ -9,6 +9,7 @@ from gui.components.settings_styles import (
     progress_bar_style as _progress_bar_style,
 )
 from gui.icons import with_icon
+from gui.theme.live_style import hold_theme, themed_style, themed_text
 
 
 class _TagBadge(QLabel):
@@ -32,6 +33,7 @@ class _ProgressRow(QWidget):
     def __init__(self, t: dict, parent=None):
         super().__init__(parent)
         self._t = t
+        hold_theme(self, "_t")
         self.setVisible(False)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 2, 0, 2)
@@ -40,9 +42,9 @@ class _ProgressRow(QWidget):
         self._bar.setRange(0, 100)
         self._bar.setFixedHeight(10)
         self._bar.setTextVisible(False)
-        self._bar.setStyleSheet(_progress_bar_style(t))
+        themed_style(self._bar, _progress_bar_style, t)
         self._lbl = QLabel()
-        self._lbl.setStyleSheet(_label_style(t, muted=True, size=11))
+        themed_style(self._lbl, lambda t: _label_style(t, muted=True, size=11), t)
         self._lbl.setFixedWidth(180)
         lay.addWidget(self._bar, 1)
         lay.addWidget(self._lbl)
@@ -63,9 +65,10 @@ class _BackendCard(QFrame):
         super().__init__(parent)
         self._spec = spec
         self._t = t
+        hold_theme(self, "_t")
         self._bus = bus
         self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setStyleSheet(f"QFrame {{ {_card_style(t)} }}")
+        themed_style(self, lambda t: f"QFrame {{ {_card_style(t)} }}", t)
         self._build_ui(t)
 
     def _build_ui(self, t: dict) -> None:
@@ -76,10 +79,9 @@ class _BackendCard(QFrame):
         # Header row
         h = QHBoxLayout()
         name = QLabel(self._spec.name)
-        name.setStyleSheet(
+        themed_style(name, lambda t: (
             f"color: {_t(t,'text_main','#fff')}; background: transparent; "
-            f"font-size: 14px; font-weight: 700; border: none;"
-        )
+            f"font-size: 14px; font-weight: 700; border: none;"), t)
         self._status_lbl = QLabel()
         self._status_lbl.setStyleSheet("background: transparent; border: none;")
         h.addWidget(name)
@@ -89,7 +91,7 @@ class _BackendCard(QFrame):
 
         desc = QLabel(self._spec.description)
         desc.setWordWrap(True)
-        desc.setStyleSheet(_label_style(t, muted=True, size=12) + " border: none;")
+        themed_style(desc, lambda t: _label_style(t, muted=True, size=12) + " border: none;", t)
         lay.addWidget(desc)
 
         self._progress = _ProgressRow(t)
@@ -99,34 +101,32 @@ class _BackendCard(QFrame):
         self._error_lbl = QLabel()
         self._error_lbl.setWordWrap(True)
         self._error_lbl.setVisible(False)
-        self._error_lbl.setStyleSheet(
+        themed_style(self._error_lbl, lambda t: (
             f"color: {_t(t,'error','#ff6666')}; background: {_t(t,'error','#cc3333')}22; "
             f"border: 1px solid {_t(t,'error','#cc3333')}66; border-radius: 4px; "
-            f"padding: 6px 10px; font-size: 12px;"
-        )
+            f"padding: 6px 10px; font-size: 12px;"), t)
         lay.addWidget(self._error_lbl)
 
         # Post-install notes (shown only after successful install)
         self._notes_lbl = QLabel()
         self._notes_lbl.setWordWrap(True)
         self._notes_lbl.setVisible(False)
-        self._notes_lbl.setStyleSheet(
+        themed_style(self._notes_lbl, lambda t: (
             f"color: {_t(t,'text_main','#ddd')}; background: {_t(t,'accent','#0078D7')}18; "
             f"border: 1px solid {_t(t,'accent','#0078D7')}44; border-radius: 4px; "
-            f"padding: 6px 10px; font-size: 12px; border: none;"
-        )
+            f"padding: 6px 10px; font-size: 12px; border: none;"), t)
         lay.addWidget(self._notes_lbl)
 
         btn_row = QHBoxLayout()
         self._install_btn = QPushButton("Install")
         self._install_btn.setFixedHeight(30)
-        self._install_btn.setStyleSheet(_btn_primary(t))
+        themed_style(self._install_btn, _btn_primary, t)
         self._uninstall_btn = QPushButton("Uninstall")
         self._uninstall_btn.setFixedHeight(30)
-        self._uninstall_btn.setStyleSheet(_btn_danger(t))
+        themed_style(self._uninstall_btn, _btn_danger, t)
         self._activate_btn = QPushButton("Set Active")
         self._activate_btn.setFixedHeight(30)
-        self._activate_btn.setStyleSheet(_btn_default(t))
+        themed_style(self._activate_btn, _btn_default, t)
         btn_row.addWidget(self._install_btn)
         btn_row.addWidget(self._activate_btn)
         btn_row.addStretch()
@@ -146,18 +146,15 @@ class _BackendCard(QFrame):
         installed = bool((state or {}).get('installed'))
         version = (state or {}).get('version')
         is_active = self._spec.id == active_backend_id
-        success = _t(self._t, "success", "#00cc66")
-        muted = _t(self._t, "text_muted", "#888")
-
         if installed:
             ver_str = f"  v{version}" if version else ""
             label = f"Active{ver_str}" if is_active else f"Installed{ver_str}"
-            color = success
+            role = "success"
         else:
-            label, color = "Not installed", muted
+            label, role = "Not installed", "text_muted"
 
-        with_icon(self._status_lbl, "success" if installed else "unset",
-                  f"<span style='color:{color}; font-weight:600;'>{label}</span>", color)
+        with_icon(self._status_lbl, "success" if installed else "unset", color=role)
+        themed_text(self._status_lbl, lambda t: f"<span style='color:{_t(t, role)}; font-weight:600;'>{label}</span>", self._t)
         self._status_lbl.setToolTip(str(state.get('error') or ''))
         self._install_btn.setVisible(not installed)
         self._install_btn.setEnabled(True)
@@ -226,10 +223,10 @@ class _InstalledModelRow(QWidget):
         lay.setSpacing(8)
 
         name = QLabel(model_info.name or model_info.id)
-        name.setStyleSheet(f"color: {_t(t,'text_main','#fff')}; font-weight: 600; background: transparent;")
+        themed_style(name, lambda t: f"color: {_t(t,'text_main','#fff')}; font-weight: 600; background: transparent;", t)
 
         size_lbl = QLabel(f"{model_info.size_gb:.1f} GB")
-        size_lbl.setStyleSheet(_label_style(t, muted=True, size=11) + " background: transparent;")
+        themed_style(size_lbl, lambda t: _label_style(t, muted=True, size=11) + " background: transparent;", t)
         size_lbl.setFixedWidth(52)
 
         tags_w = QWidget()
@@ -244,7 +241,7 @@ class _InstalledModelRow(QWidget):
         rm_btn = QPushButton("Remove")
         rm_btn.setFixedHeight(24)
         rm_btn.setFixedWidth(68)
-        rm_btn.setStyleSheet(_btn_small_remove(t))
+        themed_style(rm_btn, _btn_small_remove, t)
         rm_btn.clicked.connect(self._on_remove)
 
         lay.addWidget(name)
@@ -266,12 +263,12 @@ class _CatalogModelRow(QFrame):
         self._model = model_info
         self._backend_id = backend_id
         self._t = t
+        hold_theme(self, "_t")
         self._bus = bus
         self.setFrameShape(QFrame.Shape.NoFrame)
-        self.setStyleSheet(
+        themed_style(self, lambda t: (
             f"QFrame {{ background: {_t(t,'bg_input','#2a2a2a')}; "
-            f"border: 1px solid {_t(t,'border','#444')}; border-radius: 6px; }}"
-        )
+            f"border: 1px solid {_t(t,'border','#444')}; border-radius: 6px; }}"), t)
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(10, 8, 10, 8)
@@ -284,29 +281,27 @@ class _CatalogModelRow(QFrame):
         name_row = QHBoxLayout()
         name_row.setSpacing(8)
         name_lbl = QLabel(model_info.name)
-        name_lbl.setStyleSheet(
+        themed_style(name_lbl, lambda t: (
             f"color: {_t(t,'text_main','#fff')}; font-weight: 600; font-size: 13px; "
-            f"background: transparent; border: none;"
-        )
+            f"background: transparent; border: none;"), t)
         name_row.addWidget(name_lbl)
         if model_info.recommended:
             star = with_icon(QLabel("Recommended"), "focus")
-            star.setStyleSheet(
+            themed_style(star, lambda t: (
                 f"color: {_t(t,'warning','#ffaa00')}; font-size: 11px; "
-                f"font-weight: 600; background: transparent; border: none;"
-            )
+                f"font-weight: 600; background: transparent; border: none;"), t)
             name_row.addWidget(star)
         name_row.addStretch()
         name_col.addLayout(name_row)
 
         if model_info.description:
             desc = QLabel(model_info.description)
-            desc.setStyleSheet(_label_style(t, muted=True, size=11) + " border: none;")
+            themed_style(desc, lambda t: _label_style(t, muted=True, size=11) + " border: none;", t)
             desc.setWordWrap(True)
             name_col.addWidget(desc)
 
         size_lbl = QLabel(f"{model_info.size_gb:.1f} GB")
-        size_lbl.setStyleSheet(_label_style(t, muted=True, size=11) + " border: none;")
+        themed_style(size_lbl, lambda t: _label_style(t, muted=True, size=11) + " border: none;", t)
         size_lbl.setFixedWidth(52)
 
         tags_w = QWidget()
@@ -320,7 +315,7 @@ class _CatalogModelRow(QFrame):
         self._dl_btn = QPushButton("Download")
         self._dl_btn.setFixedHeight(28)
         self._dl_btn.setFixedWidth(86)
-        self._dl_btn.setStyleSheet(_btn_primary(t))
+        themed_style(self._dl_btn, _btn_primary, t)
         self._dl_btn.clicked.connect(self._on_download)
 
         top.addLayout(name_col, 1)
@@ -335,12 +330,11 @@ class _CatalogModelRow(QFrame):
     def mark_installed(self) -> None:
         self._dl_btn.setText("Installed")
         self._dl_btn.setEnabled(False)
-        self._dl_btn.setStyleSheet(
-            f"background: {_t(self._t,'success','#00aa55')}33; "
-            f"color: {_t(self._t,'success','#00cc66')}; "
-            f"border: 1px solid {_t(self._t,'success','#00aa55')}; "
-            f"border-radius: 4px; padding: 1px 10px; font-size: 12px;"
-        )
+        themed_style(self._dl_btn, lambda t: (
+            f"background: {_t(t,'success','#00aa55')}33; "
+            f"color: {_t(t,'success','#00cc66')}; "
+            f"border: 1px solid {_t(t,'success','#00aa55')}; "
+            f"border-radius: 4px; padding: 1px 10px; font-size: 12px;"), self._t)
 
     def show_progress(self, msg: str, pct: int) -> None:
         self._dl_btn.setEnabled(False)
@@ -349,7 +343,7 @@ class _CatalogModelRow(QFrame):
     def reset_button(self) -> None:
         self._dl_btn.setEnabled(True)
         self._dl_btn.setText("Download")
-        self._dl_btn.setStyleSheet(_btn_primary(self._t))
+        themed_style(self._dl_btn, _btn_primary, self._t)
         self._progress.hide_progress()
 
     def _on_download(self) -> None:
@@ -374,21 +368,21 @@ class _InstalledVoiceRow(QWidget):
 
         if voice_info.recommended:
             star = with_icon(QLabel(""), "focus")
-            star.setStyleSheet(f"color: {_t(t,'warning','#ffaa00')}; background: transparent;")
+            themed_style(star, lambda t: f"color: {_t(t,'warning','#ffaa00')}; background: transparent;", t)
             lay.addWidget(star)
 
         name = QLabel(voice_info.name or voice_info.id)
-        name.setStyleSheet(f"color: {_t(t,'text_main','#fff')}; font-weight: 600; background: transparent;")
+        themed_style(name, lambda t: f"color: {_t(t,'text_main','#fff')}; font-weight: 600; background: transparent;", t)
         size_lbl = QLabel(f"{voice_info.size_mb:.0f} MB")
-        size_lbl.setStyleSheet(_label_style(t, muted=True, size=11) + " background: transparent;")
+        themed_style(size_lbl, lambda t: _label_style(t, muted=True, size=11) + " background: transparent;", t)
         size_lbl.setFixedWidth(52)
         lang_lbl = QLabel(voice_info.language)
-        lang_lbl.setStyleSheet(_label_style(t, muted=True, size=11) + " background: transparent;")
+        themed_style(lang_lbl, lambda t: _label_style(t, muted=True, size=11) + " background: transparent;", t)
 
         rm_btn = QPushButton("Remove")
         rm_btn.setFixedHeight(24)
         rm_btn.setFixedWidth(68)
-        rm_btn.setStyleSheet(_btn_small_remove(t))
+        themed_style(rm_btn, _btn_small_remove, t)
         rm_btn.clicked.connect(self._on_remove)
 
         lay.addWidget(name)
@@ -409,12 +403,12 @@ class _CatalogVoiceRow(QFrame):
         super().__init__(parent)
         self._voice = voice_info
         self._t = t
+        hold_theme(self, "_t")
         self._bus = bus
         self.setFrameShape(QFrame.Shape.NoFrame)
-        self.setStyleSheet(
+        themed_style(self, lambda t: (
             f"QFrame {{ background: {_t(t,'bg_input','#2a2a2a')}; "
-            f"border: 1px solid {_t(t,'border','#444')}; border-radius: 6px; }}"
-        )
+            f"border: 1px solid {_t(t,'border','#444')}; border-radius: 6px; }}"), t)
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(10, 8, 10, 8)
@@ -422,21 +416,20 @@ class _CatalogVoiceRow(QFrame):
 
         top = QHBoxLayout()
         name = QLabel(voice_info.name or voice_info.id)
-        name.setStyleSheet(
+        themed_style(name, lambda t: (
             f"color: {_t(t,'text_main','#fff')}; font-weight: 600; font-size: 13px; "
-            f"background: transparent; border: none;"
-        )
+            f"background: transparent; border: none;"), t)
         size_lbl = QLabel(f"{voice_info.size_mb:.0f} MB")
-        size_lbl.setStyleSheet(_label_style(t, muted=True, size=11) + " border: none;")
+        themed_style(size_lbl, lambda t: _label_style(t, muted=True, size=11) + " border: none;", t)
         size_lbl.setFixedWidth(52)
         lang_lbl = QLabel(voice_info.language)
-        lang_lbl.setStyleSheet(_label_style(t, muted=True, size=11) + " border: none;")
+        themed_style(lang_lbl, lambda t: _label_style(t, muted=True, size=11) + " border: none;", t)
         lang_lbl.setFixedWidth(52)
 
         self._dl_btn = QPushButton("Download")
         self._dl_btn.setFixedHeight(28)
         self._dl_btn.setFixedWidth(86)
-        self._dl_btn.setStyleSheet(_btn_primary(t))
+        themed_style(self._dl_btn, _btn_primary, t)
         self._dl_btn.clicked.connect(self._on_download)
 
         top.addWidget(name, 1)
@@ -447,7 +440,7 @@ class _CatalogVoiceRow(QFrame):
 
         if voice_info.description:
             desc = QLabel(voice_info.description)
-            desc.setStyleSheet(_label_style(t, muted=True, size=11) + " border: none;")
+            themed_style(desc, lambda t: _label_style(t, muted=True, size=11) + " border: none;", t)
             lay.addWidget(desc)
 
         self._progress = _ProgressRow(t)
@@ -456,12 +449,11 @@ class _CatalogVoiceRow(QFrame):
     def mark_installed(self) -> None:
         self._dl_btn.setText("Installed")
         self._dl_btn.setEnabled(False)
-        self._dl_btn.setStyleSheet(
-            f"background: {_t(self._t,'success','#00aa55')}33; "
-            f"color: {_t(self._t,'success','#00cc66')}; "
-            f"border: 1px solid {_t(self._t,'success','#00aa55')}; "
-            f"border-radius: 4px; padding: 1px 10px; font-size: 12px;"
-        )
+        themed_style(self._dl_btn, lambda t: (
+            f"background: {_t(t,'success','#00aa55')}33; "
+            f"color: {_t(t,'success','#00cc66')}; "
+            f"border: 1px solid {_t(t,'success','#00aa55')}; "
+            f"border-radius: 4px; padding: 1px 10px; font-size: 12px;"), self._t)
 
     def show_progress(self, msg: str, pct: int) -> None:
         self._dl_btn.setEnabled(False)
@@ -470,7 +462,7 @@ class _CatalogVoiceRow(QFrame):
     def reset_button(self) -> None:
         self._dl_btn.setEnabled(True)
         self._dl_btn.setText("Download")
-        self._dl_btn.setStyleSheet(_btn_primary(self._t))
+        themed_style(self._dl_btn, _btn_primary, self._t)
         self._progress.hide_progress()
 
     def _on_download(self) -> None:

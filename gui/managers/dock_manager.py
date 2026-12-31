@@ -11,6 +11,7 @@ from gui.help.dock_help import attach_dock_help
 from gui.managers.dock_placement import DockPlacement
 from gui.icons import with_spec
 from gui.utils.window_fit import SMALLEST_DOCK, fit_dock
+from gui.theme.live_style import run_safely
 
 @dataclass
 class DockDefinition:
@@ -137,8 +138,6 @@ class DockManager:
             if defn.plugin_id and inner:
                 from gui.theme.plugin_widgets import prepare_plugin_widget
                 prepare_plugin_widget(inner, defn.plugin_id, theme)
-            elif dock_id == "scratchpads" and inner:
-                inner.setStyleSheet(f"background-color: {theme['bg_input']}; color: {theme['text_main']}; border: none;")
             elif inner and hasattr(inner, 'update_theme'):
                 inner.update_theme(theme)
             elif hasattr(dock, 'update_theme'):
@@ -244,18 +243,20 @@ class DockManager:
         """Push a theme update to all live docks and their inner widgets."""
         for dock_id in self.registry.keys():
             for dock in self.get_instances(dock_id):
-                try:
-                    inner = dock.widget()
-                    plugin_id = dock.property("papyrus_plugin_id")
-                    if inner and plugin_id:
-                        from gui.theme.plugin_widgets import prepare_plugin_widget
-                        prepare_plugin_widget(inner, plugin_id, theme)
-                    elif inner and hasattr(inner, "update_theme"):
-                        inner.update_theme(theme)
-                    elif hasattr(dock, "update_theme"):
-                        dock.update_theme(theme)
-                except RuntimeError:
-                    pass
+                run_safely(dock, self._theme_dock, dock, theme)
+
+    @staticmethod
+    def _theme_dock(dock, theme: dict) -> None:
+        if not shiboken6.isValid(dock):
+            return
+        inner, plugin_id = dock.widget(), dock.property("papyrus_plugin_id")
+        if inner and plugin_id:
+            from gui.theme.plugin_widgets import prepare_plugin_widget
+            prepare_plugin_widget(inner, plugin_id, theme)
+        elif inner and hasattr(inner, "update_theme"):
+            inner.update_theme(theme)
+        elif hasattr(dock, "update_theme"):
+            dock.update_theme(theme)
 
     def shutdown_all(self) -> None:
         """Call ``shutdown()`` on every live dock widget before the app quits."""

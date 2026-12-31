@@ -26,6 +26,7 @@ from PySide6.QtGui import QColor
 from gui.managers.dialog_manager import exec_as_modal, get_for_widget
 from core.events.event_bus import EventBus
 from gui.icons import with_icon
+from gui.theme.live_style import follow_theme, refresh_followers
 
 # ---------------------------------------------------------------------------
 # Built-in themes — never persisted, shipped with the app
@@ -143,6 +144,7 @@ class CustomThemeDialog(QDialog):
             color = self.colors.get(key, "#000000")
             btn = QPushButton(color.upper())
             btn.setFixedSize(120, 30)
+            btn.setProperty("shows_theme_colors", True)      # the edited theme, not the active one
             btn.setStyleSheet(self._btn_style(color))
             btn.clicked.connect(lambda checked, k=key, b=btn: self._pick_color(k, b))
             self.buttons[key] = btn
@@ -165,16 +167,15 @@ class CustomThemeDialog(QDialog):
         self._layout.addLayout(btn_row)
 
         self._apply_dialog_chrome()
+        follow_theme(self, self._apply_dialog_chrome)
 
     # ------------------------------------------------------------------
 
-    def _apply_dialog_chrome(self):
-        tm = ThemeManager()
-        t = tm.get_theme()
+    def _apply_dialog_chrome(self, theme: Optional[dict] = None):
+        t = theme or ThemeManager().get_theme()
         self.setStyleSheet(
             f"background-color: {t['bg_main']}; color: {t['text_main']};"
         )
-        save_btn = self.findChild(QPushButton, "")  # handled below via btn_row
         for btn in self.findChildren(QPushButton):
             txt = btn.text()
             if txt == "Save":
@@ -280,6 +281,7 @@ class ThemeManagerDialog(QDialog):
         self._preview_label.setWordWrap(True)
         self._preview_frame = QFrame()
         self._preview_frame.setMinimumHeight(200)
+        self._preview_frame.setProperty("shows_theme_colors", True)      # the selected theme, not the active one
         self._preview_frame.setFrameShape(QFrame.Shape.StyledPanel)
         self._preview_layout = QVBoxLayout(self._preview_frame)
         self._preview_layout.setContentsMargins(0, 0, 0, 0)
@@ -307,10 +309,16 @@ class ThemeManagerDialog(QDialog):
         splitter.setSizes([240, 400])
         self._populate_list()
         self._apply_chrome()
+        follow_theme(self, self._on_theme_switched)
 
         # Keep the list in sync if themes change while dialog is open.
         self._themes_changed_slot = self._safe_repopulate
         self._tm.themes_list_changed.connect(self._themes_changed_slot)
+
+    def _on_theme_switched(self, _theme: dict) -> None:
+        """The theme can also change from the toolbar while this window is open."""
+        self._apply_chrome()
+        self._safe_repopulate()
 
     def _safe_repopulate(self) -> None:
         try:
@@ -762,6 +770,7 @@ class _ThemeManager(QObject):
         app = QApplication.instance()
         if app:
             self._apply_global_style(app)
+        refresh_followers(self.get_theme())
         self.theme_changed.emit(self.theme)
         EventBus.get_instance().theme_changed.emit("THEME_SWITCHED", self.theme)
         return True

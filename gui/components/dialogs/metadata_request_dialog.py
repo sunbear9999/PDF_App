@@ -23,6 +23,7 @@ from core.events.domains.evaluation_events import (
     SourceEvalEvent,
     SourceEvalEventPayload,
 )
+from gui.theme.live_style import hold_theme, themed_style
 
 
 class MetadataRequestDialog(QDialog):
@@ -46,6 +47,7 @@ class MetadataRequestDialog(QDialog):
         self._correlation_id = correlation_id
         self._missing = set(missing_fields)
         self._theme = theme or {}
+        hold_theme(self, "_theme")
         self._bus: EventBus = EventBus.get_instance()
 
         self.setWindowTitle("Source Evaluation: Details Needed")
@@ -129,7 +131,7 @@ class MetadataRequestDialog(QDialog):
         t = self._theme
         if not t:
             return
-        self.setStyleSheet(f"""
+        themed_style(self, lambda t: f"""
             QDialog {{
                 background-color: {t.get('bg_panel', '#2b2b2b')};
                 color: {t.get('text_main', '#ffffff')};
@@ -165,7 +167,7 @@ class MetadataRequestDialog(QDialog):
             QPushButton:hover {{
                 background-color: {t.get('accent_hover', '#357abd')};
             }}
-        """)
+        """, t)
 
     # ------------------------------------------------------------------
     # Emit result back to backend

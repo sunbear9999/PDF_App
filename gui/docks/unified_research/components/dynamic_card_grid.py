@@ -44,10 +44,10 @@ class UniversalCardWidget(BaseCard):
                     btn.clicked.connect(lambda _, u=formatted_url: QDesktopServices.openUrl(QUrl(u)))
 
                 btn_layout.addWidget(btn)
-                btn.setStyleSheet(self.button_style())
 
             btn_layout.addStretch()
             self.body_layout.addLayout(btn_layout)
+        self.update_theme(self.theme)
 
 class DynamicCardGridWidget(QWidget):
     def __init__(self, json_data, theme=None, parent=None):

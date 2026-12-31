@@ -48,6 +48,7 @@ def register_default_docks(dock_manager, window_ref):
             tab = EssayTab(w.project_manager)
             keep_essays(tab, w.app_context)
             attach_essay_todo(tab, w.app_context)
+            tab.update_theme(w.theme_manager.get_theme())      # a restored dock is built long after the first theme
             dock.setWidget(tab)
             fit_dock(dock)
         if getattr(getattr(w, "layout_manager", None), "_restoring_layout", False):

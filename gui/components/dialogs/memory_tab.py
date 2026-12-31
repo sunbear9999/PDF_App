@@ -27,6 +27,7 @@ from gui.components.settings_styles import (
     btn_default, btn_primary, card_style, divider, label_style, section_header, theme_value,
 )
 from gui.icons import with_icon
+from gui.theme.live_style import hold_theme, themed_style
 
 HELP_TOPIC = "core.memory.manager"
 PALETTE_MOUNT = "command_palette"
@@ -86,6 +87,7 @@ class MemoryTab(QWidget):
     def __init__(self, app_context, theme: dict, parent=None) -> None:
         super().__init__(parent)
         self.ctx, self.t = app_context, dict(theme or {})
+        self._snapshot = None
         self.service = getattr(app_context, "memory_manager_service", None)
         self.bus = getattr(app_context, "bus", None)
         self._fast = False
@@ -111,7 +113,7 @@ class MemoryTab(QWidget):
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         body = QWidget()
-        body.setStyleSheet(f"background: {theme_value(self.t, 'bg_main')};")
+        themed_style(body, lambda t: f"background: {theme_value(t, 'bg_main')};", self.t)
         self.layout_ = QVBoxLayout(body)
         self.layout_.setContentsMargins(16, 12, 16, 16)
         self.layout_.setSpacing(8)
@@ -124,12 +126,12 @@ class MemoryTab(QWidget):
 
     def _card(self) -> QFrame:
         card = QFrame()
-        card.setStyleSheet(f"QFrame {{ {card_style(self.t)} }} QLabel {{ border: none; }}")
+        themed_style(card, lambda t: f"QFrame {{ {card_style(t)} }} QLabel {{ border: none; }}", self.t)
         return card
 
     def _button(self, text: str, slot, primary: bool = False) -> QPushButton:
         button = QPushButton(text)
-        button.setStyleSheet(btn_primary(self.t) if primary else btn_default(self.t))
+        themed_style(button, lambda t: btn_primary(t) if primary else btn_default(t), self.t)
         button.clicked.connect(slot)
         return button
 
@@ -142,10 +144,11 @@ class MemoryTab(QWidget):
         row = QHBoxLayout(card)
         self.donut = MemoryDonutWidget(card)
         self.donut.set_theme(self.t)
+        hold_theme(self, "t", self._recolor_donut)
         row.addWidget(self.donut)
         side = QVBoxLayout()
         self.summary = QLabel("Measuring…")
-        self.summary.setStyleSheet(label_style(self.t, size=14))
+        themed_style(self.summary, lambda t: label_style(t, size=14), self.t)
         self.pressure = QLabel("")
         self.legend = QGridLayout()
         self.legend.setHorizontalSpacing(10)
@@ -218,14 +221,14 @@ class MemoryTab(QWidget):
         lay.addLayout(form)
         self.env_note = QLabel(self._env_text())
         self.env_note.setWordWrap(True)
-        self.env_note.setStyleSheet(label_style(self.t, muted=True, size=11))
+        themed_style(self.env_note, lambda t: label_style(t, muted=True, size=11), self.t)
         self.env_note.setVisible(bool(self._env_text()))
         lay.addWidget(self.env_note)
         row = QHBoxLayout()
         row.addWidget(self._button("Apply", self.apply_changes, primary=True))
         row.addWidget(self._button("Help", self.show_help))
         self.status = QLabel("")
-        self.status.setStyleSheet(label_style(self.t, muted=True, size=11))
+        themed_style(self.status, lambda t: label_style(t, muted=True, size=11), self.t)
         row.addWidget(self.status, 1)
         lay.addLayout(row)
         return wrapper
@@ -267,9 +270,14 @@ class MemoryTab(QWidget):
             self._load_settings()
             self.status.setText("Saved.")
 
+    def _recolor_donut(self) -> None:
+        self.donut.set_theme(self.t)
+        self._apply_snapshot(self._snapshot)
+
     def _apply_snapshot(self, snapshot: MemorySnapshot) -> None:
         if not snapshot or not snapshot.total:
             return
+        self._snapshot = snapshot
         slices = memory_slices(snapshot, self.t)
         percent = int(round(snapshot.used_fraction * 100))
         self.donut.set_data(slices, f"{snapshot.used / 1024 ** 3:.1f} / {snapshot.total / 1024 ** 3:.1f} GB\n{percent}%")
@@ -277,7 +285,7 @@ class MemoryTab(QWidget):
                              f"{format_bytes(snapshot.available)} free · swap {format_bytes(snapshot.swap_used)}")
         text, key = PRESSURE_TEXT.get(snapshot.pressure, PRESSURE_TEXT["normal"])
         self.pressure.setText(f"Memory pressure: {text}")
-        self.pressure.setStyleSheet(f"color: {theme_value(self.t, key)}; font-weight: 700;")
+        themed_style(self.pressure, lambda t: f"color: {theme_value(t, key)}; font-weight: 700;", self.t)
         self._fill_legend(slices, snapshot.total)
         self.model.set_rows([item for item in snapshot.consumers if item.bytes or item.can_load])
         self._selection_changed()
@@ -286,8 +294,8 @@ class MemoryTab(QWidget):
         """Rows are reused across snapshots (every 2 s while visible)."""
         while len(self._legend_rows) < len(slices):
             row = (with_icon(QLabel(""), "swatch"), QLabel(), QLabel())
-            row[1].setStyleSheet(label_style(self.t, size=12))
-            row[2].setStyleSheet(label_style(self.t, muted=True, size=12))
+            themed_style(row[1], lambda t: label_style(t, size=12), self.t)
+            themed_style(row[2], lambda t: label_style(t, muted=True, size=12), self.t)
             for column, widget in enumerate(row):
                 self.legend.addWidget(widget, len(self._legend_rows), column)
             self._legend_rows.append(row)

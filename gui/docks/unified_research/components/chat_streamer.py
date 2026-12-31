@@ -5,6 +5,7 @@ from PySide6.QtGui import QCursor, QDesktopServices
 from gui.docks.unified_research.components.note_bubble import NoteBubbleWidget
 from gui.icons import with_icon
 from gui.utils.window_fit import fit_to_screen
+from gui.theme.live_style import follow_theme, themed_style
 
 class ChatMessageWidget(QWidget):
     def __init__(self, sender_name, theme=None, is_user=False, app_context=None, parent=None):
@@ -12,6 +13,7 @@ class ChatMessageWidget(QWidget):
         self._app_context = app_context
         self.raw_buffer = ""
         self.theme = theme
+        follow_theme(self, self.update_theme)
         self.is_user = is_user
 
         self.layout = QVBoxLayout(self)
@@ -140,7 +142,7 @@ class ChatMessageWidget(QWidget):
         if hasattr(self, 'lbl_status'):
             with_icon(self.lbl_status, "refresh", f"<i>{text}</i>")
             if self.theme:
-                self.lbl_status.setStyleSheet(f"color: {self.theme.get('accent', '#b366ff')}; font-size: 12px; font-weight: bold;")
+                themed_style(self.lbl_status, lambda t: f"color: {t.get('accent', '#b366ff')}; font-size: 12px; font-weight: bold;", self.theme)
             self.lbl_status.show()
         
     def hide_status(self):
@@ -157,10 +159,9 @@ class ChatMessageWidget(QWidget):
             self.main_browser.show()
             self.main_browser.setMarkdown(f"**Error:** {self.raw_buffer}")
             if self.theme:
-                self.main_browser.setStyleSheet(
-                    f"color: {self.theme.get('error', '#ff6666')}; "
-                    "background: transparent; border: none;"
-                )
+                themed_style(self.main_browser, lambda t: (
+                    f"color: {t.get('error', '#ff6666')}; "
+                    "background: transparent; border: none;"), self.theme)
             self._resize_browser(self.main_browser)
 
     def append_chunk(self, chunk):
@@ -195,10 +196,9 @@ class ChatMessageWidget(QWidget):
     def add_notice(self, text):
         """Show a compact system acknowledgement outside the answer body."""
         notice = with_icon(QLabel(f"{text}"), "check")
-        notice.setStyleSheet(
+        themed_style(notice, lambda t: (
             f"color: {(self.theme or {}).get('text_muted', '#aaa')}; "
-            "font-size: 11px; padding: 3px 0;"
-        )
+            "font-size: 11px; padding: 3px 0;"), self.theme)
         self.bubbles_layout.addWidget(notice)
 
     def add_manifest_update(self, changes, open_callback=None):

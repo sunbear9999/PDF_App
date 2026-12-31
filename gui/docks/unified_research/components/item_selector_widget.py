@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton,
     QScrollArea, QVBoxLayout, QWidget,
 )
+from gui.theme.live_style import hold_theme, themed_style
 
 
 class ItemSelectorWidget(QWidget):
@@ -39,6 +40,7 @@ class ItemSelectorWidget(QWidget):
         self._display_key = display_key
         self._subtitle_key = subtitle_key
         self._theme = theme or {}
+        hold_theme(self, "_theme")
         self._boxes: List[QCheckBox] = []
 
         self._build_ui(title, action_label)
@@ -61,11 +63,6 @@ class ItemSelectorWidget(QWidget):
         return ""
 
     def _build_ui(self, title: str, action_label: str):
-        bg = self._theme.get("bg_panel", "#1e1e2e")
-        text_main = self._theme.get("text_main", "#e0e0e0")
-        text_muted = self._theme.get("text_muted", "#888")
-        accent = self._theme.get("accent", "#8b63d8")
-        border = self._theme.get("border", "#3a3a5c")
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -73,7 +70,7 @@ class ItemSelectorWidget(QWidget):
 
         # Header
         hdr = QLabel(f"<b>{title}</b>")
-        hdr.setStyleSheet(f"color:{text_main}; padding:6px 4px 2px 4px; font-size:13px;")
+        themed_style(hdr, lambda t: f"color:{t.get('text_main', '#e0e0e0')}; padding:6px 4px 2px 4px; font-size:13px;", self._theme)
         layout.addWidget(hdr)
 
         # Select-all row
@@ -83,7 +80,7 @@ class ItemSelectorWidget(QWidget):
         btn_none = QPushButton("Select None")
         for b in (btn_all, btn_none):
             b.setFixedHeight(22)
-            b.setStyleSheet(f"color:{text_muted}; border:1px solid {border}; border-radius:3px; padding:0 6px;")
+            themed_style(b, lambda t: f"color:{t.get('text_muted', '#888')}; border:1px solid {t.get('border', '#3a3a5c')}; border-radius:3px; padding:0 6px;", self._theme)
         btn_all.clicked.connect(self._select_all)
         btn_none.clicked.connect(self._select_none)
         ctrl_row.addWidget(btn_all)
@@ -96,17 +93,16 @@ class ItemSelectorWidget(QWidget):
         scroll.setWidgetResizable(True)
         scroll.setStyleSheet("border: none;")
         inner = QWidget()
-        inner.setStyleSheet(f"background:{bg};")
+        themed_style(inner, lambda t: f"background:{t.get('bg_panel', '#1e1e2e')};", self._theme)
         list_layout = QVBoxLayout(inner)
         list_layout.setContentsMargins(4, 4, 4, 4)
         list_layout.setSpacing(3)
 
         for item in self._items:
             frame = QFrame()
-            frame.setStyleSheet(
-                f"QFrame {{ background: {bg}; border: 1px solid {border}; border-radius:5px; }}"
-                f"QFrame:hover {{ border-color: {accent}; }}"
-            )
+            themed_style(frame, lambda t: (
+                f"QFrame {{ background: {t.get('bg_panel', '#1e1e2e')}; border: 1px solid {t.get('border', '#3a3a5c')}; border-radius:5px; }}"
+                f"QFrame:hover {{ border-color: {t.get('accent', '#8b63d8')}; }}"), self._theme)
             row = QVBoxLayout(frame)
             row.setContentsMargins(8, 6, 8, 6)
             row.setSpacing(2)
@@ -114,8 +110,7 @@ class ItemSelectorWidget(QWidget):
             label_text = self._item_label(item)
             cb = QCheckBox(label_text)
             cb.setChecked(True)
-            cb.setWordWrap(True)
-            cb.setStyleSheet(f"color:{text_main};")
+            themed_style(cb, lambda t: f"color:{t.get('text_main', '#e0e0e0')};", self._theme)
             cb.setProperty("_item", item)
             self._boxes.append(cb)
             row.addWidget(cb)
@@ -123,7 +118,7 @@ class ItemSelectorWidget(QWidget):
             sub = self._item_subtitle(item)
             if sub:
                 sub_lbl = QLabel(sub)
-                sub_lbl.setStyleSheet(f"color:{text_muted}; font-size:11px; padding-left:20px;")
+                themed_style(sub_lbl, lambda t: f"color:{t.get('text_muted', '#888')}; font-size:11px; padding-left:20px;", self._theme)
                 row.addWidget(sub_lbl)
 
             list_layout.addWidget(frame)
@@ -136,10 +131,9 @@ class ItemSelectorWidget(QWidget):
         # Action button
         btn_confirm = QPushButton(action_label)
         btn_confirm.setFixedHeight(32)
-        btn_confirm.setStyleSheet(
-            f"QPushButton {{ background:{accent}; color:#fff; border:none; border-radius:5px; font-weight:bold; }}"
-            f"QPushButton:hover {{ background: #9f7de8; }}"
-        )
+        themed_style(btn_confirm, lambda t: (
+            f"QPushButton {{ background:{t.get('accent', '#8b63d8')}; color:#fff; border:none; border-radius:5px; font-weight:bold; }}"
+            f"QPushButton:hover {{ background: #9f7de8; }}"), self._theme)
         btn_confirm.clicked.connect(self._on_confirm)
         layout.addWidget(btn_confirm)
 

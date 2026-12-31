@@ -14,7 +14,7 @@ class NoteBubbleWidget(BaseCard):
     search_requested = Signal(str)         # quote (for finding similar context)
 
     def __init__(self, doc_name, quote, note="", theme=None, parent=None, source_meta=None, *, app_context=None):
-        super().__init__(theme=theme, accent_color=(theme or {}).get("accent", "#b366ff"), parent=parent)
+        super().__init__(theme=theme, accent_color="accent", parent=parent)
         self.doc_name = doc_name
         self.quote = quote
         self.current_note = note

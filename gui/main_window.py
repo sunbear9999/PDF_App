@@ -22,6 +22,7 @@ from gui.components.main_toolbar import MainToolbar
 from gui.icons import with_icon
 from gui.components.pdf_anchor_navigation import show_pdf_anchor
 from core.events.domains.project_events import ProjectIntent, ProjectPayload
+from gui.theme.live_style import run_safely
 
 # Smaller than any supported screen (1366x768 at 200% is 683x384); docks scroll below their natural size.
 MINIMUM_SIZE = QSize(640, 380)
@@ -138,7 +139,6 @@ class MainWindow(QMainWindow):
         # Connect Theme Manager — also relay into the EventBus so BaseDock
         # subclasses (including future plugin docks) auto-receive theme changes.
         self.theme_manager.theme_changed.connect(self.update_theme)
-        self.theme_manager.theme_changed.connect(self._relay_theme)
         self.update_theme(self.theme_manager.get_theme())
 
         # Timers
@@ -601,9 +601,6 @@ class MainWindow(QMainWindow):
     def _load_active_ai_model(self):
         return self._get_active_ai_model()
 
-    def _relay_theme(self, theme) -> None:
-        self.bus.theme_changed.emit("theme_changed", theme)
-
     def _show_status_message(self, message: str, duration: int) -> None:
         self.statusBar().showMessage(message, duration)
 
@@ -785,10 +782,7 @@ class MainWindow(QMainWindow):
             self.lbl_ocr_banner.setStyleSheet("font-weight: bold; color: #1e1e1e; border: none;")
         self.dock_manager.broadcast_theme(theme)
         if hasattr(self.viewer, "update_theme"):
-            try:
-                self.viewer.update_theme(theme)
-            except RuntimeError:
-                pass
+            run_safely(self.viewer, self.viewer.update_theme, theme)
         if hasattr(self, "process_monitor"):
             self.process_monitor.set_theme(theme)
         from gui.theme.global_styles import get_global_stylesheet

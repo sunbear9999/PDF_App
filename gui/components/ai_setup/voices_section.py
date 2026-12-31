@@ -11,15 +11,14 @@ from core.events.domains.ai_setup_events import PIPER_PROGRAM
 from gui.components.ai_setup.rows import _InstalledVoiceRow, _CatalogVoiceRow, _ProgressRow
 from gui.components.settings_styles import theme_value as _t, label_style as _label_style, btn_primary as _btn_primary
 from gui.icons import with_icon
+from gui.theme.live_style import themed_style, themed_text
 
 
 class VoicesSection:
     def _build_tts_section(self, t: dict) -> QWidget:
-        bg = _t(t, "bg_main")
-        muted = _t(t, "text_muted")
 
         w = QWidget()
-        w.setStyleSheet(f"background: {bg};")
+        themed_style(w, lambda t: f"background: {_t(t, 'bg_main')};", t)
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
@@ -28,10 +27,10 @@ class VoicesSection:
         hdr_row.addWidget(self._make_section_hdr("Text-to-Speech Voices", t))
         hdr_row.addStretch()
         self._piper_status_lbl = QLabel("Checking…")
-        self._piper_status_lbl.setStyleSheet(_label_style(t, muted=True, size=12))
+        themed_style(self._piper_status_lbl, lambda t: _label_style(t, muted=True, size=12), t)
         self._piper_install_btn = QPushButton("Install Piper")
         self._piper_install_btn.setFixedHeight(28)
-        self._piper_install_btn.setStyleSheet(_btn_primary(t))
+        themed_style(self._piper_install_btn, _btn_primary, t)
         self._piper_install_btn.setVisible(False)
         self._piper_install_btn.clicked.connect(self._on_install_piper)
         hdr_row.addWidget(self._piper_status_lbl)
@@ -42,30 +41,26 @@ class VoicesSection:
         lay.addWidget(self._piper_progress)
 
         inst_hdr = QLabel("Installed Voices")
-        inst_hdr.setStyleSheet(
-            f"color: {muted}; font-size: 12px; font-weight: 600; background: transparent;"
-        )
+        themed_style(inst_hdr, lambda t: f"color: {_t(t, 'text_muted')}; font-size: 12px; font-weight: 600; background: transparent;", t)
         lay.addWidget(inst_hdr)
 
         self._installed_voices_container = QWidget()
-        self._installed_voices_container.setStyleSheet(f"background: {bg};")
+        themed_style(self._installed_voices_container, lambda t: f"background: {_t(t, 'bg_main')};", t)
         self._installed_voices_lay = QVBoxLayout(self._installed_voices_container)
         self._installed_voices_lay.setContentsMargins(0, 0, 0, 0)
         self._installed_voices_lay.setSpacing(2)
         lay.addWidget(self._installed_voices_container)
 
         self._no_voices_lbl = QLabel("No voices installed. Download one below.")
-        self._no_voices_lbl.setStyleSheet(_label_style(t, muted=True, size=12))
+        themed_style(self._no_voices_lbl, lambda t: _label_style(t, muted=True, size=12), t)
         lay.addWidget(self._no_voices_lbl)
 
         avail_hdr = QLabel("Available Voices")
-        avail_hdr.setStyleSheet(
-            f"color: {muted}; font-size: 12px; font-weight: 600; background: transparent;"
-        )
+        themed_style(avail_hdr, lambda t: f"color: {_t(t, 'text_muted')}; font-size: 12px; font-weight: 600; background: transparent;", t)
         lay.addWidget(avail_hdr)
 
         self._voice_catalog_container = QWidget()
-        self._voice_catalog_container.setStyleSheet(f"background: {bg};")
+        themed_style(self._voice_catalog_container, lambda t: f"background: {_t(t, 'bg_main')};", t)
         self._voice_catalog_lay = QVBoxLayout(self._voice_catalog_container)
         self._voice_catalog_lay.setContentsMargins(0, 0, 0, 0)
         self._voice_catalog_lay.setSpacing(4)
@@ -80,14 +75,11 @@ class VoicesSection:
         t = self._theme
 
         piper_ok = bool(getattr(self, '_setup_snapshot', {}).get('piper_installed'))
-        success = _t(t, "success", "#00cc66")
-        muted = _t(t, "text_muted", "#888")
-
-        if piper_ok:
-            with_icon(self._piper_status_lbl, "success",
-                      f"<span style='color:{success}; font-weight:600;'>Piper installed</span>", success)
-        else:
-            with_icon(self._piper_status_lbl, "unset", f"<span style='color:{muted};'>Piper not installed</span>", muted)
+        role, weight, text = (("success", 600, "Piper installed") if piper_ok
+                              else ("text_muted", 400, "Piper not installed"))
+        with_icon(self._piper_status_lbl, "success" if piper_ok else "unset", color=role)
+        themed_text(self._piper_status_lbl,
+                    lambda t: f"<span style='color:{_t(t, role)}; font-weight:{weight};'>{text}</span>", t)
         self._piper_install_btn.setVisible(not piper_ok)
 
         self._clear_layout(self._installed_voices_lay)

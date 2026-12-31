@@ -13,6 +13,7 @@ from core.services.system.setup_items import SetupItem, size_text
 from gui.components.flow_layout import FlowLayout
 from gui.components.settings_styles import btn_default, btn_primary, btn_small_remove, label_style, progress_bar_style, theme_value
 from gui.icons import with_icon
+from gui.theme.live_style import hold_theme, themed_style
 
 NOT_REMOVABLE = frozenset({"dependency:tesseract_ocr"})     # installed by the system, removed there too
 
@@ -27,6 +28,7 @@ class SetupItemCard(QFrame):
     def __init__(self, item: SetupItem, theme: dict, parent=None) -> None:
         super().__init__(parent)
         self.item, self._theme = item, theme
+        hold_theme(self, "_theme")
         self.setObjectName("setupItem")
         self._frame("border")
         layout = QVBoxLayout(self)
@@ -34,10 +36,10 @@ class SetupItemCard(QFrame):
         layout.setSpacing(4)
         top = QHBoxLayout()
         name = QLabel(item.name)
-        name.setStyleSheet(label_style(theme, size=13) + " font-weight: 700;")
+        themed_style(name, lambda t: label_style(t, size=13) + " font-weight: 700;", theme)
         name.setWordWrap(True)
         self.state = QLabel()
-        self.state.setStyleSheet(label_style(theme, muted=True, size=12))
+        themed_style(self.state, lambda t: label_style(t, muted=True, size=12), theme)
         self.state.setWordWrap(True)
         self.state.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         top.addWidget(name, 1)
@@ -54,7 +56,7 @@ class SetupItemCard(QFrame):
         self.bar = QProgressBar()
         self.bar.setFixedHeight(10)
         self.bar.setTextVisible(False)
-        self.bar.setStyleSheet(progress_bar_style(theme))
+        themed_style(self.bar, progress_bar_style, theme)
         layout.addWidget(self.bar)
         layout.addLayout(self._buttons(size))
 
@@ -62,7 +64,7 @@ class SetupItemCard(QFrame):
         label = QLabel(text)
         label.setWordWrap(True)
         label.setTextFormat(Qt.TextFormat.PlainText)
-        label.setStyleSheet(label_style(self._theme, muted=muted, size=12))
+        themed_style(label, lambda t: label_style(t, muted=muted, size=12), self._theme)
         return label
 
     def _buttons(self, size: str) -> FlowLayout:
@@ -74,11 +76,11 @@ class SetupItemCard(QFrame):
         for button, style, signal in (
                 (self.install, btn_primary, self.install_requested), (self.switch_on, btn_primary, self.switch_on_requested),
                 (self.cancel, btn_default, self.cancel_requested), (self.remove, btn_small_remove, self.remove_requested)):
-            button.setStyleSheet(style(self._theme))
+            themed_style(button, style, self._theme)
             button.clicked.connect(lambda _=False, s=signal: s.emit(self.item))
             button.setAccessibleName(f"{button.text() or 'Install'}: {self.item.name}")
             row.addWidget(button)
-        self.help.setStyleSheet(btn_default(self._theme))
+        themed_style(self.help, btn_default, self._theme)
         self.help.clicked.connect(lambda: self.help_requested.emit(self.item.help_topic))
         row.addWidget(self.help)
         return row
@@ -127,6 +129,7 @@ class SetupItemCard(QFrame):
         self._frame("accent" if on else "border")
 
     def _frame(self, color: str) -> None:
-        self.setStyleSheet(f"#setupItem {{ background: {theme_value(self._theme, 'bg_panel', '#2b2b2b')}; border: "
-                           f"{2 if color == 'accent' else 1}px solid {theme_value(self._theme, color, '#444')}; "
-                           "border-radius: 8px; }")
+        themed_style(self, lambda t: (
+            f"#setupItem {{ background: {theme_value(t, 'bg_panel', '#2b2b2b')}; border: "
+                           f"{2 if color == 'accent' else 1}px solid {theme_value(t, color, '#444')}; "
+                           "border-radius: 8px; }"), self._theme)

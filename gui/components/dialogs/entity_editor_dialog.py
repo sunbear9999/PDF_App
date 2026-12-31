@@ -2,6 +2,7 @@ from PySide6.QtWidgets import (QDialog, QFormLayout, QLineEdit, QTextEdit,
                              QDialogButtonBox, QSpinBox, QDoubleSpinBox, QBoxLayout, QComboBox, QVBoxLayout)
 from PySide6.QtCore import Qt
 from core.ontology.registry import OntologyRegistry
+from gui.theme.live_style import hold_theme, themed_style
 class EntityEditorDialog(QDialog):
     """Dynamically builds an edit form based on the Ontology Blueprint."""
     def __init__(self, entity, theme=None, parent=None):
@@ -9,6 +10,7 @@ class EntityEditorDialog(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.entity = entity
         self.theme = theme
+        hold_theme(self, "theme")
         self.registry = OntologyRegistry()
         self.blueprint = self.registry.get_entity_blueprint(self.entity.entity_type)
         
@@ -61,7 +63,7 @@ class EntityEditorDialog(QDialog):
         layout.addWidget(self.button_box)
         
         if self.theme:
-            self.setStyleSheet(f"background-color: {self.theme['bg_panel']}; color: {self.theme['text_main']};")
+            themed_style(self, lambda t: f"background-color: {t['bg_panel']}; color: {t['text_main']};", self.theme)
 
     def get_updated_properties(self):
         """Returns the dictionary of updated properties."""

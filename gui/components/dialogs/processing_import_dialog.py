@@ -21,6 +21,7 @@ from core.events.domains.metadata_events import TagEvent, TagIntent, TagPayload
 from core.events.event_bus import EventBus
 from gui.components.capability_gate import CapabilityGate
 from gui.components.checkable_choice_list import CheckableChoiceList
+from gui.theme.live_style import themed_style
 
 WIDTH, HEIGHT = 640, 720
 _CATEGORY_LABELS = {
@@ -222,17 +223,17 @@ class ProcessingImportDialog(QDialog):
             "text_muted": "#aaaaaa", "border": "#444444",
             "accent": "#b366ff",
         }
-        self.setStyleSheet(f"""
+        themed_style(self, lambda t: f"""
             QDialog, QWidget#ImportPlan {{
-                background-color: {theme['bg_main']};
-                color: {theme['text_main']};
+                background-color: {t['bg_main']};
+                color: {t['text_main']};
             }}
             QLabel, QCheckBox, QGroupBox {{
-                color: {theme['text_main']};
+                color: {t['text_main']};
             }}
             QGroupBox {{
-                background-color: {theme['bg_panel']};
-                border: 1px solid {theme['border']};
+                background-color: {t['bg_panel']};
+                border: 1px solid {t['border']};
                 border-radius: 6px;
                 margin-top: 10px;
                 padding: 10px 8px 8px 8px;
@@ -244,43 +245,42 @@ class ProcessingImportDialog(QDialog):
                 padding: 0 4px;
             }}
             QComboBox {{
-                background-color: {theme['bg_input']};
-                color: {theme['text_main']};
-                border: 1px solid {theme['border']};
+                background-color: {t['bg_input']};
+                color: {t['text_main']};
+                border: 1px solid {t['border']};
                 border-radius: 4px;
                 padding: 5px 8px;
                 min-height: 20px;
             }}
             QComboBox QAbstractItemView {{
-                background-color: {theme['bg_panel']};
-                color: {theme['text_main']};
-                selection-background-color: {theme['accent']};
-                border: 1px solid {theme['border']};
+                background-color: {t['bg_panel']};
+                color: {t['text_main']};
+                selection-background-color: {t['accent']};
+                border: 1px solid {t['border']};
             }}
             QCheckBox::indicator {{
                 width: 16px;
                 height: 16px;
             }}
             QPushButton {{
-                background-color: {theme['bg_panel']};
-                color: {theme['text_main']};
-                border: 1px solid {theme['border']};
+                background-color: {t['bg_panel']};
+                color: {t['text_main']};
+                border: 1px solid {t['border']};
                 border-radius: 4px;
                 padding: 6px 14px;
             }}
             QPushButton:hover {{
-                background-color: {theme['bg_input']};
+                background-color: {t['bg_input']};
             }}
-        """)
+        """, theme)
         ok_button = self.findChild(
             QDialogButtonBox
         ).button(QDialogButtonBox.StandardButton.Ok)
         if ok_button:
-            ok_button.setStyleSheet(
-                f"background-color: {theme['accent']}; color: white; "
+            themed_style(ok_button, lambda t: (
+                f"background-color: {t['accent']}; color: white; "
                 "border: none; border-radius: 4px; padding: 6px 14px; "
-                "font-weight: bold;"
-            )
+                "font-weight: bold;"), theme)
 
     def _preset_stages(self, preset):
         """Stages the preset selects for any source type in this batch."""

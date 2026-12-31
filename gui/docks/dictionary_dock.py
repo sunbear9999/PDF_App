@@ -15,7 +15,6 @@ class AddWordDialog(BaseDialog):
     def __init__(self, theme=None, parent=None):
         super().__init__("Add Custom Word", theme=theme, parent=parent)
         self.setMinimumWidth(400)
-        self.update_theme(self.theme)
 
         layout = QVBoxLayout(self)
 
@@ -38,6 +37,10 @@ class AddWordDialog(BaseDialog):
         btn_layout.addWidget(self.btn_cancel)
         btn_layout.addWidget(self.btn_save)
         layout.addLayout(btn_layout)
+        self.update_theme(self.theme)
+
+    def update_theme(self, theme):
+        super().update_theme(theme)
         self.btn_save.setStyleSheet(self.button_style(accent=True))
 
     def get_data(self):
@@ -158,6 +161,7 @@ class DictionaryTab(QWidget):
         layout.addLayout(options_layout)
 
         self.lbl_status = QLabel("")
+        self._status_role = "warning"
         self.lbl_status.hide()
         layout.addWidget(self.lbl_status)
 
@@ -251,13 +255,13 @@ class DictionaryTab(QWidget):
 
         elif status == DictionaryEvent.WORD_ADDED:
             with_icon(self.lbl_status, "dot_ok", f"Successfully added '{payload.get('word')}'!")
-            self.lbl_status.setStyleSheet("color: #00cc66; font-weight: bold;")
+            self._style_status("success")
             self.lbl_status.show()
             self.public_search(payload.get("word"))
 
         elif status == DictionaryEvent.IMPORT_SUCCESS:
             with_icon(self.lbl_status, "dot_ok", "Import successful!")
-            self.lbl_status.setStyleSheet("color: #00cc66; font-weight: bold;")
+            self._style_status("success")
 
         elif status == DictionaryEvent.PUBLIC_SEARCH:
             query = payload.get("query", "")
@@ -289,6 +293,10 @@ class DictionaryTab(QWidget):
             )
             self.output_layout.addWidget(bubble)
 
+    def _style_status(self, role):
+        self._status_role = role
+        self.lbl_status.setStyleSheet(f"color: {self.theme[role]}; font-weight: bold;")
+
     def update_theme(self, theme):
         self.theme = theme
         self.setStyleSheet(f"background-color: {theme['bg_main']}; color: {theme['text_main']};")
@@ -306,7 +314,7 @@ class DictionaryTab(QWidget):
         self.btn_import.setStyleSheet(style_btn)
         self.btn_add.setStyleSheet(style_btn)
         self.btn_search.setStyleSheet(style_btn_accent)
-        self.lbl_status.setStyleSheet(f"color: {theme['warning']}; font-weight: bold;")
+        self._style_status(self._status_role)
 
         for i in range(self.output_layout.count()):
             widget = self.output_layout.itemAt(i).widget()

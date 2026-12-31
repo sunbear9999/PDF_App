@@ -21,6 +21,7 @@ from core.events.domains.project_events import ProjectEvent
 from core.registries import local_features
 from gui.utils.document_helpers import active_pdf_paths, prune_doc_names
 from gui.icons import resolve, split_symbol, with_icon
+from gui.theme.live_style import run_safely, themed_style
 
 # Help and tutorials name a tab by its number, so a number never changes or moves to another tab.
 TAB_CHAT, TAB_BRAINSTORM, TAB_SEARCH = 0, 2, 3
@@ -29,6 +30,11 @@ TAB_CHAT, TAB_BRAINSTORM, TAB_SEARCH = 0, 2, 3
 # an "Index now" notice): this dock only reports coverage, it never indexes.
 INDEX_STATUS_TIP = ("Meaning search covers indexed sources. Sources are indexed by Intelligence "
                     "(Embeddings) when imported; Papyrus offers \"Index now\" if a search needs more.")
+
+
+def _nav_button_style(t: dict) -> str:
+    return (f"QPushButton {{ border: none; background: transparent; font-size: 11px; font-weight: bold; "
+            f"color: {t['text_muted']}; }} QPushButton:checked {{ color: {t['accent']}; }}")
 
 
 class UnifiedResearchDock(QDockWidget):
@@ -50,7 +56,7 @@ class UnifiedResearchDock(QDockWidget):
         line = QFrame()
         line.setFrameShape(QFrame.VLine)
         line.setFixedWidth(1)
-        line.setStyleSheet("background-color: #444;")
+        themed_style(line, lambda t: f"background-color: {t['border']};")
         self.main_layout.addWidget(line)
 
         self.active_docs, self.active_tags = [], []
@@ -74,7 +80,6 @@ class UnifiedResearchDock(QDockWidget):
         self.bus.plugin_unloaded.connect(self.remove_plugin_tabs)
         self.bus.plugin_loaded.connect(self._on_plugin_loaded)
         # Auto-update theme whenever the app theme changes
-        self.bus.theme_changed.connect(self._on_bus_theme_changed)
         self.bus.active_model_changed.connect(self._on_active_model_changed)
         self.bus.intelligence_state_changed.connect(
             self._on_intelligence_state_changed
@@ -117,10 +122,6 @@ class UnifiedResearchDock(QDockWidget):
         if hasattr(self, "btn_filter"):
             with_icon(self.btn_filter, "settings", f"Filter Context ({len(self.active_docs)} Docs, {len(self.active_tags)} Tags)")
 
-    def _on_bus_theme_changed(self, event, theme):
-        if isinstance(theme, dict):
-            self.update_theme(theme)
-
     def closeEvent(self, event):
         for widget in getattr(self, "_plugin_tab_widgets", []):
             if hasattr(widget, "_stop_loader"):
@@ -150,7 +151,7 @@ class UnifiedResearchDock(QDockWidget):
             btn.setAccessibleName(label)
             btn.setCheckable(True)
             btn.setFixedSize(40, 44)
-            btn.setStyleSheet("QPushButton { border: none; background: transparent; font-size: 11px; font-weight: bold; color: #888; } QPushButton:checked { color: #b366ff; }")
+            themed_style(btn, _nav_button_style)
             btn.clicked.connect(lambda checked, idx=index: self.select_tab(idx))
             self.nav_group.addButton(btn, index)
             sidebar_layout.addWidget(btn)
@@ -276,11 +277,7 @@ class UnifiedResearchDock(QDockWidget):
                 btn.setCheckable(True)
                 btn.setFixedSize(40, 44)
                 btn.setToolTip(spec.label)
-                btn.setStyleSheet(
-                    "QPushButton { border: none; background: transparent; font-size: 11px;"
-                    " font-weight: bold; color: #888; }"
-                    " QPushButton:checked { color: #b366ff; }"
-                )
+                themed_style(btn, _nav_button_style)
                 plugin_id = getattr(spec, "plugin_id", "")
                 if plugin_id:
                     btn.setProperty("papyrus_plugin_id", plugin_id)
@@ -410,7 +407,7 @@ class UnifiedResearchDock(QDockWidget):
 
         # Pass theme safely to child tabs
         for tab in self.tabs.values():
-            tab.update_theme(theme)
+            run_safely(tab, tab.update_theme, theme)
         for widget in getattr(self, "_plugin_tab_widgets", []):
             plugin_id = widget.property("papyrus_plugin_id")
             if plugin_id:
@@ -427,7 +424,7 @@ class UnifiedResearchDock(QDockWidget):
                 for i in range(tab.chat_layout.count()):
                     widget = tab.chat_layout.itemAt(i).widget()
                     if hasattr(widget, 'update_theme'):
-                        widget.update_theme(theme)
+                        run_safely(widget, widget.update_theme, theme)
 
     def _open_project_brief(self):
         dm = get_for_widget(self)

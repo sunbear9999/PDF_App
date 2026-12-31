@@ -5,6 +5,7 @@ from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QPlainTextEdit, QTool
 from gui.components.intelligence_view_builders import overview_text
 from gui.components.settings_styles import card_style, label_style, input_style, btn_default, theme_value
 from gui.theme.theme import ThemeManager
+from gui.theme.live_style import themed_style
 
 
 class IntelligenceOverview(QWidget):
@@ -24,8 +25,8 @@ class IntelligenceOverview(QWidget):
         self.values = {}
         theme = ThemeManager().get_theme()
         self.setObjectName("IntelligenceOverview")
-        self.setStyleSheet("QWidget#IntelligenceOverview { background: "+theme_value(theme, "bg_main", "#202020")+"; }")
-        self.summary.setStyleSheet(label_style(theme))
+        themed_style(self, lambda t: "QWidget#IntelligenceOverview { background: "+theme_value(t, "bg_main", "#202020")+"; }", theme)
+        themed_style(self.summary, label_style, theme)
         for index, (key, title, detail) in enumerate([
             ("entities", "Entities", "Distinct people, places and concepts with current mentions."),
             ("mentions", "Mentions", "Occurrences linked to an entity throughout the source."),
@@ -36,31 +37,31 @@ class IntelligenceOverview(QWidget):
         ]):
             card = QFrame(self.cards)
             card.setObjectName("IntelligenceCountCard")
-            card.setStyleSheet("QFrame#IntelligenceCountCard {"+card_style(theme)+"}")
+            themed_style(card, lambda t: "QFrame#IntelligenceCountCard {"+card_style(t)+"}", theme)
             inner = QVBoxLayout(card)
             value = QLabel("—", card)
-            value.setStyleSheet(label_style(theme, size=24))
+            themed_style(value, lambda t: label_style(t, size=24), theme)
             inner.addWidget(value)
             title_label = QLabel(title, card)
-            title_label.setStyleSheet(label_style(theme))
+            themed_style(title_label, label_style, theme)
             inner.addWidget(title_label)
             description = QLabel(detail, card)
             description.setWordWrap(True)
-            description.setStyleSheet(label_style(theme, muted=True, size=12))
+            themed_style(description, lambda t: label_style(t, muted=True, size=12), theme)
             inner.addWidget(description)
             grid.addWidget(card, index//2, index % 2)
             self.values[key] = value
         layout.addWidget(self.cards)
         self.disclosure = QToolButton(self)
         self.disclosure.setText("Processing details")
-        self.disclosure.setStyleSheet(btn_default(theme))
+        themed_style(self.disclosure, btn_default, theme)
         self.disclosure.setCheckable(True)
         self.disclosure.setArrowType(Qt.ArrowType.RightArrow)
         self.disclosure.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         layout.addWidget(self.disclosure)
         self.details = QPlainTextEdit(self)
         self.details.setReadOnly(True)
-        self.details.setStyleSheet(input_style(theme)+label_style(theme))
+        themed_style(self.details, lambda t: input_style(t)+label_style(t), theme)
         self.details.setMaximumHeight(200)
         self.details.hide()
         self.disclosure.toggled.connect(self._toggle_details)

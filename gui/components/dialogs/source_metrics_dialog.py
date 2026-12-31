@@ -21,6 +21,7 @@ from core.events.domains.evaluation_events import SourceEvalEvent, SourceEvalInt
 from core.events.event_bus import EventBus
 from gui.icons import with_icon
 from gui.theme.fonts import bold_font
+from gui.theme.live_style import hold_theme, themed_style
 
 RED, AMBER, BLUE, GREY = "#b3261e", "#8a5200", "#1f5f99", "#4a4a4a"        # white text stays readable on each
 RESULT_WORDS = {
@@ -56,7 +57,8 @@ class SourceMetricsDialog(QDialog):
         self.resize(820, 720)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self._build_ui()
-        self.setStyleSheet(_style(self._theme))
+        themed_style(self, _style, self._theme)
+        hold_theme(self, "_theme")
         self.refresh()
         self._bus = EventBus.get_instance()
         self._bus.source_eval_state_changed.connect(self._on_eval_event)

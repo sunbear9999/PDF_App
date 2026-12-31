@@ -10,16 +10,14 @@ from PySide6.QtWidgets import QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QL
 
 from gui.components.ai_setup.rows import _BackendCard, _InstalledModelRow, _CatalogModelRow
 from gui.components.settings_styles import theme_value as _t, label_style as _label_style, card_style as _card_style
+from gui.theme.live_style import themed_style, themed_text
 
 
 class ModelsSection:
     def _build_hardware_section(self, t: dict) -> QWidget:
-        bg = _t(t, "bg_main")
-        fg = _t(t, "text_main")
-        muted = _t(t, "text_muted")
 
         w = QWidget()
-        w.setStyleSheet(f"background: {bg};")
+        themed_style(w, lambda t: f"background: {_t(t, 'bg_main')};", t)
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
@@ -27,19 +25,19 @@ class ModelsSection:
 
         card = QFrame()
         card.setFrameShape(QFrame.Shape.StyledPanel)
-        card.setStyleSheet(f"QFrame {{ {_card_style(t)} }}")
+        themed_style(card, lambda t: f"QFrame {{ {_card_style(t)} }}", t)
         grid = QGridLayout(card)
         grid.setContentsMargins(14, 10, 14, 10)
         grid.setSpacing(8)
 
         def _lbl(text):
             l = QLabel(text)
-            l.setStyleSheet(f"color: {muted}; background: transparent; border: none;")
+            themed_style(l, lambda t: f"color: {_t(t, 'text_muted')}; background: transparent; border: none;", t)
             return l
 
         def _val():
             l = QLabel("Detecting…")
-            l.setStyleSheet(f"color: {fg}; background: transparent; border: none;")
+            themed_style(l, lambda t: f"color: {_t(t, 'text_main')}; background: transparent; border: none;", t)
             return l
 
         self._hw_ram_lbl = _val()
@@ -59,9 +57,8 @@ class ModelsSection:
         return w
 
     def _build_backends_section(self, t: dict) -> QWidget:
-        bg = _t(t, "bg_main")
         w = QWidget()
-        w.setStyleSheet(f"background: {bg};")
+        themed_style(w, lambda t: f"background: {_t(t, 'bg_main')};", t)
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
@@ -72,15 +69,9 @@ class ModelsSection:
         return w
 
     def _build_models_section(self, t: dict) -> QWidget:
-        bg = _t(t, "bg_main")
-        fg = _t(t, "text_main")
-        muted = _t(t, "text_muted")
-        accent = _t(t, "accent")
-        border = _t(t, "border")
-        bg_panel = _t(t, "bg_panel")
 
         w = QWidget()
-        w.setStyleSheet(f"background: {bg};")
+        themed_style(w, lambda t: f"background: {_t(t, 'bg_main')};", t)
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
@@ -88,7 +79,7 @@ class ModelsSection:
         hdr_row = QHBoxLayout()
         self._models_hdr = self._make_section_hdr("Models", t)
         self._models_backend_lbl = QLabel("")
-        self._models_backend_lbl.setStyleSheet(_label_style(t, muted=True, size=12))
+        themed_style(self._models_backend_lbl, lambda t: _label_style(t, muted=True, size=12), t)
         hdr_row.addWidget(self._models_hdr)
         hdr_row.addWidget(self._models_backend_lbl)
         hdr_row.addStretch()
@@ -96,28 +87,24 @@ class ModelsSection:
 
         # Sub-header: installed
         inst_hdr = QLabel("Installed")
-        inst_hdr.setStyleSheet(
-            f"color: {muted}; font-size: 12px; font-weight: 600; background: transparent;"
-        )
+        themed_style(inst_hdr, lambda t: f"color: {_t(t, 'text_muted')}; font-size: 12px; font-weight: 600; background: transparent;", t)
         lay.addWidget(inst_hdr)
 
         self._installed_models_container = QWidget()
-        self._installed_models_container.setStyleSheet(f"background: {bg};")
+        themed_style(self._installed_models_container, lambda t: f"background: {_t(t, 'bg_main')};", t)
         self._installed_models_lay = QVBoxLayout(self._installed_models_container)
         self._installed_models_lay.setContentsMargins(0, 0, 0, 0)
         self._installed_models_lay.setSpacing(2)
         lay.addWidget(self._installed_models_container)
 
         self._no_models_lbl = QLabel("No models installed yet.")
-        self._no_models_lbl.setStyleSheet(_label_style(t, muted=True, size=12))
+        themed_style(self._no_models_lbl, lambda t: _label_style(t, muted=True, size=12), t)
         lay.addWidget(self._no_models_lbl)
 
         # Filter tabs + available header
         filter_row = QHBoxLayout()
         avail_hdr = QLabel("Available")
-        avail_hdr.setStyleSheet(
-            f"color: {muted}; font-size: 12px; font-weight: 600; background: transparent;"
-        )
+        themed_style(avail_hdr, lambda t: f"color: {_t(t, 'text_muted')}; font-size: 12px; font-weight: 600; background: transparent;", t)
         filter_row.addWidget(avail_hdr)
         filter_row.addStretch()
 
@@ -127,12 +114,11 @@ class ModelsSection:
             btn = QPushButton(label)
             btn.setCheckable(True)
             btn.setFixedHeight(26)
-            btn.setStyleSheet(
-                f"QPushButton {{ background: {bg_panel}; color: {muted}; border: 1px solid {border}; "
+            themed_style(btn, lambda t: (
+                f"QPushButton {{ background: {_t(t, 'bg_panel')}; color: {_t(t, 'text_muted')}; border: 1px solid {_t(t, 'border')}; "
                 f"border-radius: 4px; padding: 0 12px; font-size: 11px; }}"
-                f"QPushButton:checked {{ background: {accent}; color: #fff; border-color: {accent}; }}"
-                f"QPushButton:hover:!checked {{ color: {fg}; }}"
-            )
+                f"QPushButton:checked {{ background: {_t(t, 'accent')}; color: #fff; border-color: {_t(t, 'accent')}; }}"
+                f"QPushButton:hover:!checked {{ color: {_t(t, 'text_main')}; }}"), t)
             filter_row.addWidget(btn)
             self._filter_group.addButton(btn)
         self._filter_group.buttons()[0].setChecked(True)
@@ -140,7 +126,7 @@ class ModelsSection:
         lay.addLayout(filter_row)
 
         self._catalog_container = QWidget()
-        self._catalog_container.setStyleSheet(f"background: {bg};")
+        themed_style(self._catalog_container, lambda t: f"background: {_t(t, 'bg_main')};", t)
         self._catalog_lay = QVBoxLayout(self._catalog_container)
         self._catalog_lay.setContentsMargins(0, 0, 0, 0)
         self._catalog_lay.setSpacing(4)
@@ -149,9 +135,7 @@ class ModelsSection:
         # HuggingFace browse link — populated with backend-specific URL in _refresh_models_section
         self._hf_link_lbl = QLabel()
         self._hf_link_lbl.setOpenExternalLinks(True)
-        self._hf_link_lbl.setStyleSheet(
-            f"color: {accent}; background: transparent; font-size: 12px;"
-        )
+        themed_style(self._hf_link_lbl, lambda t: f"color: {_t(t, 'accent')}; background: transparent; font-size: 12px;", t)
         self._hf_link_lbl.setVisible(False)
         lay.addWidget(self._hf_link_lbl)
         return w
@@ -284,10 +268,9 @@ class ModelsSection:
         else:
             hf_url = "https://huggingface.co/models?library=gguf&sort=trending"
             link_text = "Browse GGUF models on HuggingFace →"
-        accent = _t(self._theme, "accent", "#0078D7")
-        self._hf_link_lbl.setText(
-            f"<a href='{hf_url}' style='color:{accent}; text-decoration:none;'>{link_text}</a>"
-        )
+        themed_text(self._hf_link_lbl, lambda t: (
+            f"<a href='{hf_url}' style='color:{_t(t, 'accent', '#0078D7')}; text-decoration:none;'>{link_text}</a>"),
+            self._theme)
         self._hf_link_lbl.setVisible(True)
 
         self._refresh_defaults_combos(installed)

@@ -4,6 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QCursor, QIcon
 import json
 from gui.icons import with_icon
+from gui.theme.live_style import follow_theme, hold_theme, themed_style
 
 def to_bullets(val):
     """Safely converts JSON data into readable bullet points."""
@@ -30,13 +31,14 @@ class CollapsibleManifestCard(QFrame):
     def __init__(self, key_name, value_data, theme, is_editable=False, delete_callback=None):
         super().__init__()
         self.theme = theme or {}
+        hold_theme(self, "theme")
         self.is_editable = is_editable
         self.delete_callback = delete_callback
         
         self.setObjectName("ManifestCard")
-        bg_panel = self.theme.get('bg_panel', '#333')
-        border = self.theme.get('border', '#444')
-        self.setStyleSheet(f"QFrame#ManifestCard {{ background-color: {bg_panel}; border: 1px solid {border}; border-radius: 8px; margin-bottom: 4px; }}")
+        themed_style(self, lambda t: (
+            f"QFrame#ManifestCard {{ background-color: {t.get('bg_panel', '#333')}; border: 1px solid {t.get('border', '#444')}; "
+            "border-radius: 8px; margin-bottom: 4px; }"), self.theme)
         
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(8, 8, 8, 8)
@@ -47,28 +49,28 @@ class CollapsibleManifestCard(QFrame):
         
         self.btn_toggle = with_icon(QPushButton(""), "move_down")
         self.btn_toggle.setFixedSize(24, 24)
-        self.btn_toggle.setStyleSheet("background: transparent; border: none; font-weight: bold; color: #888;")
+        themed_style(self.btn_toggle, lambda t: f"background: transparent; border: none; font-weight: bold; color: {t.get('text_muted', '#888')};", self.theme)
         self.btn_toggle.clicked.connect(self.toggle_collapse)
         header_layout.addWidget(self.btn_toggle)
 
         if self.is_editable:
             self.key_input = QLineEdit(key_name)
             self.key_input.setPlaceholderText("Category Name")
-            self.key_input.setStyleSheet(f"font-weight: bold; font-size: 14px; color: {self.theme.get('accent', '#b366ff')}; background: transparent; border: none;")
+            themed_style(self.key_input, lambda t: f"font-weight: bold; font-size: 14px; color: {t.get('accent', '#b366ff')}; background: transparent; border: none;", self.theme)
             header_layout.addWidget(self.key_input, 1)
             
             btn_del = with_icon(QPushButton(""), "close")
             btn_del.setFixedSize(24, 24)
-            btn_del.setStyleSheet("background: transparent; border: none; color: #ff4444; font-weight: bold;")
+            themed_style(btn_del, lambda t: f"background: transparent; border: none; color: {t.get('error', '#ff4444')}; font-weight: bold;", self.theme)
             btn_del.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             btn_del.clicked.connect(lambda: self.delete_callback(self) if self.delete_callback else None)
             header_layout.addWidget(btn_del)
         else:
             self.key_input = QLabel(key_name.replace("_", " ").title())
             if value_data is None:
-                self.key_input.setStyleSheet("font-weight: bold; font-size: 14px; color: #ff4444; text-decoration: line-through;")
+                themed_style(self.key_input, lambda t: f"font-weight: bold; font-size: 14px; color: {t.get('error', '#ff4444')}; text-decoration: line-through;", self.theme)
             else:
-                self.key_input.setStyleSheet(f"font-weight: bold; font-size: 14px; color: {self.theme.get('accent', '#55aa55')};")
+                themed_style(self.key_input, lambda t: f"font-weight: bold; font-size: 14px; color: {t.get('accent', '#55aa55')};", self.theme)
             header_layout.addWidget(self.key_input, 1)
 
         self.layout.addLayout(header_layout)
@@ -83,11 +85,11 @@ class CollapsibleManifestCard(QFrame):
         
         if self.is_editable:
             self.val_input.setPlaceholderText("Enter details or bullet points here...")
-            self.val_input.setStyleSheet(f"background-color: {self.theme.get('bg_main', '#1e1e1e')}; color: {self.theme.get('text_main', '#fff')}; border: 1px solid {border}; border-radius: 4px; padding: 6px;")
+            themed_style(self.val_input, lambda t: f"background-color: {t.get('bg_main', '#1e1e1e')}; color: {t.get('text_main', '#fff')}; border: 1px solid {t.get('border', '#444')}; border-radius: 4px; padding: 6px;", self.theme)
             self.val_input.setMinimumHeight(80)
         else:
             self.val_input.setReadOnly(True)
-            self.val_input.setStyleSheet(f"background: transparent; color: {self.theme.get('text_main', '#ddd')}; border: none;")
+            themed_style(self.val_input, lambda t: f"background: transparent; color: {t.get('text_main', '#ddd')}; border: none;", self.theme)
             self.val_input.setMaximumHeight(150) # Prevent massive chat bubbles
             
         content_layout.addWidget(self.val_input)
@@ -110,6 +112,7 @@ class ManifestUpdateWidget(QFrame):
     def __init__(self, new_data, theme=None, parent=None):
         super().__init__(parent)
         self.theme = theme or {}
+        follow_theme(self, self.update_theme)
         self.setObjectName("ManifestUpdateBubble")
         
         layout = QVBoxLayout(self)
@@ -117,7 +120,7 @@ class ManifestUpdateWidget(QFrame):
         layout.setSpacing(6)
 
         self.lbl_header = with_icon(QLabel("<b>Project manifest updated</b>"), "check")
-        self.lbl_header.setStyleSheet(f"color: {self.theme.get('text_main', '#fff')}; margin-bottom: 4px;")
+        themed_style(self.lbl_header, lambda t: f"color: {t.get('text_main', '#fff')}; margin-bottom: 4px;", self.theme)
         layout.addWidget(self.lbl_header)
 
         # Generate a read-only collapsible card for each updated key
@@ -128,22 +131,22 @@ class ManifestUpdateWidget(QFrame):
         # Action Toolbar
         self.btn_open = QPushButton("View changes / open manifest")
         self.btn_open.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.btn_open.setStyleSheet(f"background-color: {self.theme.get('bg_panel', '#333')}; color: {self.theme.get('text_main', '#fff')}; border: 1px solid {self.theme.get('border', '#444')}; padding: 6px 12px; border-radius: 4px; margin-top: 4px;")
+        themed_style(self.btn_open, lambda t: f"background-color: {t.get('bg_panel', '#333')}; color: {t.get('text_main', '#fff')}; border: 1px solid {t.get('border', '#444')}; padding: 6px 12px; border-radius: 4px; margin-top: 4px;", self.theme)
         
         toolbar = QHBoxLayout()
         toolbar.addWidget(self.btn_open)
         toolbar.addStretch()
         layout.addLayout(toolbar)
 
-        self.setStyleSheet(f"""
+        themed_style(self, lambda t: f"""
             QFrame#ManifestUpdateBubble {{
-                background-color: {self.theme.get('bg_input', '#2b2b2b')};
-                border: 1px solid {self.theme.get('border', '#444')};
-                border-left: 4px solid {self.theme.get('accent', '#55aa55')};
+                background-color: {t.get('bg_input', '#2b2b2b')};
+                border: 1px solid {t.get('border', '#444')};
+                border-left: 4px solid {t.get('accent', '#55aa55')};
                 border-radius: 6px;
                 margin-top: 6px; margin-bottom: 6px;
             }}
-        """)
+        """, self.theme)
 
     def update_theme(self, theme):
         self.theme = theme or {}
@@ -165,6 +168,7 @@ class ManifestUpdateStatusWidget(QFrame):
         super().__init__(parent)
         self.status = status
         self.theme = theme or {}
+        follow_theme(self, self.update_theme)
         self.setObjectName("ManifestUpdateStatus")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 8, 10, 8)
@@ -202,6 +206,7 @@ class ProjectBriefDialog(QDialog):
         super().__init__(parent)
         self.pm = pm
         self.theme = theme or {}
+        hold_theme(self, "theme")
         self.setWindowTitle("Project Manifest Control Room")
         self.resize(600, 700)
         
@@ -233,9 +238,9 @@ class ProjectBriefDialog(QDialog):
         bottom_bar.addWidget(btn_save)
         self.layout.addLayout(bottom_bar)
         
-        self.setStyleSheet(f"background-color: {self.theme.get('bg_main', '#1e1e1e')}; color: {self.theme.get('text_main', '#fff')};")
-        btn_add.setStyleSheet(f"background-color: {self.theme.get('bg_panel', '#333')}; border: 1px solid {self.theme.get('border', '#444')}; padding: 6px; border-radius: 4px;")
-        btn_save.setStyleSheet(f"background-color: {self.theme.get('accent', '#b366ff')}; color: white; padding: 6px 12px; font-weight: bold; border-radius: 4px;")
+        themed_style(self, lambda t: f"background-color: {t.get('bg_main', '#1e1e1e')}; color: {t.get('text_main', '#fff')};", self.theme)
+        themed_style(btn_add, lambda t: f"background-color: {t.get('bg_panel', '#333')}; border: 1px solid {t.get('border', '#444')}; padding: 6px; border-radius: 4px;", self.theme)
+        themed_style(btn_save, lambda t: f"background-color: {t.get('accent', '#b366ff')}; color: white; padding: 6px 12px; font-weight: bold; border-radius: 4px;", self.theme)
 
     def _load_manifest_data(self):
         from core.services.knowledge import project_manifest

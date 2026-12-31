@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from gui.theme.live_style import follow_theme
 from gui.utils.window_fit import fit_to_screen, secondary_window_flags
 from gui.base.core import (
     FALLBACK_THEME, SOLARIZED_THEME,
@@ -38,7 +39,18 @@ class CompatThemedMixin(UnifiedThemedMixin):
         self.apply_theme({**FALLBACK_THEME, **(theme or {})})
 
     def update_theme(self, theme: dict) -> None:
-        self.apply_theme({**FALLBACK_THEME, **(theme or {})})
+        self._has_theme_style = True
+        self.theme = {**FALLBACK_THEME, **(theme or {})}        # what the subclasses build their styles from
+        self.apply_theme(self.theme)
+
+    _has_theme_style = False
+
+    def _on_theme_switched(self, theme: dict) -> None:
+        """For ``follow_theme``: restyle only what asked for this class's style in the first place."""
+        if self._has_theme_style:
+            self.update_theme(theme)
+        else:
+            self.theme = {**self.theme, **theme}
 
     # Legacy method names — map to UnifiedThemedMixin helpers
     def input_style(self, padding: int = 6) -> str:
@@ -56,6 +68,7 @@ class BasePanel(QFrame, CompatThemedMixin):
     def __init__(self, theme: dict | None = None, parent=None):
         super().__init__(parent)
         self.theme = {**DEFAULT_THEME, **(theme or {})}
+        follow_theme(self, self._on_theme_switched)
 
     def update_theme(self, theme: dict):
         CompatThemedMixin.update_theme(self, theme)
@@ -102,7 +115,7 @@ class BaseCard(BasePanel):
 
     def update_theme(self, theme: dict):
         super().update_theme(theme)
-        border = self.accent_color or self.theme.get("border")
+        border = self.theme.get(self.accent_color or "border", self.accent_color)       # a theme key or a fixed colour
         self.setStyleSheet(
             f"QFrame {{ background-color: {self.theme.get('bg_input')}; "
             f"border: 1px solid {self.theme.get('border')}; "
@@ -219,6 +232,7 @@ class BaseDialog(QDialog, CompatThemedMixin):
                 self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
 
         self.theme = {**DEFAULT_THEME, **(theme or {})}
+        follow_theme(self, self._on_theme_switched)
         if title:
             self.setWindowTitle(title)
 

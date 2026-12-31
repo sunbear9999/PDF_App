@@ -48,6 +48,7 @@ from core.services.packs.dependency_analysis import UNSAFE_CATEGORIES
 from core.services.notifications import notify
 from gui.icons import with_icon
 from gui.utils.window_fit import fit_to_screen
+from gui.theme.live_style import hold_theme, themed_style
 
 if TYPE_CHECKING:
     from gui.app_context import AppContext
@@ -64,6 +65,11 @@ if TYPE_CHECKING:
 # Tree widget (shared by export and import panels)
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _input_style(t: dict) -> str:
+    return (f"background: {t.get('bg_input', '#333')}; color: {t.get('text_main', '#fff')}; "
+            f"border: 1px solid {t.get('border', '#555')}; border-radius: 4px; padding: 5px 8px;")
+
+
 class _PackItemTree(QTreeWidget, UnifiedThemedMixin):
     """
     Two-column checkbox tree for export/import item selection.
@@ -75,6 +81,7 @@ class _PackItemTree(QTreeWidget, UnifiedThemedMixin):
     def __init__(self, theme: dict, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self._theme = {**FALLBACK_THEME, **theme}
+        hold_theme(self, "_theme", self._recolor_empty)
         self._blocking = False
         self.setColumnCount(2)
         self.setHeaderLabels(["Item", "Details"])
@@ -88,19 +95,21 @@ class _PackItemTree(QTreeWidget, UnifiedThemedMixin):
 
     def _apply_style(self) -> None:
         t = self._theme
-        bg = t.get("bg_input", "#333")
-        bg2 = t.get("bg_panel", "#2b2b2b")
-        fg = t.get("text_main", "#fff")
-        border = t.get("border", "#555")
-        self.setStyleSheet(
-            f"QTreeWidget {{ background: {bg}; color: {fg}; "
-            f"border: 1px solid {border}; border-radius: 4px; outline: none; }}"
+        themed_style(self, lambda t: (
+            f"QTreeWidget {{ background: {t.get('bg_input', '#333')}; color: {t.get('text_main', '#fff')}; "
+            f"border: 1px solid {t.get('border', '#555')}; border-radius: 4px; outline: none; }}"
             f"QTreeWidget::item {{ padding: 3px 4px; }}"
-            f"QTreeWidget::item:hover {{ background: {bg2}; }}"
-            f"QHeaderView::section {{ background: {bg2}; color: {fg}; "
-            f"border: none; border-bottom: 1px solid {border}; padding: 4px 6px; "
-            f"font-size: 12px; }}"
-        )
+            f"QTreeWidget::item:hover {{ background: {t.get('bg_panel', '#2b2b2b')}; }}"
+            f"QHeaderView::section {{ background: {t.get('bg_panel', '#2b2b2b')}; color: {t.get('text_main', '#fff')}; "
+            f"border: none; border-bottom: 1px solid {t.get('border', '#555')}; padding: 4px 6px; "
+            f"font-size: 12px; }}"), t)
+
+    def _recolor_empty(self) -> None:
+        muted = QColor(self._theme.get("text_muted", "#888"))
+        for node in map(self.topLevelItem, range(self.topLevelItemCount())):
+            if not node.flags() & Qt.ItemFlag.ItemIsUserCheckable:
+                node.setForeground(0, muted)
+                node.setForeground(1, muted)
 
     def populate(
         self,
@@ -276,17 +285,10 @@ class _ExportDepDialog(QDialog):
         self.setWindowTitle("Missing Dependencies")
         self.setMinimumWidth(480)
         t = {**FALLBACK_THEME, **theme}
-        fg = t.get("text_main", "#fff")
-        bg = t.get("bg_main", "#1e1e1e")
-        bg_panel = t.get("bg_panel", "#2b2b2b")
-        border = t.get("border", "#555")
-        accent = t.get("accent", "#0078D7")
-        fg_muted = t.get("text_muted", "#999")
 
-        self.setStyleSheet(
-            f"QDialog {{ background: {bg}; color: {fg}; }}"
-            f"QLabel {{ color: {fg}; }}"
-        )
+        themed_style(self, lambda t: (
+            f"QDialog {{ background: {t.get('bg_main', '#1e1e1e')}; color: {t.get('text_main', '#fff')}; }}"
+            f"QLabel {{ color: {t.get('text_main', '#fff')}; }}"), t)
 
         layout = QVBoxLayout(self)
         layout.setSpacing(12)
@@ -307,11 +309,9 @@ class _ExportDepDialog(QDialog):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setMaximumHeight(220)
-        scroll.setStyleSheet(
-            f"QScrollArea {{ border: 1px solid {border}; border-radius: 4px; background: {bg_panel}; }}"
-        )
+        themed_style(scroll, lambda t: f"QScrollArea {{ border: 1px solid {t.get('border', '#555')}; border-radius: 4px; background: {t.get('bg_panel', '#2b2b2b')}; }}", t)
         inner = QWidget()
-        inner.setStyleSheet(f"background: {bg_panel};")
+        themed_style(inner, lambda t: f"background: {t.get('bg_panel', '#2b2b2b')};", t)
         inner_l = QVBoxLayout(inner)
         inner_l.setContentsMargins(10, 8, 10, 8)
         inner_l.setSpacing(4)
@@ -322,7 +322,7 @@ class _ExportDepDialog(QDialog):
             cat_label = CATEGORY_DISPLAY_NAMES.get(cat, cat)
             lbl = QLabel(f"<b>{item_id}</b> ({cat_label}) needs: <i>{dep_names}</i>")
             lbl.setWordWrap(True)
-            lbl.setStyleSheet(f"color: {fg}; background: transparent;")
+            themed_style(lbl, lambda t: f"color: {t.get('text_main', '#fff')}; background: transparent;", t)
             inner_l.addWidget(lbl)
 
         inner_l.addStretch()
@@ -333,7 +333,7 @@ class _ExportDepDialog(QDialog):
             "Include the missing dependencies in the export so recipients have everything they need."
         )
         note.setWordWrap(True)
-        note.setStyleSheet(f"color: {fg_muted}; font-size: 12px;")
+        themed_style(note, lambda t: f"color: {t.get('text_muted', '#999')}; font-size: 12px;", t)
         layout.addWidget(note)
 
         btn_box = QDialogButtonBox()
@@ -344,11 +344,10 @@ class _ExportDepDialog(QDialog):
             "Export As-Is", QDialogButtonBox.ButtonRole.RejectRole
         )
         for btn in (btn_include, btn_skip):
-            btn.setStyleSheet(
-                f"QPushButton {{ background: {bg_panel}; color: {fg}; "
-                f"border: 1px solid {border}; border-radius: 4px; padding: 6px 16px; }}"
-                f"QPushButton:hover {{ background: {accent}; color: white; border-color: {accent}; }}"
-            )
+            themed_style(btn, lambda t: (
+                f"QPushButton {{ background: {t.get('bg_panel', '#2b2b2b')}; color: {t.get('text_main', '#fff')}; "
+                f"border: 1px solid {t.get('border', '#555')}; border-radius: 4px; padding: 6px 16px; }}"
+                f"QPushButton:hover {{ background: {t.get('accent', '#0078D7')}; color: white; border-color: {t.get('accent', '#0078D7')}; }}"), t)
         layout.addWidget(btn_box)
 
         btn_include.clicked.connect(self.accept)
@@ -384,26 +383,17 @@ class _SecurityWarningDialog(QDialog):
         self.setWindowTitle("Security Warning")
         self.setMinimumWidth(440)
         t = {**FALLBACK_THEME, **theme}
-        fg = t.get("text_main", "#fff")
-        bg = t.get("bg_main", "#1e1e1e")
-        bg_panel = t.get("bg_panel", "#2b2b2b")
-        border = t.get("border", "#555")
-        accent = t.get("accent", "#0078D7")
-        warn_color = "#e8a202"
 
-        self.setStyleSheet(
-            f"QDialog {{ background: {bg}; color: {fg}; }}"
-            f"QLabel {{ color: {fg}; }}"
-        )
+        themed_style(self, lambda t: (
+            f"QDialog {{ background: {t.get('bg_main', '#1e1e1e')}; color: {t.get('text_main', '#fff')}; }}"
+            f"QLabel {{ color: {t.get('text_main', '#fff')}; }}"), t)
 
         layout = QVBoxLayout(self)
         layout.setSpacing(12)
         layout.setContentsMargins(16, 16, 16, 16)
 
         warn_lbl = with_icon(QLabel("This pack can change how Papyrus works"), "warning")
-        warn_lbl.setStyleSheet(
-            f"color: {warn_color}; font-size: 14px; font-weight: bold;"
-        )
+        themed_style(warn_lbl, lambda t: f"color: {t['warning']}; font-size: 14px; font-weight: bold;", t)
         layout.addWidget(warn_lbl)
 
         cat_names = ", ".join(
@@ -416,22 +406,21 @@ class _SecurityWarningDialog(QDialog):
             f"compromise your system or data."
         )
         body.setWordWrap(True)
-        body.setStyleSheet(f"color: {fg}; font-size: 13px;")
+        themed_style(body, lambda t: f"color: {t.get('text_main', '#fff')}; font-size: 13px;", t)
         layout.addWidget(body)
 
         self._confirm = QCheckBox("I trust the source of this pack and want to proceed")
-        self._confirm.setStyleSheet(f"color: {fg}; font-size: 13px;")
+        themed_style(self._confirm, lambda t: f"color: {t.get('text_main', '#fff')}; font-size: 13px;", t)
         layout.addWidget(self._confirm)
 
         btn_box = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
         for btn in btn_box.buttons():
-            btn.setStyleSheet(
-                f"QPushButton {{ background: {bg_panel}; color: {fg}; "
-                f"border: 1px solid {border}; border-radius: 4px; padding: 6px 16px; }}"
-                f"QPushButton:hover {{ background: {accent}; color: white; border-color: {accent}; }}"
-            )
+            themed_style(btn, lambda t: (
+                f"QPushButton {{ background: {t.get('bg_panel', '#2b2b2b')}; color: {t.get('text_main', '#fff')}; "
+                f"border: 1px solid {t.get('border', '#555')}; border-radius: 4px; padding: 6px 16px; }}"
+                f"QPushButton:hover {{ background: {t.get('accent', '#0078D7')}; color: white; border-color: {t.get('accent', '#0078D7')}; }}"), t)
         ok_btn = btn_box.button(QDialogButtonBox.StandardButton.Ok)
         ok_btn.setText("Proceed with Import")
         ok_btn.setEnabled(False)
@@ -466,19 +455,12 @@ class _ConflictDialog(QDialog):
         self.setMinimumWidth(560)
         self.setMinimumHeight(400)
         t = {**FALLBACK_THEME, **theme}
-        fg = t.get("text_main", "#fff")
-        bg = t.get("bg_main", "#1e1e1e")
-        bg_panel = t.get("bg_panel", "#2b2b2b")
-        border = t.get("border", "#555")
-        accent = t.get("accent", "#0078D7")
-        fg_muted = t.get("text_muted", "#999")
 
-        self.setStyleSheet(
-            f"QDialog {{ background: {bg}; color: {fg}; }}"
-            f"QLabel {{ color: {fg}; }}"
-            f"QLineEdit {{ background: {t.get('bg_input','#333')}; color: {fg}; "
-            f"border: 1px solid {border}; border-radius: 4px; padding: 4px 6px; }}"
-        )
+        themed_style(self, lambda t: (
+            f"QDialog {{ background: {t.get('bg_main', '#1e1e1e')}; color: {t.get('text_main', '#fff')}; }}"
+            f"QLabel {{ color: {t.get('text_main', '#fff')}; }}"
+            f"QLineEdit {{ background: {t.get('bg_input','#333')}; color: {t.get('text_main', '#fff')}; "
+            f"border: 1px solid {t.get('border', '#555')}; border-radius: 4px; padding: 4px 6px; }}"), t)
 
         self._conflicts = conflicts
         # {item_id: {"action": SKIP|REPLACE|RENAME, "name": str}}
@@ -498,11 +480,9 @@ class _ConflictDialog(QDialog):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setStyleSheet(
-            f"QScrollArea {{ border: 1px solid {border}; border-radius: 4px; background: {bg_panel}; }}"
-        )
+        themed_style(scroll, lambda t: f"QScrollArea {{ border: 1px solid {t.get('border', '#555')}; border-radius: 4px; background: {t.get('bg_panel', '#2b2b2b')}; }}", t)
         container = QWidget()
-        container.setStyleSheet(f"background: {bg_panel};")
+        themed_style(container, lambda t: f"background: {t.get('bg_panel', '#2b2b2b')};", t)
         grid = QGridLayout(container)
         grid.setContentsMargins(10, 8, 10, 8)
         grid.setSpacing(6)
@@ -511,7 +491,7 @@ class _ConflictDialog(QDialog):
         # Header row
         for col, text in enumerate(["Item", "Skip", "Replace", "Rename as"]):
             lbl = QLabel(text)
-            lbl.setStyleSheet(f"color: {fg_muted}; font-size: 11px; font-weight: bold;")
+            themed_style(lbl, lambda t: f"color: {t.get('text_muted', '#999')}; font-size: 11px; font-weight: bold;", t)
             grid.addWidget(lbl, 0, col)
 
         row = 1
@@ -520,14 +500,14 @@ class _ConflictDialog(QDialog):
             name_lbl = QLabel(f"{conflict.display_name}\n<small>{cat_label}</small>")
             name_lbl.setWordWrap(True)
             name_lbl.setTextFormat(Qt.TextFormat.RichText)
-            name_lbl.setStyleSheet(f"color: {fg}; background: transparent;")
+            themed_style(name_lbl, lambda t: f"color: {t.get('text_main', '#fff')}; background: transparent;", t)
             grid.addWidget(name_lbl, row, 0)
 
             btn_skip = QRadioButton("Skip")
             btn_replace = QRadioButton("Replace")
             btn_rename = QRadioButton()
             for rb in (btn_skip, btn_replace, btn_rename):
-                rb.setStyleSheet(f"color: {fg}; background: transparent;")
+                themed_style(rb, lambda t: f"color: {t.get('text_main', '#fff')}; background: transparent;", t)
 
             rename_input = QLineEdit()
             rename_input.setPlaceholderText(f"{conflict.display_name} (copy)")
@@ -578,11 +558,10 @@ class _ConflictDialog(QDialog):
         for label, action_id in [("Skip All", 0), ("Replace All", 1)]:
             btn = QPushButton(label)
             btn.setFixedHeight(26)
-            btn.setStyleSheet(
-                f"QPushButton {{ background: transparent; color: {fg_muted}; "
-                f"border: 1px solid {border}; border-radius: 4px; padding: 2px 10px; font-size: 12px; }}"
-                f"QPushButton:hover {{ color: {fg}; background: {bg_panel}; }}"
-            )
+            themed_style(btn, lambda t: (
+                f"QPushButton {{ background: transparent; color: {t.get('text_muted', '#999')}; "
+                f"border: 1px solid {t.get('border', '#555')}; border-radius: 4px; padding: 2px 10px; font-size: 12px; }}"
+                f"QPushButton:hover {{ color: {t.get('text_main', '#fff')}; background: {t.get('bg_panel', '#2b2b2b')}; }}"), t)
             btn.clicked.connect(lambda checked=False, aid=action_id: self._apply_all(aid))
             quick_row.addWidget(btn)
         quick_row.addStretch()
@@ -592,11 +571,10 @@ class _ConflictDialog(QDialog):
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
         for btn in btn_box.buttons():
-            btn.setStyleSheet(
-                f"QPushButton {{ background: {bg_panel}; color: {fg}; "
-                f"border: 1px solid {border}; border-radius: 4px; padding: 6px 16px; }}"
-                f"QPushButton:hover {{ background: {accent}; color: white; border-color: {accent}; }}"
-            )
+            themed_style(btn, lambda t: (
+                f"QPushButton {{ background: {t.get('bg_panel', '#2b2b2b')}; color: {t.get('text_main', '#fff')}; "
+                f"border: 1px solid {t.get('border', '#555')}; border-radius: 4px; padding: 6px 16px; }}"
+                f"QPushButton:hover {{ background: {t.get('accent', '#0078D7')}; color: white; border-color: {t.get('accent', '#0078D7')}; }}"), t)
         btn_box.button(QDialogButtonBox.StandardButton.Ok).setText("Apply & Import")
         layout.addWidget(btn_box)
 
@@ -650,17 +628,10 @@ class _ImportDepDialog(QDialog):
         self.setWindowTitle("Missing Dependencies")
         self.setMinimumWidth(500)
         t = {**FALLBACK_THEME, **theme}
-        fg = t.get("text_main", "#fff")
-        bg = t.get("bg_main", "#1e1e1e")
-        bg_panel = t.get("bg_panel", "#2b2b2b")
-        border = t.get("border", "#555")
-        accent = t.get("accent", "#0078D7")
-        fg_muted = t.get("text_muted", "#999")
 
-        self.setStyleSheet(
-            f"QDialog {{ background: {bg}; color: {fg}; }}"
-            f"QLabel {{ color: {fg}; }}"
-        )
+        themed_style(self, lambda t: (
+            f"QDialog {{ background: {t.get('bg_main', '#1e1e1e')}; color: {t.get('text_main', '#fff')}; }}"
+            f"QLabel {{ color: {t.get('text_main', '#fff')}; }}"), t)
 
         self._warnings = warnings
         layout = QVBoxLayout(self)
@@ -677,11 +648,9 @@ class _ImportDepDialog(QDialog):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setMaximumHeight(200)
-        scroll.setStyleSheet(
-            f"QScrollArea {{ border: 1px solid {border}; border-radius: 4px; background: {bg_panel}; }}"
-        )
+        themed_style(scroll, lambda t: f"QScrollArea {{ border: 1px solid {t.get('border', '#555')}; border-radius: 4px; background: {t.get('bg_panel', '#2b2b2b')}; }}", t)
         inner = QWidget()
-        inner.setStyleSheet(f"background: {bg_panel};")
+        themed_style(inner, lambda t: f"background: {t.get('bg_panel', '#2b2b2b')};", t)
         inner_l = QVBoxLayout(inner)
         inner_l.setContentsMargins(10, 8, 10, 8)
         inner_l.setSpacing(4)
@@ -701,7 +670,7 @@ class _ImportDepDialog(QDialog):
             text = f"<b>{item_id}</b> ({cat_label}):\n" + "\n".join(lines)
             lbl = QLabel(text)
             lbl.setWordWrap(True)
-            lbl.setStyleSheet(f"color: {fg}; background: transparent;")
+            themed_style(lbl, lambda t: f"color: {t.get('text_main', '#fff')}; background: transparent;", t)
             inner_l.addWidget(lbl)
         inner_l.addStretch()
         scroll.setWidget(inner)
@@ -714,11 +683,11 @@ class _ImportDepDialog(QDialog):
                 "Also import available dependencies from this pack (recommended)"
             )
             self._include_rb.setChecked(True)
-            self._include_rb.setStyleSheet(f"color: {fg};")
+            themed_style(self._include_rb, lambda t: f"color: {t.get('text_main', '#fff')};", t)
             layout.addWidget(self._include_rb)
 
         self._broken_rb = QRadioButton("Import anyway (items may not work correctly)")
-        self._broken_rb.setStyleSheet(f"color: {fg};")
+        themed_style(self._broken_rb, lambda t: f"color: {t.get('text_main', '#fff')};", t)
         layout.addWidget(self._broken_rb)
 
         if in_pack:
@@ -732,18 +701,17 @@ class _ImportDepDialog(QDialog):
             "Dependencies marked 'not in this pack' cannot be automatically included."
         )
         note.setWordWrap(True)
-        note.setStyleSheet(f"color: {fg_muted}; font-size: 11px;")
+        themed_style(note, lambda t: f"color: {t.get('text_muted', '#999')}; font-size: 11px;", t)
         layout.addWidget(note)
 
         btn_box = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
         for btn in btn_box.buttons():
-            btn.setStyleSheet(
-                f"QPushButton {{ background: {bg_panel}; color: {fg}; "
-                f"border: 1px solid {border}; border-radius: 4px; padding: 6px 16px; }}"
-                f"QPushButton:hover {{ background: {accent}; color: white; border-color: {accent}; }}"
-            )
+            themed_style(btn, lambda t: (
+                f"QPushButton {{ background: {t.get('bg_panel', '#2b2b2b')}; color: {t.get('text_main', '#fff')}; "
+                f"border: 1px solid {t.get('border', '#555')}; border-radius: 4px; padding: 6px 16px; }}"
+                f"QPushButton:hover {{ background: {t.get('accent', '#0078D7')}; color: white; border-color: {t.get('accent', '#0078D7')}; }}"), t)
         btn_box.button(QDialogButtonBox.StandardButton.Ok).setText("Continue")
         layout.addWidget(btn_box)
 
@@ -787,16 +755,12 @@ class _ExportPanel(QWidget, UnifiedThemedMixin):
         self._pack_service = pack_service
         self._bus = bus
         self._theme = {**FALLBACK_THEME, **theme}
+        hold_theme(self, "_theme")
         self._loaded = False
         self._build_ui()
 
     def _build_ui(self) -> None:
         t = self._theme
-        bg_panel = t.get("bg_panel", "#2b2b2b")
-        fg = t.get("text_main", "#fff")
-        fg_muted = t.get("text_muted", "#999")
-        border = t.get("border", "#555")
-        accent = t.get("accent", "#0078D7")
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 16, 16, 16)
@@ -804,28 +768,22 @@ class _ExportPanel(QWidget, UnifiedThemedMixin):
 
         # Pack metadata inputs
         meta_frame = QFrame()
-        meta_frame.setStyleSheet(
-            f"QFrame {{ background: {bg_panel}; border: 1px solid {border}; border-radius: 6px; }}"
-        )
+        themed_style(meta_frame, lambda t: f"QFrame {{ background: {t.get('bg_panel', '#2b2b2b')}; border: 1px solid {t.get('border', '#555')}; border-radius: 6px; }}", t)
         meta_layout = QVBoxLayout(meta_frame)
         meta_layout.setContentsMargins(12, 10, 12, 10)
         meta_layout.setSpacing(6)
 
         lbl_name = QLabel("Pack Name")
-        lbl_name.setStyleSheet(f"color: {fg}; font-size: 12px; font-weight: bold; border: none;")
+        themed_style(lbl_name, lambda t: f"color: {t.get('text_main', '#fff')}; font-size: 12px; font-weight: bold; border: none;", t)
         self._name_input = QLineEdit()
         self._name_input.setPlaceholderText("My Custom Pack")
-        inp_style = (
-            f"background: {t.get('bg_input','#333')}; color: {fg}; "
-            f"border: 1px solid {border}; border-radius: 4px; padding: 5px 8px;"
-        )
-        self._name_input.setStyleSheet(inp_style)
+        themed_style(self._name_input, _input_style, t)
 
         lbl_desc = QLabel("Description (optional)")
-        lbl_desc.setStyleSheet(f"color: {fg_muted}; font-size: 12px; border: none;")
+        themed_style(lbl_desc, lambda t: f"color: {t.get('text_muted', '#999')}; font-size: 12px; border: none;", t)
         self._desc_input = QLineEdit()
         self._desc_input.setPlaceholderText("A brief description of what's in this pack")
-        self._desc_input.setStyleSheet(inp_style)
+        themed_style(self._desc_input, _input_style, t)
 
         meta_layout.addWidget(lbl_name)
         meta_layout.addWidget(self._name_input)
@@ -837,18 +795,17 @@ class _ExportPanel(QWidget, UnifiedThemedMixin):
         toolbar = QHBoxLayout()
         toolbar.setSpacing(8)
         lbl_tree = QLabel("Select items to export:")
-        lbl_tree.setStyleSheet(f"color: {fg}; font-size: 13px; font-weight: bold;")
+        themed_style(lbl_tree, lambda t: f"color: {t.get('text_main', '#fff')}; font-size: 13px; font-weight: bold;", t)
         toolbar.addWidget(lbl_tree)
         toolbar.addStretch()
 
         def _mini_btn(label):
             b = QPushButton(label)
             b.setFixedHeight(26)
-            b.setStyleSheet(
-                f"QPushButton {{ background: transparent; color: {fg_muted}; "
-                f"border: 1px solid {border}; border-radius: 4px; padding: 2px 10px; font-size: 12px; }}"
-                f"QPushButton:hover {{ color: {fg}; background: {bg_panel}; }}"
-            )
+            themed_style(b, lambda t: (
+                f"QPushButton {{ background: transparent; color: {t.get('text_muted', '#999')}; "
+                f"border: 1px solid {t.get('border', '#555')}; border-radius: 4px; padding: 2px 10px; font-size: 12px; }}"
+                f"QPushButton:hover {{ color: {t.get('text_main', '#fff')}; background: {t.get('bg_panel', '#2b2b2b')}; }}"), t)
             return b
 
         btn_all = _mini_btn("Select All")
@@ -867,12 +824,11 @@ class _ExportPanel(QWidget, UnifiedThemedMixin):
         export_row.addStretch()
         self._btn_export = QPushButton("Export Pack…")
         self._btn_export.setFixedHeight(34)
-        self._btn_export.setStyleSheet(
-            f"QPushButton {{ background: {accent}; color: white; border: none; "
+        themed_style(self._btn_export, lambda t: (
+            f"QPushButton {{ background: {t.get('accent', '#0078D7')}; color: white; border: none; "
             f"border-radius: 4px; padding: 6px 22px; font-weight: bold; font-size: 13px; }}"
-            f"QPushButton:hover {{ background: {t.get('accent_hover', accent)}; }}"
-            f"QPushButton:disabled {{ background: {border}; color: {fg_muted}; }}"
-        )
+            f"QPushButton:hover {{ background: {t.get('accent_hover', t.get('accent', '#0078D7'))}; }}"
+            f"QPushButton:disabled {{ background: {t.get('border', '#555')}; color: {t.get('text_muted', '#999')}; }}"), t)
         export_row.addWidget(self._btn_export)
         layout.addLayout(export_row)
 
@@ -974,17 +930,13 @@ class _ImportPanel(QWidget, UnifiedThemedMixin):
         self._pack_service = pack_service
         self._bus = bus
         self._theme = {**FALLBACK_THEME, **theme}
+        hold_theme(self, "_theme")
         self._current_file: str = ""
         self._pack_categories: Dict[str, List[PackItem]] = {}
         self._build_ui()
 
     def _build_ui(self) -> None:
         t = self._theme
-        bg_panel = t.get("bg_panel", "#2b2b2b")
-        fg = t.get("text_main", "#fff")
-        fg_muted = t.get("text_muted", "#999")
-        border = t.get("border", "#555")
-        accent = t.get("accent", "#0078D7")
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 16, 16, 16)
@@ -994,42 +946,37 @@ class _ImportPanel(QWidget, UnifiedThemedMixin):
         file_row = QHBoxLayout()
         file_row.setSpacing(8)
         lbl = QLabel("Pack file:")
-        lbl.setStyleSheet(f"color: {fg}; font-size: 13px;")
+        themed_style(lbl, lambda t: f"color: {t.get('text_main', '#fff')}; font-size: 13px;", t)
         file_row.addWidget(lbl)
 
         self._path_label = QLabel("No file selected")
-        self._path_label.setStyleSheet(f"color: {fg_muted}; font-size: 12px;")
+        themed_style(self._path_label, lambda t: f"color: {t.get('text_muted', '#999')}; font-size: 12px;", t)
         self._path_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         file_row.addWidget(self._path_label, 1)
 
         btn_browse = QPushButton("Browse…")
         btn_browse.setFixedHeight(30)
-        btn_browse.setStyleSheet(
-            f"QPushButton {{ background: {bg_panel}; color: {fg}; "
-            f"border: 1px solid {border}; border-radius: 4px; padding: 4px 14px; }}"
-            f"QPushButton:hover {{ background: {t.get('bg_input','#333')}; }}"
-        )
+        themed_style(btn_browse, lambda t: (
+            f"QPushButton {{ background: {t.get('bg_panel', '#2b2b2b')}; color: {t.get('text_main', '#fff')}; "
+            f"border: 1px solid {t.get('border', '#555')}; border-radius: 4px; padding: 4px 14px; }}"
+            f"QPushButton:hover {{ background: {t.get('bg_input','#333')}; }}"), t)
         file_row.addWidget(btn_browse)
         layout.addLayout(file_row)
 
         # Pack info frame
         self._info_frame = QFrame()
-        self._info_frame.setStyleSheet(
-            f"QFrame {{ background: {bg_panel}; border: 1px solid {border}; border-radius: 6px; }}"
-        )
+        themed_style(self._info_frame, lambda t: f"QFrame {{ background: {t.get('bg_panel', '#2b2b2b')}; border: 1px solid {t.get('border', '#555')}; border-radius: 6px; }}", t)
         info_layout = QVBoxLayout(self._info_frame)
         info_layout.setContentsMargins(12, 8, 12, 8)
         info_layout.setSpacing(4)
 
         self._info_name = QLabel()
-        self._info_name.setStyleSheet(
-            f"color: {fg}; font-size: 13px; font-weight: bold; border: none;"
-        )
+        themed_style(self._info_name, lambda t: f"color: {t.get('text_main', '#fff')}; font-size: 13px; font-weight: bold; border: none;", t)
         self._info_desc = QLabel()
-        self._info_desc.setStyleSheet(f"color: {fg_muted}; font-size: 12px; border: none;")
+        themed_style(self._info_desc, lambda t: f"color: {t.get('text_muted', '#999')}; font-size: 12px; border: none;", t)
         self._info_desc.setWordWrap(True)
         self._info_meta = QLabel()
-        self._info_meta.setStyleSheet(f"color: {fg_muted}; font-size: 11px; border: none;")
+        themed_style(self._info_meta, lambda t: f"color: {t.get('text_muted', '#999')}; font-size: 11px; border: none;", t)
 
         info_layout.addWidget(self._info_name)
         info_layout.addWidget(self._info_desc)
@@ -1040,18 +987,17 @@ class _ImportPanel(QWidget, UnifiedThemedMixin):
         # Toolbar
         toolbar = QHBoxLayout()
         lbl_tree = QLabel("Select items to import:")
-        lbl_tree.setStyleSheet(f"color: {fg}; font-size: 13px; font-weight: bold;")
+        themed_style(lbl_tree, lambda t: f"color: {t.get('text_main', '#fff')}; font-size: 13px; font-weight: bold;", t)
         toolbar.addWidget(lbl_tree)
         toolbar.addStretch()
 
         def _mini_btn(label):
             b = QPushButton(label)
             b.setFixedHeight(26)
-            b.setStyleSheet(
-                f"QPushButton {{ background: transparent; color: {fg_muted}; "
-                f"border: 1px solid {border}; border-radius: 4px; padding: 2px 10px; font-size: 12px; }}"
-                f"QPushButton:hover {{ color: {fg}; background: {bg_panel}; }}"
-            )
+            themed_style(b, lambda t: (
+                f"QPushButton {{ background: transparent; color: {t.get('text_muted', '#999')}; "
+                f"border: 1px solid {t.get('border', '#555')}; border-radius: 4px; padding: 2px 10px; font-size: 12px; }}"
+                f"QPushButton:hover {{ color: {t.get('text_main', '#fff')}; background: {t.get('bg_panel', '#2b2b2b')}; }}"), t)
             return b
 
         btn_all = _mini_btn("Select All")
@@ -1068,7 +1014,7 @@ class _ImportPanel(QWidget, UnifiedThemedMixin):
         # Placeholder
         self._placeholder = QLabel("Browse for a .ppack file to see its contents.")
         self._placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._placeholder.setStyleSheet(f"color: {fg_muted}; font-size: 13px; border: none;")
+        themed_style(self._placeholder, lambda t: f"color: {t.get('text_muted', '#999')}; font-size: 13px; border: none;", t)
         layout.addWidget(self._placeholder, 1)
 
         # Import button
@@ -1077,12 +1023,11 @@ class _ImportPanel(QWidget, UnifiedThemedMixin):
         self._btn_import = QPushButton("Import Selected")
         self._btn_import.setFixedHeight(34)
         self._btn_import.setEnabled(False)
-        self._btn_import.setStyleSheet(
-            f"QPushButton {{ background: {accent}; color: white; border: none; "
+        themed_style(self._btn_import, lambda t: (
+            f"QPushButton {{ background: {t.get('accent', '#0078D7')}; color: white; border: none; "
             f"border-radius: 4px; padding: 6px 22px; font-weight: bold; font-size: 13px; }}"
-            f"QPushButton:hover {{ background: {t.get('accent_hover', accent)}; }}"
-            f"QPushButton:disabled {{ background: {border}; color: {fg_muted}; }}"
-        )
+            f"QPushButton:hover {{ background: {t.get('accent_hover', t.get('accent', '#0078D7'))}; }}"
+            f"QPushButton:disabled {{ background: {t.get('border', '#555')}; color: {t.get('text_muted', '#999')}; }}"), t)
         import_row.addWidget(self._btn_import)
         layout.addLayout(import_row)
 
@@ -1246,6 +1191,7 @@ class ImportExportTab(QWidget, UnifiedThemedMixin):
         super().__init__(parent)
         self._app_context = app_context
         self._theme = {**FALLBACK_THEME, **(theme or {})}
+        hold_theme(self, "_theme")
 
         pack_svc = getattr(app_context, "pack_service", None)
         bus = getattr(app_context, "bus", None)
@@ -1257,26 +1203,19 @@ class ImportExportTab(QWidget, UnifiedThemedMixin):
 
     def _build_ui(self) -> None:
         t = self._theme
-        bg = t.get("bg_main", "#1e1e1e")
-        bg_panel = t.get("bg_panel", "#2b2b2b")
-        fg = t.get("text_main", "#fff")
-        fg_muted = t.get("text_muted", "#999")
-        border = t.get("border", "#555")
-        accent = t.get("accent", "#0078D7")
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
-        self._tabs.setStyleSheet(
-            f"QTabWidget::pane {{ border: none; background: {bg}; }}"
-            f"QTabBar::tab {{ background: {bg_panel}; color: {fg_muted}; "
-            f"padding: 7px 20px; border: none; border-right: 1px solid {border}; "
+        themed_style(self._tabs, lambda t: (
+            f"QTabWidget::pane {{ border: none; background: {t.get('bg_main', '#1e1e1e')}; }}"
+            f"QTabBar::tab {{ background: {t.get('bg_panel', '#2b2b2b')}; color: {t.get('text_muted', '#999')}; "
+            f"padding: 7px 20px; border: none; border-right: 1px solid {t.get('border', '#555')}; "
             f"font-size: 13px; }}"
-            f"QTabBar::tab:selected {{ background: {bg}; color: {fg}; "
-            f"border-bottom: 2px solid {accent}; }}"
-            f"QTabBar::tab:hover:!selected {{ background: {bg}; color: {fg}; }}"
-        )
+            f"QTabBar::tab:selected {{ background: {t.get('bg_main', '#1e1e1e')}; color: {t.get('text_main', '#fff')}; "
+            f"border-bottom: 2px solid {t.get('accent', '#0078D7')}; }}"
+            f"QTabBar::tab:hover:!selected {{ background: {t.get('bg_main', '#1e1e1e')}; color: {t.get('text_main', '#fff')}; }}"), t)
 
         self._tabs.addTab(self._export_panel, "Export")
         self._tabs.addTab(self._import_panel, "Import")
@@ -1286,10 +1225,9 @@ class ImportExportTab(QWidget, UnifiedThemedMixin):
             "Plugins can contribute additional exportable data via api.register_pack_contributor()."
         )
         info_bar.setWordWrap(True)
-        info_bar.setStyleSheet(
-            f"color: {fg_muted}; font-size: 11px; padding: 6px 16px; "
-            f"background: {bg_panel}; border-top: 1px solid {border};"
-        )
+        themed_style(info_bar, lambda t: (
+            f"color: {t.get('text_muted', '#999')}; font-size: 11px; padding: 6px 16px; "
+            f"background: {t.get('bg_panel', '#2b2b2b')}; border-top: 1px solid {t.get('border', '#555')};"), t)
         outer.addWidget(info_bar)
 
     def apply_changes(self) -> None:

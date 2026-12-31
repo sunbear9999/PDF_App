@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, QRectF
 from PySide6.QtGui import QColor, QPen, QBrush, QFont, QPainter, QImage, QStandardItemModel, QStandardItem, QCursor
 import uuid
 import os
+from gui.theme.live_style import themed_style, themed_text
 from gui.components.workspace_items import Node
 class OutlineDialog(QDialog):
     def __init__(self, outline_text, workspace_view, parent=None):
@@ -118,9 +119,9 @@ class DeclutterSettingsDialog(QDialog):
         try:
             if hasattr(parent, '_ctx') and hasattr(parent._ctx, 'theme_manager') and parent._ctx.theme_manager:
                 theme = parent._ctx.theme_manager.get_theme()
-                self.setStyleSheet(f"background-color: {theme['bg_main']}; color: {theme['text_main']};")
-                self.btn_run.setStyleSheet(f"background-color: {theme['accent']}; color: white; border-radius: 4px; padding: 6px;")
-                self.btn_cancel.setStyleSheet(f"background-color: {theme['bg_panel']}; color: {theme['text_main']}; border: 1px solid {theme['border']}; border-radius: 4px; padding: 6px;")
+                themed_style(self, lambda t: f"background-color: {t['bg_main']}; color: {t['text_main']};", theme)
+                themed_style(self.btn_run, lambda t: f"background-color: {t['accent']}; color: white; border-radius: 4px; padding: 6px;", theme)
+                themed_style(self.btn_cancel, lambda t: f"background-color: {t['bg_panel']}; color: {t['text_main']}; border: 1px solid {t['border']}; border-radius: 4px; padding: 6px;", theme)
         except:
             pass
 
@@ -310,7 +311,7 @@ class ContextFilterDialog(QDialog):
             "The AI will only search documents that share the same tags as the node it is analyzing."
         ), "warning")
         warning_lbl.setWordWrap(True)
-        warning_lbl.setStyleSheet("color: #e67e22; font-size: 13px; margin-bottom: 10px;")
+        themed_style(warning_lbl, lambda t: f"color: {t['warning']}; font-size: 13px; margin-bottom: 10px;")
         layout.addWidget(warning_lbl)
         
         h_layout = QHBoxLayout()
@@ -427,13 +428,8 @@ class WorkspaceProcessOverlay(QFrame):
         self.active_jobs = {}
         
         self.setObjectName("WorkspaceOverlay")
-        self.setStyleSheet("""
-            #WorkspaceOverlay {
-                background-color: rgba(35, 35, 35, 0.90);
-                border: 1px solid #b366ff;
-                border-radius: 12px;
-            }
-        """)
+        themed_style(self, lambda t: (
+            f"#WorkspaceOverlay {{ background-color: {t['bg_panel']}; border: 1px solid {t['accent']}; border-radius: 12px; }}"))
         
         shadow = QGraphicsDropShadowEffect(self)
         shadow.setBlurRadius(15)
@@ -449,16 +445,15 @@ class WorkspaceProcessOverlay(QFrame):
         self.layout.addWidget(self.lbl_icon)
         
         self.lbl_status = QLabel("AI is analyzing...")
-        self.lbl_status.setStyleSheet("color: white; font-weight: bold; font-size: 13px;")
+        themed_style(self.lbl_status, lambda t: f"color: {t['text_main']}; font-weight: bold; font-size: 13px;")
         self.layout.addWidget(self.lbl_status)
         
         self.btn_stop = with_icon(QPushButton("Stop"), "stop")
         self.btn_stop.setFixedSize(65, 26)
         self.btn_stop.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.btn_stop.setStyleSheet("""
-            QPushButton { background-color: #882222; color: white; border: none; border-radius: 4px; font-weight: bold; font-size: 12px;}
-            QPushButton:hover { background-color: #aa3333; }
-        """)
+        themed_style(self.btn_stop, lambda t: (
+            f"QPushButton {{ background-color: {t['error']}; color: white; border: none; border-radius: 4px; "
+            "font-weight: bold; font-size: 12px; }"))
         self.btn_stop.clicked.connect(self._stop_current_job)
         self.layout.addWidget(self.btn_stop)
         
@@ -473,11 +468,15 @@ class WorkspaceProcessOverlay(QFrame):
             self.active_jobs[job.id] = job
             self._update_display()
 
+    def _show_status(self, job, text):
+        name, role = job.name.replace("Workspace: ", ""), "error" if "Error" in job.status else "success"
+        themed_text(self.lbl_status, lambda t: (
+            f"<b>{name}</b><br><span style='color:{t[role]}; font-size: 11px;'>{text}</span>"))
+
     def _on_job_updated(self, job):
         if job.id in self.active_jobs:
             # Handle error displays natively inside the bubble
-            color = "#ff5555" if "Error" in job.status else "#a8ff9d"
-            self.lbl_status.setText(f"<b>{job.name.replace('Workspace: ', '')}</b><br><span style='color:{color}; font-size: 11px;'>{job.status}</span>")
+            self._show_status(job, job.status)
             self.adjustSize()
             self._reposition()
 
@@ -488,9 +487,9 @@ class WorkspaceProcessOverlay(QFrame):
             
             # FIX: Check if it actually failed
             if "Error" in job.status:
-                self.lbl_status.setText(f"<b>{job.name.replace('Workspace: ', '')}</b><br><span style='color:#ff5555; font-size: 11px;'>Failed (See status bar)</span>")
+                self._show_status(job, "Failed (See status bar)")
             else:
-                self.lbl_status.setText(f"<b>{job.name.replace('Workspace: ', '')}</b><br><span style='color:#a8ff9d; font-size: 11px;'>Complete</span>")
+                self._show_status(job, "Complete")
                 
             self.btn_stop.hide()
             self.adjustSize()

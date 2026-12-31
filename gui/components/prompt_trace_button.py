@@ -1,5 +1,6 @@
 from PySide6.QtWidgets import QApplication, QPushButton
 from gui.managers.dialog_manager import exec_as_modal, get_for_widget
+from gui.theme.live_style import hold_theme
 
 
 class PromptTraceButton(QPushButton):
@@ -9,6 +10,7 @@ class PromptTraceButton(QPushButton):
         self.trace_record = trace_record
         self._ctx = app_context
         self.theme = theme or {}
+        hold_theme(self, "theme", self.apply_theme)
         self.setToolTip("View prompt trace")
         self.setFixedHeight(24)
         self.clicked.connect(self.open_trace)

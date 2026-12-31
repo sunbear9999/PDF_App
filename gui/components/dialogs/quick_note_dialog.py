@@ -5,6 +5,7 @@ from core.events.event_bus import EventBus
 from core.events.domains.document_events import DocumentIntent, DocumentPayload
 from gui.icons import with_icon
 from gui.utils.window_fit import secondary_window_flags
+from gui.theme.live_style import hold_theme, themed_style
 
 class QuickNoteDialog(QDialog):
     def __init__(self, target_annot, annot_id, page_num, pdf_path, theme=None, parent=None):
@@ -14,6 +15,7 @@ class QuickNoteDialog(QDialog):
         self.pdf_path = pdf_path
         self.bus = EventBus.get_instance()
         self.theme_dict = theme
+        hold_theme(self, "theme_dict")
         self.selected_hex_color = None
         
         # Safely extract text, DO NOT store target_annot as a class var
@@ -41,7 +43,8 @@ class QuickNoteDialog(QDialog):
         lbl_quote.setPlainText(f'"{self.initial_quote}"')
         lbl_quote.setReadOnly(True)
         lbl_quote.setMaximumHeight(45)
-        lbl_quote.setStyleSheet("background: transparent; border: none; font-style: italic; color: #888;")
+        themed_style(lbl_quote, lambda t: (
+            f"background: transparent; border: none; font-style: italic; color: {t.get('text_muted', '#888')};"), self.theme_dict)
         layout.addWidget(lbl_quote)
 
         # 2. Note Box
@@ -73,7 +76,8 @@ class QuickNoteDialog(QDialog):
         toolbar.addStretch()
         
         btn_delete = with_icon(QPushButton("Delete"), "delete")
-        btn_delete.setStyleSheet("background-color: transparent; border: none; color: #ff4444; font-weight: bold;")
+        themed_style(btn_delete, lambda t: (
+            f"background-color: transparent; border: none; color: {t.get('error', '#ff4444')}; font-weight: bold;"), self.theme_dict)
         btn_delete.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_delete.clicked.connect(self.delete_highlight)
         toolbar.addWidget(btn_delete)
@@ -81,14 +85,14 @@ class QuickNoteDialog(QDialog):
 
     def _apply_theme(self):
         theme = self.theme_dict or {}
-        self.setStyleSheet(f"""
-            QDialog {{ background-color: {theme.get('bg_panel', '#2b2b2b')}; color: {theme.get('text_main', '#ffffff')}; }}
+        themed_style(self, lambda t: f"""
+            QDialog {{ background-color: {t.get('bg_panel', '#2b2b2b')}; color: {t.get('text_main', '#ffffff')}; }}
             QTextEdit {{
-                background-color: {theme.get('bg_input', theme.get('bg_panel', '#2b2b2b'))}; color: {theme.get('text_main', '#ffffff')};
-                border: 1px solid {theme.get('border', '#555555')}; border-radius: 6px; padding: 6px;
+                background-color: {t.get('bg_input', t.get('bg_panel', '#2b2b2b'))}; color: {t.get('text_main', '#ffffff')};
+                border: 1px solid {t.get('border', '#555555')}; border-radius: 6px; padding: 6px;
             }}
-            QLabel {{ color: {theme.get('text_main', '#ffffff')}; }}
-        """)
+            QLabel {{ color: {t.get('text_main', '#ffffff')}; }}
+        """, theme)
 
     def save_note_text(self):
         if self.state["is_deleted"]: return

@@ -65,6 +65,7 @@ from core.services.workspace.workspace_state_service import WorkspaceStateServic
 from core.services.knowledge.graph_analysis_service import GraphAnalysisService
 from gui.icons import with_icon
 from gui.utils.window_fit import fit_to_screen
+from gui.theme.live_style import themed_style
 
 
 def canonical_analysis_entity_type(value, analysis_role=""):
@@ -354,7 +355,8 @@ class WorkspaceView(QGraphicsView):
         row1_layout.addWidget(self.btn_recenter)
 
         self.btn_clear_filter = with_icon(QPushButton("Clear"), "warning")
-        self.btn_clear_filter.setStyleSheet("background-color: #aa3333; color: white; font-weight: bold; padding: 4px; border-radius: 4px;")
+        themed_style(self.btn_clear_filter, lambda t: (
+            f"background-color: {t['error']}; color: white; font-weight: bold; padding: 4px; border-radius: 4px;"))
         self.btn_clear_filter.clicked.connect(self.reset_filters)
         self.btn_clear_filter.hide()
         row1_layout.addWidget(self.btn_clear_filter)

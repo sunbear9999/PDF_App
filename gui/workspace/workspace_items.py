@@ -1,4 +1,5 @@
 # gui/components/workspace_items.py
+from functools import partial
 import uuid
 import shiboken6
 from PySide6.QtWidgets import (QGraphicsRectItem, QGraphicsTextItem, QGraphicsLineItem, QGraphicsItem,
@@ -17,6 +18,7 @@ from core.models.workspace_models import verified_by_default
 from core.ontology.aliases import normalize_entity, normalize_relation
 from gui.theme.fonts import bold_font, ui_font
 from gui.icons import draw as draw_icon, with_icon
+from gui.theme.live_style import themed_style
 
 def get_text_color_for_bg(bg_color):
     try:
@@ -346,10 +348,8 @@ class Node(QGraphicsRectItem):
         buttons = self._build_toolbar_buttons(t_layout)
 
         for btn in buttons:
-            if btn == getattr(self, "btn_verify", None) and not self.is_verified:
-                btn.setStyleSheet(self._button_stylesheet(theme, alert=True))
-            else:
-                btn.setStyleSheet(self._button_stylesheet(theme))
+            alert = btn == getattr(self, "btn_verify", None) and not self.is_verified
+            themed_style(btn, partial(self._button_stylesheet, alert=alert), theme)
 
         self.proxy_toolbar = QGraphicsProxyWidget(self)
         self.proxy_toolbar.setWidget(self.toolbar_widget)
@@ -600,7 +600,7 @@ class Node(QGraphicsRectItem):
         theme = ThemeManager().get_theme()
         with_icon(self.btn_verify, "warning", "Verify")
         self.btn_verify.setToolTip("Mark this suggestion as verified")
-        self.btn_verify.setStyleSheet(self._button_stylesheet(theme, alert=True))
+        themed_style(self.btn_verify, partial(self._button_stylesheet, alert=True), theme)
 
     def refresh_child_button(self):
         btn = self.toolbar_buttons.get("entity.toggle_children") if hasattr(self, "toolbar_buttons") else None
@@ -611,7 +611,8 @@ class Node(QGraphicsRectItem):
                   self._action_button_text("entity.toggle_children", definition))
         btn.setToolTip(self._action_tooltip("entity.toggle_children", self._get_action_definition("entity.toggle_children")))
 
-    def _button_stylesheet(self, theme, alert=False):
+    @staticmethod
+    def _button_stylesheet(theme, alert=False):
         if alert:
             return """
                 QPushButton#NodeToolButton {

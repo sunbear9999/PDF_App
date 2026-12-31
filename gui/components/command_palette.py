@@ -37,7 +37,8 @@ class CommandPalette(QDialog):
 
         hint = QLabel("  Type to filter commands   •   ↑↓ navigate   •   Enter run   •   Esc close")
         hint.setFixedHeight(24)
-        hint.setStyleSheet("font-size: 11px; padding-left: 8px; color: #888;")
+        hint.setStyleSheet("font-size: 11px; padding-left: 8px; ")
+        hint.setProperty("muted", True)
         layout.addWidget(hint)
 
         self._search = QLineEdit()

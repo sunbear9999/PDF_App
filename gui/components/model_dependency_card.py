@@ -60,7 +60,7 @@ class ModelDependencyCard(QGroupBox):
         while self.details.count():
             if widget := self.details.takeAt(0).widget():
                 widget.deleteLater()
-        for label in catalog_detail_labels(dependency, "palette(text)"):
+        for label in catalog_detail_labels(dependency):
             label.setStyleSheet("")
             label.setTextFormat(Qt.TextFormat.PlainText)
             self.details.addWidget(label)

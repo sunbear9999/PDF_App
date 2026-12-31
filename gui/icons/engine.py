@@ -30,6 +30,11 @@ def theme_color(role: str) -> QColor:
     return QColor(_theme.get(role) or _theme["text_main"])
 
 
+def tint_color(color: str) -> QColor:
+    """A theme role such as "success", which follows the theme, or a fixed colour."""
+    return theme_color(color) if color in _theme else QColor(color)
+
+
 @lru_cache(maxsize=None)
 def _source(name: str) -> str:
     file = FILES[name]
@@ -97,7 +102,7 @@ class _Engine(QIconEngine):
             color.setAlphaF(0.55)
             return color
         if self._color:
-            return QColor(self._color)
+            return tint_color(self._color)
         if self._name in ROLE_COLORS:
             return theme_color(ROLE_COLORS[self._name])
         if mode == QIcon.Mode.Selected:

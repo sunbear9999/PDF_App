@@ -1,13 +1,19 @@
 from gui.theme.fonts import mono_css
 from PySide6.QtWidgets import (
+    QTreeWidgetItemIterator,
     QDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton,
     QTextEdit, QVBoxLayout, QTreeWidget, QTreeWidgetItem, QSplitter,
     QWidget, QInputDialog, QSizePolicy, QComboBox
 )
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QColor
 from core.events.domains.metadata_events import PromptIntent, PromptPayload
 from core.registries import local_features
 from gui.icons import add_item, with_icon
+from gui.theme.live_style import hold_theme, themed_style, themed_text
+TINT_ROLE = Qt.ItemDataRole.UserRole + 20
+
+
 class PromptEditorDialog(QDialog):
     def __init__(self, prompt_manager, parent=None, app_context=None, trace_id=None, trace_record=None):
         super().__init__(parent)
@@ -36,8 +42,10 @@ class PromptEditorDialog(QDialog):
         self.theme = theme_manager.get_theme() if theme_manager else {
             'bg_main': '#1e1e1e', 'text_main': '#ffffff', 'bg_panel': '#333333',
             'bg_input': '#2b2b2b', 'border': '#444444', 'accent': '#b366ff',
-            'danger': '#ff4444', 'success': '#00cc66', 'text_muted': '#aaaaaa'
+            'error': '#ff4444', 'warning': '#ffaa00', 'success': '#00cc66', 'text_muted': '#aaaaaa'
         }
+
+        hold_theme(self, "theme", self._retint_tree)
 
         self.setWindowTitle("System Prompt Configuration Manager")
         self.setMinimumSize(1050, 700)
@@ -53,13 +61,13 @@ class PromptEditorDialog(QDialog):
         ), "warning")
         self.warning_label.setWordWrap(True)
         self.warning_label.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-        self.warning_label.setStyleSheet(f"""
-            color: {self.theme.get('danger', '#ff4444')};
+        themed_style(self.warning_label, lambda t: f"""
+            color: {t.get('error', '#ff4444')};
             background-color: rgba(255, 68, 68, 0.1);
-            border: 1px solid {self.theme.get('danger', '#ff4444')};
+            border: 1px solid {t.get('error', '#ff4444')};
             border-radius: 6px;
             padding: 10px;
-        """)
+        """, self.theme)
         main_layout.addWidget(self.warning_label)
 
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -110,7 +118,7 @@ class PromptEditorDialog(QDialog):
         editor_layout.setSpacing(8)
 
         self.lbl_current_prompt = QLabel("<b>No Prompt Selected</b>")
-        self.lbl_current_prompt.setStyleSheet(f"font-size: 14px; color: {self.theme.get('text_main')};")
+        themed_style(self.lbl_current_prompt, lambda t: f"font-size: 14px; color: {t.get('text_main')};", self.theme)
         editor_layout.addWidget(self.lbl_current_prompt)
 
         self.prompt_editor = QTextEdit()
@@ -158,35 +166,54 @@ class PromptEditorDialog(QDialog):
             QTimer.singleShot(0, self, self.open_trace)
 
     def _apply_theme(self):
-        self.setStyleSheet(f"""
-            QDialog {{ background-color: {self.theme.get('bg_main')}; color: {self.theme.get('text_main')}; }}
+        themed_style(self, lambda t: f"""
+            QDialog {{ background-color: {t.get('bg_main')}; color: {t.get('text_main')}; }}
             QTreeWidget {{
-                background-color: {self.theme.get('bg_input')}; color: {self.theme.get('text_main')};
-                border: 1px solid {self.theme.get('border')}; border-radius: 6px; padding: 4px;
+                background-color: {t.get('bg_input')}; color: {t.get('text_main')};
+                border: 1px solid {t.get('border')}; border-radius: 6px; padding: 4px;
             }}
             QTreeWidget::item {{ padding: 6px; border-radius: 4px; }}
-            QTreeWidget::item:selected {{ background-color: {self.theme.get('accent')}; color: white; }}
+            QTreeWidget::item:selected {{ background-color: {t.get('accent')}; color: white; }}
             QTextEdit {{
-                background-color: {self.theme.get('bg_input')}; color: {self.theme.get('text_main')};
-                border: 1px solid {self.theme.get('border')}; border-radius: 6px;
+                background-color: {t.get('bg_input')}; color: {t.get('text_main')};
+                border: 1px solid {t.get('border')}; border-radius: 6px;
                 font-family: {mono_css()}; font-size: 13px; padding: 12px; line-height: 1.4;
             }}
             QPushButton {{
-                background-color: {self.theme.get('bg_panel')}; color: {self.theme.get('text_main')};
-                border: 1px solid {self.theme.get('border')}; padding: 6px 14px; border-radius: 4px; font-weight: bold;
+                background-color: {t.get('bg_panel')}; color: {t.get('text_main')};
+                border: 1px solid {t.get('border')}; padding: 6px 14px; border-radius: 4px; font-weight: bold;
             }}
-            QPushButton:hover {{ background-color: {self.theme.get('border')}; }}
+            QPushButton:hover {{ background-color: {t.get('border')}; }}
             QComboBox {{
-                background-color: {self.theme.get('bg_input')}; color: {self.theme.get('text_main')};
-                border: 1px solid {self.theme.get('border')}; border-radius: 4px; padding: 6px; font-weight: bold;
+                background-color: {t.get('bg_input')}; color: {t.get('text_main')};
+                border: 1px solid {t.get('border')}; border-radius: 4px; padding: 6px; font-weight: bold;
             }}
             QComboBox::drop-down {{ border: none; }}
-        """)
+        """, self.theme)
 
-        self.btn_new.setStyleSheet(f"background-color: {self.theme.get('success', '#00cc66')}; color: white; border: none;")
-        self.save_button.setStyleSheet(f"background-color: {self.theme.get('accent')}; color: white; border: none; padding: 6px 16px;")
-        self.restore_button.setStyleSheet(f"background-color: transparent; color: {self.theme.get('text_muted', '#aaa')}; border: 1px solid {self.theme.get('border')};")
-        self.btn_delete.setStyleSheet("background-color: transparent; color: #ff4444; border: 1px solid #444;")
+        themed_style(self.btn_new, lambda t: f"background-color: {t.get('success', '#00cc66')}; color: white; border: none;", self.theme)
+        themed_style(self.save_button, lambda t: f"background-color: {t.get('accent')}; color: white; border: none; padding: 6px 16px;", self.theme)
+        themed_style(self.restore_button, lambda t: f"background-color: transparent; color: {t.get('text_muted', '#aaa')}; border: 1px solid {t.get('border')};", self.theme)
+        themed_style(self.btn_delete, lambda t: f"background-color: transparent; color: {t.get('error', '#ff4444')}; border: 1px solid {t.get('border', '#444')};", self.theme)
+
+    def _show_editing(self, key, is_core, is_customized):
+        role, state = (("warning", "[customized — differs from default]") if is_customized
+                       else ("text_muted", "[using default]" if is_core else ""))
+        themed_text(self.lbl_current_prompt, lambda t: (
+            f"<b>Editing:</b> {key} <span style='color:{t.get(role)};font-size:11px;'>{state}</span>"), self.theme)
+
+    def _tint(self, item, role: str) -> None:
+        item.setData(0, TINT_ROLE, role)
+        item.setForeground(0, QColor(self.theme.get(role) or self.theme["text_main"]))
+
+    def _retint_tree(self) -> None:
+        """Recolour in place: filling the tree again would reload the prompt over unsaved edits."""
+        rows = QTreeWidgetItemIterator(self.tree)
+        while rows.value():
+            role = rows.value().data(0, TINT_ROLE)
+            if role:
+                self._tint(rows.value(), role)
+            rows += 1
 
     def _get_prompts_dict(self):
         return self.prompt_service.get_prompts_dict()
@@ -272,7 +299,7 @@ class PromptEditorDialog(QDialog):
             if not self._trace_as_dict():
                 empty_item = QTreeWidgetItem(self.tree, ["No tasks found"])
                 empty_item.setFlags(empty_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-                empty_item.setForeground(0, Qt.GlobalColor.red)
+                self._tint(empty_item, "error")
             return
 
         prompt_usage = self.prompt_service.get_blueprint_prompt_usage(blueprint)
@@ -286,7 +313,7 @@ class PromptEditorDialog(QDialog):
             for p_key in used_global_prompts:
                 p_item = with_icon(QTreeWidgetItem(global_node, [f"{p_key}"]), "lightning")
                 p_item.setData(0, Qt.ItemDataRole.UserRole, p_key)
-                p_item.setForeground(0, Qt.GlobalColor.cyan)
+                self._tint(p_item, "accent")
         else:
             empty_item = QTreeWidgetItem(global_node, ["No context is added for this task"])
             empty_item.setFlags(empty_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
@@ -295,7 +322,7 @@ class PromptEditorDialog(QDialog):
             step_title = f"Step: {step_data['step_id']} ({step_data['step_type']})"
             step_node = with_icon(QTreeWidgetItem(self.tree, [step_title]), "settings")
             step_node.setFlags(step_node.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-            step_node.setForeground(0, Qt.GlobalColor.lightGray)
+            self._tint(step_node, "text_muted")
             step_node.setExpanded(True)
 
             for p_key in step_data["explicit"]:
@@ -305,7 +332,7 @@ class PromptEditorDialog(QDialog):
             for p_key in step_data["implicit"]:
                 prompt_node = with_icon(QTreeWidgetItem(step_node, [f"{p_key} (Auto-Injected)"]), "lightning")
                 prompt_node.setData(0, Qt.ItemDataRole.UserRole, p_key)
-                prompt_node.setForeground(0, Qt.GlobalColor.yellow)
+                self._tint(prompt_node, "warning")
 
     def _populate_run_trace_tree(self):
         trace = self._trace_as_dict()
@@ -320,7 +347,7 @@ class PromptEditorDialog(QDialog):
             "title": "Run metadata",
             "content": self._format_trace_metadata(trace),
         })
-        meta.setForeground(0, Qt.GlobalColor.cyan)
+        self._tint(meta, "accent")
 
         calls = trace.get("calls") or []
         if not calls:
@@ -341,7 +368,7 @@ class PromptEditorDialog(QDialog):
                 "title": f"{call.get('step_id', 'Step')} system prompt",
                 "content": call.get("system_prompt", ""),
             })
-            system_item.setForeground(0, Qt.GlobalColor.cyan)
+            self._tint(system_item, "accent")
 
             query_item = QTreeWidgetItem(call_node, ["Exact user/query prompt"])
             query_item.setData(0, Qt.ItemDataRole.UserRole, {
@@ -349,7 +376,7 @@ class PromptEditorDialog(QDialog):
                 "title": f"{call.get('step_id', 'Step')} query",
                 "content": call.get("query", ""),
             })
-            query_item.setForeground(0, Qt.GlobalColor.cyan)
+            self._tint(query_item, "accent")
 
             details_item = QTreeWidgetItem(call_node, ["Prompt keys, injections, and options"])
             details_item.setData(0, Qt.ItemDataRole.UserRole, {
@@ -357,7 +384,7 @@ class PromptEditorDialog(QDialog):
                 "title": f"{call.get('step_id', 'Step')} trace details",
                 "content": self._format_trace_call_details(call),
             })
-            details_item.setForeground(0, Qt.GlobalColor.cyan)
+            self._tint(details_item, "accent")
     
     def _populate_widget_tree(self):
         """'By Widget' view — groups prompts under their widget type."""
@@ -386,7 +413,7 @@ class PromptEditorDialog(QDialog):
                 if defn.description:
                     desc_item = with_icon(QTreeWidgetItem(widget_item, [f"{defn.description}"]), "info")
                     desc_item.setFlags(desc_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-                    desc_item.setForeground(0, Qt.GlobalColor.gray)
+                    self._tint(desc_item, "text_muted")
 
                 if defn.prompt_key:
                     prompt_item = with_icon(QTreeWidgetItem(widget_item, [f"{defn.prompt_key}"]), "note")
@@ -396,7 +423,7 @@ class PromptEditorDialog(QDialog):
                     if defn.auto_citations:
                         cite_item = with_icon(QTreeWidgetItem(widget_item, ["Inline Citation Directive (auto-injected when RAG present)"]), "lightning")
                         cite_item.setData(0, Qt.ItemDataRole.UserRole, "Inline Citation Directive")
-                        cite_item.setForeground(0, Qt.GlobalColor.yellow)
+                        self._tint(cite_item, "warning")
 
         # Any Widget Output Formats prompts not yet shown (e.g. Inline Citation Directive alone)
         widget_category = self.prompt_manager.CATEGORIES.get("Widget Output Formats", [])
@@ -425,13 +452,7 @@ class PromptEditorDialog(QDialog):
             self.current_prompt_key = prompt_key
             is_core = self.prompt_service.is_core_prompt(prompt_key)
             is_customized = self.prompt_service.is_customized_prompt(prompt_key)
-            if is_customized:
-                label = f"<b>Editing:</b> {prompt_key} <span style='color:#f0a030;font-size:11px;'>[customized — differs from default]</span>"
-            elif is_core:
-                label = f"<b>Editing:</b> {prompt_key} <span style='color:#aaa;font-size:11px;'>[using default]</span>"
-            else:
-                label = f"<b>Editing:</b> {prompt_key}"
-            self.lbl_current_prompt.setText(label)
+            self._show_editing(prompt_key, is_core, is_customized)
             self.prompt_editor.setReadOnly(False)
             self.prompt_editor.setPlainText(self.prompt_manager.get_prompt(prompt_key))
             self.btn_delete.setEnabled(not is_core)
@@ -567,8 +588,7 @@ class PromptEditorDialog(QDialog):
             self.restore_button.setEnabled(False)
             self.restore_button.setToolTip("This prompt is already at its default — no custom override to restore.")
             is_core = self.prompt_service.is_core_prompt(self.current_prompt_key)
-            label_suffix = " <span style='color:#aaa;font-size:11px;'>[using default]</span>" if is_core else ""
-            self.lbl_current_prompt.setText(f"<b>Editing:</b> {self.current_prompt_key}{label_suffix}")
+            self._show_editing(self.current_prompt_key, is_core, False)
 
     def _on_save(self):
         if not self.current_prompt_key:
@@ -582,5 +602,5 @@ class PromptEditorDialog(QDialog):
         msg = QMessageBox(self)
         msg.setWindowTitle("Success")
         msg.setText(f"'{self.current_prompt_key}' was saved successfully.")
-        msg.setStyleSheet(f"background-color: {self.theme.get('bg_panel')}; color: {self.theme.get('text_main')};")
+        themed_style(msg, lambda t: f"background-color: {t.get('bg_panel')}; color: {t.get('text_main')};", self.theme)
         msg.exec()

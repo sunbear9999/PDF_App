@@ -197,10 +197,7 @@ class AnnotationManager(QObject):
 
     def show_context_menu(self, global_pos):
         menu = QMenu(self.viewer)
-        menu.setStyleSheet("""
-            QMenu { background-color: #2b2b2b; color: white; border: 1px solid #444; font-weight: bold; }
-            QMenu::item:selected { background-color: #0078D7; }
-        """)
+        menu.setStyleSheet("QMenu { font-weight: bold; }")          # the colours come from the app style
 
         # We need the extracted text right away so we can scan it for URLs
         extracted_text = " ".join(w[4] for w in self.selected_words) if self.selected_words else ""

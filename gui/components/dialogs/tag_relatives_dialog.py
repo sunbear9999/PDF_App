@@ -7,6 +7,7 @@ from core.events.event_bus import EventBus
 from core.events.domains.document_events import DocumentIntent, DocumentPayload
 from gui.utils.document_helpers import active_pdf_paths
 from gui.icons import with_icon
+from gui.theme.live_style import themed_style
 
 
 def _page(match):
@@ -54,19 +55,19 @@ class AIResultsDialog(QDialog):
 
         btn_close = QPushButton("Close")
         btn_close.clicked.connect(self.accept)
-        btn_close.setStyleSheet(f"background-color: {theme_dict.get('bg_panel')}; padding: 8px; border-radius: 4px; color: {theme_dict.get('text_main')};")
+        themed_style(btn_close, lambda t: f"background-color: {t.get('bg_panel')}; padding: 8px; border-radius: 4px; color: {t.get('text_main')};", theme_dict)
         layout.addWidget(btn_close)
 
     def _build_bubble(self, match, theme):
         bubble = QFrame()
-        bubble.setStyleSheet(f"""
+        themed_style(bubble, lambda t: f"""
             QFrame {{
-                background-color: {theme.get('bg_panel', '#2b2b2b')};
-                border: 1px solid {theme.get('border', '#444')};
+                background-color: {t.get('bg_panel', '#2b2b2b')};
+                border: 1px solid {t.get('border', '#444')};
                 border-radius: 8px;
                 padding: 10px;
             }}
-        """)
+        """, theme)
         b_layout = QVBoxLayout(bubble)
 
         header = with_icon(QLabel(f"<b>{escape(str(match['doc_name']))}</b> {_place(match)}"), "document")
@@ -77,7 +78,8 @@ class AIResultsDialog(QDialog):
         text_lbl.setWordWrap(True)
         text_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum) 
         text_lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        text_lbl.setStyleSheet("border: none; background: transparent; color: #ccc; margin-top: 5px; margin-bottom: 10px;")
+        themed_style(text_lbl, lambda t: (
+            f"border: none; background: transparent; color: {t.get('text_main', '#ccc')}; margin-top: 5px; margin-bottom: 10px;"), theme)
         b_layout.addWidget(text_lbl)
 
         btn_layout = QHBoxLayout()
@@ -85,12 +87,14 @@ class AIResultsDialog(QDialog):
 
         btn_jump = with_icon(QPushButton("Jump to Page"), "link")
         btn_jump.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_jump.setStyleSheet("background-color: #444; color: white; border: none; padding: 6px 12px; border-radius: 4px;")
+        themed_style(btn_jump, lambda t: (
+            f"background-color: {t.get('bg_input', '#444')}; color: {t.get('text_main', '#fff')}; "
+            f"border: 1px solid {t.get('border', '#444')}; padding: 6px 12px; border-radius: 4px;"), theme)
         btn_jump.clicked.connect(lambda _, m=match: self._jump_to_match(m))
 
         btn_save = QPushButton("Save linked note…")
         btn_save.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_save.setStyleSheet(f"background-color: {theme.get('accent', '#0078D7')}; color: white; border: none; padding: 6px 12px; border-radius: 4px;")
+        themed_style(btn_save, lambda t: f"background-color: {t.get('accent', '#0078D7')}; color: white; border: none; padding: 6px 12px; border-radius: 4px;", theme)
         btn_save.clicked.connect(lambda _, m=match: self._save_as_note(m))
 
         btn_layout.addWidget(btn_jump)

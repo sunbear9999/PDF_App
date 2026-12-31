@@ -1,6 +1,7 @@
 from PySide6.QtWidgets import QFrame, QVBoxLayout, QPushButton, QLabel, QScrollArea, QWidget
 from PySide6.QtCore import Qt
 from gui.utils.window_fit import fit_to_screen
+from gui.theme.live_style import hold_theme, themed_style
 
 class UniversalInternalOverlay(QFrame):
     """A frameless overlay that darkens the app and displays dynamic AI results natively."""
@@ -8,6 +9,7 @@ class UniversalInternalOverlay(QFrame):
         super().__init__(parent)
         self._ctx = app_context
         self.theme = theme
+        hold_theme(self, "theme")
         self.setObjectName("UniversalInternalOverlay")
 
         # Dim the rest of the application
@@ -16,11 +18,11 @@ class UniversalInternalOverlay(QFrame):
 
         # Center Panel
         self.panel = QFrame(self)
-        self.panel.setStyleSheet(f"background-color: {theme['bg_main']}; border-radius: 8px; border: 1px solid {theme['border']};")
+        themed_style(self.panel, lambda t: f"background-color: {t['bg_main']}; border-radius: 8px; border: 1px solid {t['border']};", theme)
         self.panel_layout = QVBoxLayout(self.panel)
 
         self.lbl_title = QLabel("AI Result")
-        self.lbl_title.setStyleSheet(f"color: {theme['text_main']}; font-size: 18px; font-weight: bold; border: none;")
+        themed_style(self.lbl_title, lambda t: f"color: {t['text_main']}; font-size: 18px; font-weight: bold; border: none;", theme)
         self.panel_layout.addWidget(self.lbl_title)
 
         # Dynamic Content Area (Scrollable)
@@ -34,7 +36,7 @@ class UniversalInternalOverlay(QFrame):
 
         # Close Button
         self.btn_close = QPushButton("Close")
-        self.btn_close.setStyleSheet(f"background-color: {theme['bg_panel']}; color: {theme['text_main']}; padding: 8px; border-radius: 4px;")
+        themed_style(self.btn_close, lambda t: f"background-color: {t['bg_panel']}; color: {t['text_main']}; padding: 8px; border-radius: 4px;", theme)
         self.btn_close.clicked.connect(self.hide)
         self.panel_layout.addWidget(self.btn_close, alignment=Qt.AlignmentFlag.AlignRight)
 

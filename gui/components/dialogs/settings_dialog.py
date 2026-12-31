@@ -42,6 +42,7 @@ from core.registries import release_availability
 from gui.base import BaseDialog
 from gui.components.tab_strip import SectionTabs
 from gui.icons import icon, with_icon
+from gui.theme.live_style import hold_theme, themed_style
 
 if TYPE_CHECKING:
     from gui.app_context import AppContext
@@ -96,6 +97,7 @@ class KeyCaptureWidget(QLineEdit):
     def __init__(self, current_key: str = "", theme: Optional[dict] = None, parent=None) -> None:
         super().__init__(parent)
         self._theme = theme or {}
+        hold_theme(self, "_theme")
         self._current_key = current_key
         self._capturing = False
         self.setReadOnly(True)
@@ -117,14 +119,10 @@ class KeyCaptureWidget(QLineEdit):
         self._apply_idle_style()
 
     def mark_conflict(self, has_conflict: bool) -> None:
-        error = self._theme.get("error", "#ff4444")
-        border = self._theme.get("border", "#555")
-        bg = self._theme.get("bg_input", "#3a3a3a")
         if has_conflict:
-            self.setStyleSheet(
-                f"QLineEdit {{ background: {bg}; border: 2px solid {error}; "
-                f"border-radius: 4px; color: {error}; padding: 3px 6px; }}"
-            )
+            themed_style(self, lambda t: (
+                f"QLineEdit {{ background: {t.get('bg_input', '#3a3a3a')}; border: 2px solid {t.get('error', '#ff4444')}; "
+                f"border-radius: 4px; color: {t.get('error', '#ff4444')}; padding: 3px 6px; }}"), self._theme)
         else:
             self._apply_idle_style()
 
@@ -169,12 +167,9 @@ class KeyCaptureWidget(QLineEdit):
 
     def _start_capture(self) -> None:
         self._capturing = True
-        accent = self._theme.get("accent", "#b366ff")
-        bg = self._theme.get("bg_input", "#3a3a3a")
-        self.setStyleSheet(
-            f"QLineEdit {{ background: {bg}; border: 2px solid {accent}; "
-            f"border-radius: 4px; color: {accent}; padding: 3px 6px; }}"
-        )
+        themed_style(self, lambda t: (
+            f"QLineEdit {{ background: {t.get('bg_input', '#3a3a3a')}; border: 2px solid {t.get('accent', '#b366ff')}; "
+            f"border-radius: 4px; color: {t.get('accent', '#b366ff')}; padding: 3px 6px; }}"), self._theme)
         self.setPlaceholderText("Press keys…")
         self.setText("")
         self.setFocus()
@@ -191,13 +186,9 @@ class KeyCaptureWidget(QLineEdit):
         self._apply_idle_style()
 
     def _apply_idle_style(self) -> None:
-        bg = self._theme.get("bg_input", "#3a3a3a")
-        fg = self._theme.get("text_main", "#fff")
-        border = self._theme.get("border", "#555")
-        self.setStyleSheet(
-            f"QLineEdit {{ background: {bg}; border: 1px solid {border}; "
-            f"border-radius: 4px; color: {fg}; padding: 3px 6px; }}"
-        )
+        themed_style(self, lambda t: (
+            f"QLineEdit {{ background: {t.get('bg_input', '#3a3a3a')}; border: 1px solid {t.get('border', '#555')}; "
+            f"border-radius: 4px; color: {t.get('text_main', '#fff')}; padding: 3px 6px; }}"), self._theme)
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -227,6 +218,13 @@ class ShortcutsTab(QWidget):
 
         self._build_ui()
         self._populate_scopes()
+        hold_theme(self, "_theme", self._recolor_rows)
+
+    def _recolor_rows(self) -> None:
+        """Table items take a colour, not a style. The rows stay: they hold unsaved shortcuts."""
+        muted = QColor(self._theme.get("text_muted", "#999"))
+        for row in range(self._table.rowCount()):
+            self._table.item(row, 1).setForeground(muted)
 
     # ------------------------------------------------------------------
     # Public API (called by parent dialog)
@@ -251,13 +249,6 @@ class ShortcutsTab(QWidget):
 
     def _build_ui(self) -> None:
         t = self._theme
-        bg = t.get("bg_main", "#1e1e1e")
-        bg_panel = t.get("bg_panel", "#2b2b2b")
-        bg_input = t.get("bg_input", "#3a3a3a")
-        fg = t.get("text_main", "#fff")
-        fg_muted = t.get("text_muted", "#999")
-        border = t.get("border", "#555")
-        accent = t.get("accent", "#b366ff")
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -265,64 +256,56 @@ class ShortcutsTab(QWidget):
 
         # ── search bar ──────────────────────────────────────────────
         search_bar = QFrame()
-        search_bar.setStyleSheet(
-            f"QFrame {{ background: {bg_panel}; border-bottom: 1px solid {border}; }}"
-        )
+        themed_style(search_bar, lambda t: f"QFrame {{ background: {t.get('bg_panel', '#2b2b2b')}; border-bottom: 1px solid {t.get('border', '#555')}; }}", t)
         sb_layout = QHBoxLayout(search_bar)
         sb_layout.setContentsMargins(10, 6, 10, 6)
 
         self._search_edit = QLineEdit()
         self._search_edit.setPlaceholderText("Filter shortcuts…")
-        self._search_edit.setStyleSheet(
-            f"QLineEdit {{ background: {bg_input}; border: 1px solid {border}; "
-            f"border-radius: 4px; color: {fg}; padding: 4px 8px; }}"
-        )
+        themed_style(self._search_edit, lambda t: (
+            f"QLineEdit {{ background: {t.get('bg_input', '#3a3a3a')}; border: 1px solid {t.get('border', '#555')}; "
+            f"border-radius: 4px; color: {t.get('text_main', '#fff')}; padding: 4px 8px; }}"), t)
         self._search_edit.textChanged.connect(self._on_search_changed)
         sb_layout.addWidget(self._search_edit)
 
         btn_reset_all = with_icon(QPushButton("Reset All to Defaults"), "reset")
-        btn_reset_all.setStyleSheet(
-            f"QPushButton {{ background: transparent; border: 1px solid {border}; "
-            f"border-radius: 4px; color: {fg_muted}; padding: 4px 10px; }}"
-            f"QPushButton:hover {{ background: {bg_input}; color: {fg}; }}"
-        )
+        themed_style(btn_reset_all, lambda t: (
+            f"QPushButton {{ background: transparent; border: 1px solid {t.get('border', '#555')}; "
+            f"border-radius: 4px; color: {t.get('text_muted', '#999')}; padding: 4px 10px; }}"
+            f"QPushButton:hover {{ background: {t.get('bg_input', '#3a3a3a')}; color: {t.get('text_main', '#fff')}; }}"), t)
         btn_reset_all.clicked.connect(self._on_reset_all)
         sb_layout.addWidget(btn_reset_all)
         outer.addWidget(search_bar)
 
         # ── scope list + table splitter ──────────────────────────────
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.setStyleSheet(
-            f"QSplitter::handle {{ background: {border}; width: 1px; }}"
-        )
+        themed_style(splitter, lambda t: f"QSplitter::handle {{ background: {t.get('border', '#555')}; width: 1px; }}", t)
 
         # Left: scope list
         self._scope_list = QListWidget()
         self._scope_list.setFixedWidth(180)
-        self._scope_list.setStyleSheet(
-            f"QListWidget {{ background: {bg_panel}; border: none; color: {fg}; "
+        themed_style(self._scope_list, lambda t: (
+            f"QListWidget {{ background: {t.get('bg_panel', '#2b2b2b')}; border: none; color: {t.get('text_main', '#fff')}; "
             f"font-size: 13px; outline: none; }}"
             f"QListWidget::item {{ padding: 8px 12px; border-radius: 4px; }}"
-            f"QListWidget::item:selected {{ background: {accent}; color: white; }}"
-            f"QListWidget::item:hover:!selected {{ background: {bg_input}; }}"
-        )
+            f"QListWidget::item:selected {{ background: {t.get('accent', '#b366ff')}; color: white; }}"
+            f"QListWidget::item:hover:!selected {{ background: {t.get('bg_input', '#3a3a3a')}; }}"), t)
         self._scope_list.currentRowChanged.connect(self._on_scope_selected)
         splitter.addWidget(self._scope_list)
 
         # Right: table + status
         right_widget = QWidget()
-        right_widget.setStyleSheet(f"background: {bg};")
+        themed_style(right_widget, lambda t: f"background: {t.get('bg_main', '#1e1e1e')};", t)
         right_layout = QVBoxLayout(right_widget)
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.setSpacing(0)
 
         # Scope title
         self._scope_title = QLabel()
-        self._scope_title.setStyleSheet(
-            f"color: {fg_muted}; font-size: 11px; padding: 8px 12px 4px 12px; "
-            f"background: {bg}; font-weight: bold; letter-spacing: 1px; "
-            f"text-transform: uppercase;"
-        )
+        themed_style(self._scope_title, lambda t: (
+            f"color: {t.get('text_muted', '#999')}; font-size: 11px; padding: 8px 12px 4px 12px; "
+            f"background: {t.get('bg_main', '#1e1e1e')}; font-weight: bold; letter-spacing: 1px; "
+            f"text-transform: uppercase;"), t)
         right_layout.addWidget(self._scope_title)
 
         # Shortcut table
@@ -342,24 +325,22 @@ class ShortcutsTab(QWidget):
         hdr.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
         self._table.setColumnWidth(2, 160)
         self._table.setColumnWidth(3, 120)
-        self._table.setStyleSheet(
-            f"QTableWidget {{ background: {bg}; color: {fg}; border: none; "
+        themed_style(self._table, lambda t: (
+            f"QTableWidget {{ background: {t.get('bg_main', '#1e1e1e')}; color: {t.get('text_main', '#fff')}; border: none; "
             f"gridline-color: transparent; outline: none; }}"
-            f"QTableWidget::item {{ padding: 4px 8px; border-bottom: 1px solid {border}; }}"
-            f"QHeaderView::section {{ background: {bg_panel}; color: {fg_muted}; "
-            f"border: none; border-bottom: 1px solid {border}; padding: 6px 8px; "
-            f"font-size: 11px; font-weight: bold; letter-spacing: 1px; }}"
-        )
+            f"QTableWidget::item {{ padding: 4px 8px; border-bottom: 1px solid {t.get('border', '#555')}; }}"
+            f"QHeaderView::section {{ background: {t.get('bg_panel', '#2b2b2b')}; color: {t.get('text_muted', '#999')}; "
+            f"border: none; border-bottom: 1px solid {t.get('border', '#555')}; padding: 6px 8px; "
+            f"font-size: 11px; font-weight: bold; letter-spacing: 1px; }}"), t)
         self._table.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         right_layout.addWidget(self._table)
 
         # Status bar
         self._status_lbl = QLabel("")
-        self._status_lbl.setStyleSheet(
+        themed_style(self._status_lbl, lambda t: (
             f"color: {t.get('warning', '#ffaa00')}; font-size: 11px; "
-            f"padding: 4px 12px; background: {bg_panel}; "
-            f"border-top: 1px solid {border};"
-        )
+            f"padding: 4px 12px; background: {t.get('bg_panel', '#2b2b2b')}; "
+            f"border-top: 1px solid {t.get('border', '#555')};"), t)
         self._status_lbl.hide()
         right_layout.addWidget(self._status_lbl)
 
@@ -393,10 +374,7 @@ class ShortcutsTab(QWidget):
 
         self._table.setRowCount(0)
         t = self._theme
-        fg = t.get("text_main", "#fff")
         fg_muted = t.get("text_muted", "#999")
-        border = t.get("border", "#555")
-        accent = t.get("accent", "#b366ff")
 
         for spec in specs:
             if search and search not in spec.label.lower() and search not in spec.description.lower():
@@ -408,7 +386,6 @@ class ShortcutsTab(QWidget):
 
             # Col 0: Action label
             lbl_item = QTableWidgetItem(spec.label)
-            lbl_item.setForeground(QColor(fg))
             lbl_item.setData(Qt.ItemDataRole.UserRole, spec.action_id)
             lbl_item.setFlags(Qt.ItemFlag.ItemIsEnabled)
             self._table.setItem(row, 0, lbl_item)
@@ -439,7 +416,7 @@ class ShortcutsTab(QWidget):
             default_layout.setSpacing(4)
 
             default_lbl = QLabel(spec.default_key or "—")
-            default_lbl.setStyleSheet(f"color: {fg_muted}; font-size: 11px;")
+            themed_style(default_lbl, lambda t: f"color: {t.get('text_muted', '#999')}; font-size: 11px;", t)
             default_layout.addWidget(default_lbl)
 
             has_override = self._kr.has_override(spec.action_id) or spec.action_id in self._pending
@@ -447,11 +424,10 @@ class ShortcutsTab(QWidget):
                 btn_reset = with_icon(QPushButton(""), "reset")
                 btn_reset.setToolTip(f"Reset to default: {spec.default_key or 'None'}")
                 btn_reset.setFixedSize(22, 22)
-                btn_reset.setStyleSheet(
-                    f"QPushButton {{ background: transparent; border: 1px solid {border}; "
-                    f"border-radius: 4px; color: {fg_muted}; font-size: 11px; }}"
-                    f"QPushButton:hover {{ color: {accent}; border-color: {accent}; }}"
-                )
+                themed_style(btn_reset, lambda t: (
+                    f"QPushButton {{ background: transparent; border: 1px solid {t.get('border', '#555')}; "
+                    f"border-radius: 4px; color: {t.get('text_muted', '#999')}; font-size: 11px; }}"
+                    f"QPushButton:hover {{ color: {t.get('accent', '#b366ff')}; border-color: {t.get('accent', '#b366ff')}; }}"), t)
                 btn_reset.clicked.connect(
                     lambda checked=False, aid=spec.action_id: self._on_reset_action(aid)
                 )
@@ -542,57 +518,50 @@ class LLMControlsTab(QWidget):
         self._current_blueprint_id: Optional[str] = None
         self._row_widgets: Dict[str, dict] = {}
         self._current_steps: list = []
-        self._input_style = (
-            f"background: {theme.get('bg_input', '#3a3a3a')}; "
-            f"color: {theme.get('text_main', '#fff')}; "
-            f"border: 1px solid {theme.get('border', '#555')}; "
-            "border-radius: 4px; padding: 3px;"
-        )
-        self._button_style = (
-            f"background: {theme.get('bg_input', '#3a3a3a')}; color: {theme.get('text_main', '#fff')}; "
-            f"border: 1px solid {theme.get('border', '#555')}; "
-            "border-radius: 4px; padding: 4px 8px;"
-        )
+        hold_theme(self, "_theme")
         self._build_ui()
         self._populate_blueprints()
 
+    @staticmethod
+    def _input_style(t: dict) -> str:
+        return (f"background: {t.get('bg_input', '#3a3a3a')}; color: {t.get('text_main', '#fff')}; "
+                f"border: 1px solid {t.get('border', '#555')}; border-radius: 4px; padding: 3px;")
+
+    @staticmethod
+    def _button_style(t: dict) -> str:
+        return (f"background: {t.get('bg_input', '#3a3a3a')}; color: {t.get('text_main', '#fff')}; "
+                f"border: 1px solid {t.get('border', '#555')}; border-radius: 4px; padding: 4px 8px;")
+
     def _build_ui(self) -> None:
         t = self._theme
-        bg = t.get("bg_main", "#1e1e1e")
-        bg_panel = t.get("bg_panel", "#2b2b2b")
-        bg_input = t.get("bg_input", "#3a3a3a")
-        fg = t.get("text_main", "#fff")
-        muted = t.get("text_muted", "#999")
-        border = t.get("border", "#555")
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.setStyleSheet(f"QSplitter::handle {{ background: {border}; width: 1px; }}")
+        themed_style(splitter, lambda t: f"QSplitter::handle {{ background: {t.get('border', '#555')}; width: 1px; }}", t)
 
         left = QWidget()
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(8, 8, 8, 8)
         left_title = QLabel("AI tasks")
-        left_title.setStyleSheet(f"color: {fg}; font-weight: 700; padding: 0 2px 4px 2px;")
+        themed_style(left_title, lambda t: f"color: {t.get('text_main', '#fff')}; font-weight: 700; padding: 0 2px 4px 2px;", t)
         left_layout.addWidget(left_title)
         self._search = QLineEdit()
         self._search.setPlaceholderText("Filter by name or id...")
         self._search.textChanged.connect(self._populate_blueprints)
-        self._search.setStyleSheet(f"background: {bg_input}; color: {fg}; border: 1px solid {border}; border-radius: 4px; padding: 5px;")
+        themed_style(self._search, lambda t: f"background: {t.get('bg_input', '#3a3a3a')}; color: {t.get('text_main', '#fff')}; border: 1px solid {t.get('border', '#555')}; border-radius: 4px; padding: 5px;", t)
         left_layout.addWidget(self._search)
         self._blueprint_list = QListWidget()
         self._blueprint_list.currentRowChanged.connect(self._on_blueprint_selected)
         self._blueprint_list.setUniformItemSizes(False)
-        self._blueprint_list.setStyleSheet(
-            f"QListWidget {{ background: {bg_panel}; color: {fg}; border: 1px solid {border}; border-radius: 4px; }}"
-            f"QListWidget::item {{ padding: 8px 7px; border-bottom: 1px solid {border}; }}"
-            f"QListWidget::item:selected {{ background: {bg_input}; color: {fg}; }}"
-        )
+        themed_style(self._blueprint_list, lambda t: (
+            f"QListWidget {{ background: {t.get('bg_panel', '#2b2b2b')}; color: {t.get('text_main', '#fff')}; border: 1px solid {t.get('border', '#555')}; border-radius: 4px; }}"
+            f"QListWidget::item {{ padding: 8px 7px; border-bottom: 1px solid {t.get('border', '#555')}; }}"
+            f"QListWidget::item:selected {{ background: {t.get('bg_input', '#3a3a3a')}; color: {t.get('text_main', '#fff')}; }}"), t)
         left_layout.addWidget(self._blueprint_list)
         self.btn_prompts = QPushButton("Open the Prompt Editor")
         self.btn_prompts.setToolTip("Change the instructions Papyrus sends to a model. Each can be restored.")
-        self.btn_prompts.setStyleSheet(self._button_style)
+        themed_style(self.btn_prompts, self._button_style, self._theme)
         self.btn_prompts.clicked.connect(self._open_prompt_editor)
         left_layout.addWidget(self.btn_prompts)
         splitter.addWidget(left)
@@ -601,11 +570,11 @@ class LLMControlsTab(QWidget):
         right_layout = QVBoxLayout(right)
         right_layout.setContentsMargins(0, 0, 0, 0)
         self._title = QLabel("Select an AI task")
-        self._title.setStyleSheet(f"color: {fg}; font-weight: 700; padding: 10px 12px 2px 12px; background: {bg};")
+        themed_style(self._title, lambda t: f"color: {t.get('text_main', '#fff')}; font-weight: 700; padding: 10px 12px 2px 12px; background: {t.get('bg_main', '#1e1e1e')};", t)
         right_layout.addWidget(self._title)
         self._step_hint = QLabel("Choose a task to change the model settings of its steps.")
         self._step_hint.setWordWrap(True)
-        self._step_hint.setStyleSheet(f"color: {muted}; padding: 0 12px 8px 12px; background: {bg};")
+        themed_style(self._step_hint, lambda t: f"color: {t.get('text_muted', '#999')}; padding: 0 12px 8px 12px; background: {t.get('bg_main', '#1e1e1e')};", t)
         right_layout.addWidget(self._step_hint)
         self._table = QTableWidget()
         self._table.setColumnCount(7)
@@ -614,11 +583,10 @@ class LLMControlsTab(QWidget):
         self._table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self._table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._table.setAlternatingRowColors(False)
-        self._table.setStyleSheet(
-            f"QTableWidget {{ background: {bg}; color: {fg}; border: none; gridline-color: {border}; }}"
-            f"QTableWidget::item {{ color: {fg}; padding: 4px; }}"
-            f"QHeaderView::section {{ background: {bg_panel}; color: {muted}; border: none; padding: 6px; }}"
-        )
+        themed_style(self._table, lambda t: (
+            f"QTableWidget {{ background: {t.get('bg_main', '#1e1e1e')}; color: {t.get('text_main', '#fff')}; border: none; gridline-color: {t.get('border', '#555')}; }}"
+            f"QTableWidget::item {{ color: {t.get('text_main', '#fff')}; padding: 4px; }}"
+            f"QHeaderView::section {{ background: {t.get('bg_panel', '#2b2b2b')}; color: {t.get('text_muted', '#999')}; border: none; padding: 6px; }}"), t)
         hdr = self._table.horizontalHeader()
         hdr.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         for col in range(1, 7):
@@ -718,7 +686,6 @@ class LLMControlsTab(QWidget):
                 label_text = f"{label_text}\n{step_path}"
             label = QTableWidgetItem(label_text)
             label.setToolTip(f"Defaults: {json.dumps(default, sort_keys=True)}")
-            label.setForeground(QColor(self._theme.get("text_main", "#fff")))
             self._table.setItem(row, 0, label)
 
             temp = QDoubleSpinBox()
@@ -727,14 +694,14 @@ class LLMControlsTab(QWidget):
             temp.setDecimals(2)
             temp.setValue(self._float(effective.get("temperature"), 0.7))
             temp.setMinimumWidth(86)
-            temp.setStyleSheet(self._input_style)
+            themed_style(temp, self._input_style, self._theme)
             self._table.setCellWidget(row, 1, temp)
 
             predict = QSpinBox()
             predict.setRange(1, 200000)
             predict.setValue(self._int(effective.get("num_predict"), 2048))
             predict.setMinimumWidth(110)
-            predict.setStyleSheet(self._input_style)
+            themed_style(predict, self._input_style, self._theme)
             self._table.setCellWidget(row, 2, predict)
 
             ctx = QSpinBox()
@@ -742,12 +709,12 @@ class LLMControlsTab(QWidget):
             ctx.setSingleStep(1024)
             ctx.setValue(self._int(effective.get("num_ctx"), 16384))
             ctx.setMinimumWidth(110)
-            ctx.setStyleSheet(self._input_style)
+            themed_style(ctx, self._input_style, self._theme)
             self._table.setCellWidget(row, 3, ctx)
 
             json_mode = QCheckBox()
             json_mode.setChecked(self._bool(effective.get("json_mode", False)))
-            json_mode.setStyleSheet(f"color: {self._theme.get('text_main', '#fff')};")
+            themed_style(json_mode, lambda t: f"color: {t.get('text_main', '#fff')};", self._theme)
             self._table.setCellWidget(row, 4, json_mode)
 
             stops = QLineEdit()
@@ -755,13 +722,13 @@ class LLMControlsTab(QWidget):
             stops.setText("\n".join(raw_stops) if isinstance(raw_stops, list) else str(raw_stops or ""))
             stops.setPlaceholderText("one stop per line")
             stops.setMinimumWidth(140)
-            stops.setStyleSheet(self._input_style)
+            themed_style(stops, self._input_style, self._theme)
             self._table.setCellWidget(row, 5, stops)
 
             reset = QPushButton("Reset")
             reset.clicked.connect(lambda checked=False, path=step_path: self._reset_step(path))
             reset.setMinimumWidth(68)
-            reset.setStyleSheet(self._button_style)
+            themed_style(reset, self._button_style, self._theme)
             self._table.setCellWidget(row, 6, reset)
 
             self._row_widgets[step_path] = {
@@ -866,6 +833,7 @@ class GlobalSettingsDialog(BaseDialog):
         self._app_context = app_context
         self._kr = kr
         self._theme = theme
+        hold_theme(self, "_theme")
 
         self.setMinimumSize(820, 560)
         self.resize(960, 640)
@@ -879,12 +847,6 @@ class GlobalSettingsDialog(BaseDialog):
 
     def _build_ui(self) -> None:
         t = self._theme
-        bg = t.get("bg_main", "#1e1e1e")
-        bg_panel = t.get("bg_panel", "#2b2b2b")
-        fg = t.get("text_main", "#fff")
-        border = t.get("border", "#555")
-        accent = t.get("accent", "#b366ff")
-        fg_muted = t.get("text_muted", "#999")
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -892,15 +854,14 @@ class GlobalSettingsDialog(BaseDialog):
 
         # Tab widget
         self.tabs = SectionTabs(name="settings sections")
-        self.tabs.setStyleSheet(f"QTabWidget::pane {{ border: none; background: {bg}; }}")
-        self.tabs.strip.setStyleSheet(
-            f"QTabBar::tab {{ background: {bg_panel}; color: {fg_muted}; "
-            f"padding: 8px 20px; border: none; border-right: 1px solid {border}; "
+        themed_style(self.tabs, lambda t: f"QTabWidget::pane {{ border: none; background: {t.get('bg_main', '#1e1e1e')}; }}", t)
+        themed_style(self.tabs.strip, lambda t: (
+            f"QTabBar::tab {{ background: {t.get('bg_panel', '#2b2b2b')}; color: {t.get('text_muted', '#999')}; "
+            f"padding: 8px 20px; border: none; border-right: 1px solid {t.get('border', '#555')}; "
             f"font-size: 13px; }}"
-            f"QTabBar::tab:selected {{ background: {bg}; color: {fg}; "
-            f"border-bottom: 2px solid {accent}; }}"
-            f"QTabBar::tab:hover:!selected {{ background: {bg}; color: {fg}; }}"
-        )
+            f"QTabBar::tab:selected {{ background: {t.get('bg_main', '#1e1e1e')}; color: {t.get('text_main', '#fff')}; "
+            f"border-bottom: 2px solid {t.get('accent', '#b366ff')}; }}"
+            f"QTabBar::tab:hover:!selected {{ background: {t.get('bg_main', '#1e1e1e')}; color: {t.get('text_main', '#fff')}; }}"), t)
 
         if self._kr:
             self._shortcuts_tab = ShortcutsTab(self._kr, t)
@@ -940,9 +901,7 @@ class GlobalSettingsDialog(BaseDialog):
 
         # Button bar
         btn_bar = QFrame()
-        btn_bar.setStyleSheet(
-            f"QFrame {{ background: {bg_panel}; border-top: 1px solid {border}; }}"
-        )
+        themed_style(btn_bar, lambda t: f"QFrame {{ background: {t.get('bg_panel', '#2b2b2b')}; border-top: 1px solid {t.get('border', '#555')}; }}", t)
         btn_layout = QHBoxLayout(btn_bar)
         btn_layout.setContentsMargins(12, 8, 12, 8)
         btn_layout.setSpacing(8)
@@ -958,17 +917,15 @@ class GlobalSettingsDialog(BaseDialog):
             (self._btn_ok, True),
         ]:
             if is_accent:
-                btn.setStyleSheet(
-                    f"QPushButton {{ background: {accent}; color: white; border: none; "
+                themed_style(btn, lambda t: (
+                    f"QPushButton {{ background: {t.get('accent', '#b366ff')}; color: white; border: none; "
                     f"border-radius: 4px; padding: 6px 18px; font-weight: bold; }}"
-                    f"QPushButton:hover {{ background: {t.get('accent_hover', accent)}; }}"
-                )
+                    f"QPushButton:hover {{ background: {t.get('accent_hover', t.get('accent', '#b366ff'))}; }}"), t)
             else:
-                btn.setStyleSheet(
-                    f"QPushButton {{ background: transparent; color: {fg}; "
-                    f"border: 1px solid {border}; border-radius: 4px; padding: 6px 18px; }}"
-                    f"QPushButton:hover {{ background: {t.get('bg_input', '#3a3a3a')}; }}"
-                )
+                themed_style(btn, lambda t: (
+                    f"QPushButton {{ background: transparent; color: {t.get('text_main', '#fff')}; "
+                    f"border: 1px solid {t.get('border', '#555')}; border-radius: 4px; padding: 6px 18px; }}"
+                    f"QPushButton:hover {{ background: {t.get('bg_input', '#3a3a3a')}; }}"), t)
             btn.setFixedHeight(32)
             btn_layout.addWidget(btn)
 
@@ -993,10 +950,9 @@ class GlobalSettingsDialog(BaseDialog):
 
     def _apply_theme(self) -> None:
         t = self._theme
-        self.setStyleSheet(
+        themed_style(self, lambda t: (
             f"QDialog {{ background: {t.get('bg_main', '#1e1e1e')}; "
-            f"color: {t.get('text_main', '#fff')}; }}"
-        )
+            f"color: {t.get('text_main', '#fff')}; }}"), t)
 
     # ------------------------------------------------------------------
     # Actions
@@ -1021,6 +977,6 @@ class _NoRegistryPlaceholder(QWidget):
         super().__init__(parent)
         lbl = QLabel("Keybinding registry not available.")
         lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl.setStyleSheet("color: #888;")
+        lbl.setProperty("muted", True)
         layout = QVBoxLayout(self)
         layout.addWidget(lbl)

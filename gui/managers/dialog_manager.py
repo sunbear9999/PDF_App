@@ -54,6 +54,7 @@ from PySide6.QtCore import QObject, Qt
 from PySide6.QtWidgets import QApplication, QDialog, QMainWindow, QWidget
 
 from gui.utils.window_fit import fit_to_screen, secondary_window_flags
+from gui.theme.live_style import follow_own_method
 
 log = logging.getLogger(__name__)
 
@@ -245,6 +246,7 @@ class DialogManager(QObject):
         :returns: *dialog* (for chaining).
         """
         self._apply_modeless_config(dialog)
+        follow_own_method(dialog)
 
         if key:
             self._install_keyed(key, dialog)

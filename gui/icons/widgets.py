@@ -27,7 +27,9 @@ def icon_name(target: Any) -> str:
 
 
 def with_icon(target: Any, name: str, text: Optional[str] = None, color: str = "") -> Any:
-    """Set the icon, and the text when given. An empty ``name`` removes the icon."""
+    """Set the icon, and the text when given. An empty ``name`` removes the icon.
+
+    ``color`` is empty (the text colour), a theme role such as "success", or a fixed colour."""
     resolved = resolve(name)
     if isinstance(target, QObject):
         target.setProperty(NAME_PROPERTY, resolved)
@@ -67,7 +69,7 @@ def icon_html(name: str, size: int = LABEL_ICON, color: str = "") -> str:
     name = resolve(name)
     if not name:
         return ""
-    tint = QColor(color) if color else engine.theme_color(ROLE_COLORS.get(name, "text_main"))
+    tint = engine.tint_color(color) if color else engine.theme_color(ROLE_COLORS.get(name, "text_main"))
     from PySide6.QtCore import QBuffer, QIODevice
     data = QByteArray()
     buffer = QBuffer(data)
@@ -154,7 +156,7 @@ class _LabelIcon(QWidget):
         if not self.name:
             return
         if self.color or self.name in ROLE_COLORS:
-            tint = QColor(self.color) if self.color else engine.theme_color(ROLE_COLORS[self.name])
+            tint = engine.tint_color(self.color) if self.color else engine.theme_color(ROLE_COLORS[self.name])
         else:
             tint = self.parentWidget().palette().color(self.parentWidget().foregroundRole())
         painter = QPainter(self)

@@ -22,6 +22,7 @@ from gui.components.ai_setup.rows import _BackendCard, _CatalogModelRow, _Catalo
 from gui.components.ai_setup.voices_section import VoicesSection
 from gui.components.install_queue_panel import InstallQueuePanel
 from gui.components.settings_styles import divider, section_header, theme_value as _t
+from gui.theme.live_style import hold_theme, themed_style
 
 if TYPE_CHECKING:
     from gui.app_context import AppContext
@@ -35,6 +36,7 @@ class AISetupSettingsTab(ModelsSection, VoicesSection, OptionalModelsSection, De
         self._ctx = app_context
         self._bus = app_context.bus
         self._theme = {**FALLBACK_THEME, **theme}
+        hold_theme(self, "_theme")
 
         self._backend_cards: Dict[str, _BackendCard] = {}
         self._catalog_rows: Dict[str, Dict[str, _CatalogModelRow]] = {}
@@ -58,9 +60,6 @@ class AISetupSettingsTab(ModelsSection, VoicesSection, OptionalModelsSection, De
 
     def _build_ui(self) -> None:
         t = self._theme
-        bg = _t(t, "bg_main")
-        bg_panel = _t(t, "bg_panel")
-        border = _t(t, "border")
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -68,13 +67,12 @@ class AISetupSettingsTab(ModelsSection, VoicesSection, OptionalModelsSection, De
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setStyleSheet(
-            f"QScrollArea {{ background: {bg}; border: none; }}"
-            f"QScrollArea > QWidget > QWidget {{ background: {bg}; }}"
-            f"QScrollBar:vertical {{ background: {bg_panel}; width: 8px; border: none; }}"
-            f"QScrollBar::handle:vertical {{ background: {border}; border-radius: 4px; min-height: 20px; }}"
-            f"QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}"
-        )
+        themed_style(scroll, lambda t: (
+            f"QScrollArea {{ background: {_t(t, 'bg_main')}; border: none; }}"
+            f"QScrollArea > QWidget > QWidget {{ background: {_t(t, 'bg_main')}; }}"
+            f"QScrollBar:vertical {{ background: {_t(t, 'bg_panel')}; width: 8px; border: none; }}"
+            f"QScrollBar::handle:vertical {{ background: {_t(t, 'border')}; border-radius: 4px; min-height: 20px; }}"
+            f"QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}"), t)
         installs = getattr(self._ctx, "install_manager", None)
         if installs is not None:            # above the scrolling part, so Cancel is always in view
             self._queue_panel = InstallQueuePanel(installs, self)
@@ -83,7 +81,7 @@ class AISetupSettingsTab(ModelsSection, VoicesSection, OptionalModelsSection, De
 
         self._scroll = scroll
         content = QWidget()
-        content.setStyleSheet(f"background: {bg};")
+        themed_style(content, lambda t: f"background: {_t(t, 'bg_main')};", t)
         scroll.setWidget(content)
         lay = QVBoxLayout(content)
         lay.setContentsMargins(20, 16, 20, 24)
@@ -109,9 +107,9 @@ class AISetupSettingsTab(ModelsSection, VoicesSection, OptionalModelsSection, De
         self._advanced_toggle.setCheckable(True)
         self._advanced_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self._advanced_toggle.setArrowType(Qt.ArrowType.RightArrow)
-        self._advanced_toggle.setStyleSheet(
+        themed_style(self._advanced_toggle, lambda t: (
             f"QToolButton {{ color: {_t(t, 'text_main')}; background: transparent; border: none; "
-            "font-size: 14px; font-weight: 700; padding: 4px 2px; }")
+            "font-size: 14px; font-weight: 700; padding: 4px 2px; }"), t)
         lay.addWidget(self._advanced_toggle)
         self._advanced = QWidget(box)
         inner = QVBoxLayout(self._advanced)
@@ -177,35 +175,29 @@ class AISetupSettingsTab(ModelsSection, VoicesSection, OptionalModelsSection, De
         return section_header(text, t)
 
     def _build_global_toggle(self, t: dict) -> QWidget:
-        bg = _t(t, "bg_main")
-        fg = _t(t, "text_main")
-        muted = _t(t, "text_muted")
-        accent = _t(t, "accent")
-        warning = _t(t, "warning", "#ffaa00")
 
         w = QWidget()
-        w.setStyleSheet(f"background: {bg};")
+        themed_style(w, lambda t: f"background: {_t(t, 'bg_main')};", t)
         lay = QHBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(12)
 
         lbl = QLabel("AI Features")
-        lbl.setStyleSheet(f"color: {fg}; font-size: 14px; font-weight: 700; background: transparent;")
+        themed_style(lbl, lambda t: f"color: {_t(t, 'text_main')}; font-size: 14px; font-weight: 700; background: transparent;", t)
 
         desc = QLabel("Enable or disable all AI features app-wide")
-        desc.setStyleSheet(f"color: {muted}; font-size: 12px; background: transparent;")
+        themed_style(desc, lambda t: f"color: {_t(t, 'text_muted')}; font-size: 12px; background: transparent;", t)
 
         self._ai_toggle_btn = QPushButton("Enabled")
         self._ai_toggle_btn.setCheckable(True)
         self._ai_toggle_btn.setChecked(True)
         self._ai_toggle_btn.setFixedHeight(32)
         self._ai_toggle_btn.setFixedWidth(100)
-        self._ai_toggle_btn.setStyleSheet(
-            f"QPushButton {{ background: {accent}; color: #fff; border: none; "
+        themed_style(self._ai_toggle_btn, lambda t: (
+            f"QPushButton {{ background: {_t(t, 'accent')}; color: #fff; border: none; "
             f"border-radius: 5px; font-weight: 700; font-size: 12px; }}"
             f"QPushButton:!checked {{ background: {_t(t,'bg_panel','#333')}; "
-            f"color: {warning}; border: 1px solid {warning}88; }}"
-        )
+            f"color: {_t(t, 'warning', '#ffaa00')}; border: 1px solid {_t(t, 'warning', '#ffaa00')}88; }}"), t)
         self._ai_toggle_btn.toggled.connect(self._on_ai_toggle_clicked)
 
         lay.addWidget(lbl)

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
     QScrollArea, QTextBrowser, QVBoxLayout, QWidget,
 )
+from gui.theme.live_style import hold_theme, themed_style
 
 
 class RagContextViewerDialog(QDialog):
@@ -15,6 +16,7 @@ class RagContextViewerDialog(QDialog):
         super().__init__(parent)
         self.audit = audit or {}
         self.theme = theme or {}
+        hold_theme(self, "theme")
         self.app_context = app_context
         self.setWindowTitle("Full RAG Context")
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
@@ -91,22 +93,15 @@ class RagContextViewerDialog(QDialog):
         self.cards.addStretch()
 
     def _apply_theme(self):
-        bg = self.theme.get("bg_main", "#202124")
-        panel = self.theme.get("bg_panel", "#292a2d")
-        text = self.theme.get("text_main", "#f1f3f4")
-        muted = self.theme.get("text_muted", "#aeb0b4")
-        border = self.theme.get("border", "#4a4d52")
-        accent = self.theme.get("accent", "#b366ff")
-        self.setStyleSheet(
-            f"QDialog {{ background: {bg}; color: {text}; }}"
-            f"QLabel {{ color: {text}; }}"
-            f"QScrollArea {{ background: {bg}; border: 1px solid {border}; }}"
-            f"QComboBox {{ background: {panel}; color: {text}; border: 1px solid {border}; padding: 5px; }}"
-            f"QPushButton {{ background: {panel}; color: {text}; border: 1px solid {border}; "
+        themed_style(self, lambda t: (
+            f"QDialog {{ background: {t.get('bg_main', '#202124')}; color: {t.get('text_main', '#f1f3f4')}; }}"
+            f"QLabel {{ color: {t.get('text_main', '#f1f3f4')}; }}"
+            f"QScrollArea {{ background: {t.get('bg_main', '#202124')}; border: 1px solid {t.get('border', '#4a4d52')}; }}"
+            f"QComboBox {{ background: {t.get('bg_panel', '#292a2d')}; color: {t.get('text_main', '#f1f3f4')}; border: 1px solid {t.get('border', '#4a4d52')}; padding: 5px; }}"
+            f"QPushButton {{ background: {t.get('bg_panel', '#292a2d')}; color: {t.get('text_main', '#f1f3f4')}; border: 1px solid {t.get('border', '#4a4d52')}; "
             f"padding: 5px 10px; border-radius: 4px; }}"
-            f"QPushButton:hover {{ border-color: {accent}; }}"
-        )
-        self.summary.setStyleSheet(f"color: {muted};")
+            f"QPushButton:hover {{ border-color: {t.get('accent', '#b366ff')}; }}"), self.theme)
+        themed_style(self.summary, lambda t: f"color: {t.get('text_muted', '#aeb0b4')};", self.theme)
 
 
 class _RagContextCard(QFrame):
@@ -120,20 +115,16 @@ class _RagContextCard(QFrame):
 
         received = bool(candidate.get("received_by_model"))
         badge = "SENT TO MODEL" if received else "NEXT BEST — NOT SENT"
-        badge_color = (
-            self.theme.get("success", "#55b979")
-            if received else self.theme.get("text_muted", "#aeb0b4")
-        )
+        badge_role = "success" if received else "text_muted"
         header = QHBoxLayout()
         rank = int(candidate.get("rank") or 0)
         source = candidate.get("doc_name") or candidate.get("source_id") or "Unknown source"
         header.addWidget(QLabel(f"<b>#{rank} · {html.escape(str(source))}</b>"))
         header.addStretch()
         status = QLabel(badge)
-        status.setStyleSheet(
-            f"color: {badge_color}; border: 1px solid {badge_color}; "
-            "padding: 2px 6px; border-radius: 3px; font-size: 11px; font-weight: bold;"
-        )
+        themed_style(status, lambda t: (
+            f"color: {t.get(badge_role, '#aeb0b4')}; border: 1px solid {t.get(badge_role, '#aeb0b4')}; "
+            "padding: 2px 6px; border-radius: 3px; font-size: 11px; font-weight: bold;"), self.theme)
         header.addWidget(status)
         layout.addLayout(header)
 
@@ -151,24 +142,19 @@ class _RagContextCard(QFrame):
             detail_parts.append(reason)
         details = QLabel(" · ".join(detail_parts))
         details.setWordWrap(True)
-        details.setStyleSheet(
-            f"color: {self.theme.get('text_muted', '#aeb0b4')}; font-size: 11px;"
-        )
+        themed_style(details, lambda t: f"color: {t.get('text_muted', '#aeb0b4')}; font-size: 11px;", self.theme)
         layout.addWidget(details)
 
         browser = QTextBrowser()
-        browser.setHtml(_highlight_html(
-            str(candidate.get("text") or ""),
-            list(candidate.get("selected_quotes") or []),
-            self.theme,
-        ))
+        self.browser = browser
+        self._show_text()
+        hold_theme(self, "theme", self._show_text)
         browser.setMinimumHeight(130)
         browser.setMaximumHeight(260)
-        browser.setStyleSheet(
-            f"background: {self.theme.get('bg_input', '#1f2023')}; "
-            f"color: {self.theme.get('text_main', '#f1f3f4')}; "
-            f"border: 1px solid {self.theme.get('border', '#4a4d52')}; padding: 6px;"
-        )
+        themed_style(browser, lambda t: (
+            f"background: {t.get('bg_input', '#1f2023')}; "
+            f"color: {t.get('text_main', '#f1f3f4')}; "
+            f"border: 1px solid {t.get('border', '#4a4d52')}; padding: 6px;"), self.theme)
         layout.addWidget(browser)
 
         jump = QPushButton("Jump to source")
@@ -184,6 +170,13 @@ class _RagContextCard(QFrame):
                                                            note_origin={"kind": "retrieval"})
             layout.addWidget(self.reference_widget)
             jump.hide()
+
+    def _show_text(self):
+        self.browser.setHtml(_highlight_html(
+            str(self.candidate.get("text") or ""),
+            list(self.candidate.get("selected_quotes") or []),
+            self.theme,
+        ))
 
     def _jump(self):
         if self.reference_widget is not None:

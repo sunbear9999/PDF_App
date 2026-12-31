@@ -454,7 +454,8 @@ class NotesTab(QWidget):
         if not notes_data_list:
             empty = QLabel("No notes found for this scope.")
             empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            empty.setStyleSheet("color: #888; margin-top: 20px;")
+            empty.setStyleSheet("margin-top: 20px;")
+            empty.setProperty("muted", True)
             self.scroll_layout.addWidget(empty)
 
     def update_theme(self, theme):

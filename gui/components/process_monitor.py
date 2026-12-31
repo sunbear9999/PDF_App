@@ -8,6 +8,7 @@ from core.engine.process_manager import WAITING_FOR_MEMORY
 from core.events.domains.memory_events import MemoryEvent, MemoryIntent
 from gui.components.dialogs.memory_tab import open_memory_panel, request_memory
 from gui.icons import with_icon
+from gui.theme.live_style import themed_style
 
 PRESSURE_COLORS = {"normal": "success", "elevated": "warning", "critical": "error"}
 # Hundreds of queued jobs (a bulk import) must not mean hundreds of widgets rebuilt per change.
@@ -87,11 +88,10 @@ class ProcessMonitorPopup(QFrame):
             f"Memory {snapshot.used / gb:.1f} / {snapshot.total / gb:.1f} GB · {snapshot.pressure}"
             + (f" · largest: {top.label}" if top else ""))
         self.memory_bar.setValue(int(snapshot.used_fraction * 100))
-        if self.theme:
-            color = self.theme.get(PRESSURE_COLORS.get(snapshot.pressure, "success"), "#4CAF50")
-            self.memory_bar.setStyleSheet(
-                f"QProgressBar {{ background: {self.theme.get('bg_input', '#333')}; border: none; border-radius: 4px; }}"
-                f"QProgressBar::chunk {{ background: {color}; border-radius: 4px; }}")
+        role = PRESSURE_COLORS.get(snapshot.pressure, "success")
+        themed_style(self.memory_bar, lambda t: (
+            f"QProgressBar {{ background: {t.get('bg_input', '#333')}; border: none; border-radius: 4px; }}"
+            f"QProgressBar::chunk {{ background: {t.get(role, '#4CAF50')}; border-radius: 4px; }}"), self.theme)
 
     def _open_memory_panel(self):
         self.hide()
@@ -271,6 +271,7 @@ class ProcessMonitorWidget(QPushButton):
         self.theme = theme
         self.popup.theme = theme
         self.popup.apply_theme()
+        self.popup.schedule_rebuild()
         self._styled_busy = None
         self._update_ui()
 

@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGraphicsLineItem
 from core.utils.workspace_utils import format_highlight_item_label
 from gui.icons import with_icon
+from gui.theme.live_style import follow_theme, themed_style
 
 class GhostLineItem(QGraphicsLineItem):
     def __init__(self, x1, y1, x2, y2, source_id, target_id, sim_score, workspace_view):
@@ -211,6 +212,7 @@ class EntityRefsDialog(QDialog):
         self._entity_node_id = entity_node_id
         self._bus = bus
         self._theme: dict = {}
+        follow_theme(self, self.apply_theme)
         self._current_page = 0
         self._occurrences: list = []
         self._total_pages = 1
@@ -299,7 +301,8 @@ class EntityRefsDialog(QDialog):
         self._clear_content()
         lbl = QLabel("Scanning project for references…")
         lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl.setStyleSheet("color: #888; font-size: 12px; padding: 24px;")
+        lbl.setStyleSheet("font-size: 12px; padding: 24px;")
+        lbl.setProperty("muted", True)
         self._content_layout.addWidget(lbl)
         self._content_layout.addStretch()
 
@@ -332,7 +335,8 @@ class EntityRefsDialog(QDialog):
         if not self._occurrences:
             lbl = QLabel("No mentions found in any project document.")
             lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            lbl.setStyleSheet("color: #888; font-size: 12px; padding: 24px;")
+            lbl.setStyleSheet("font-size: 12px; padding: 24px;")
+            lbl.setProperty("muted", True)
             self._content_layout.addWidget(lbl)
         else:
             for occ in page_occs:
@@ -347,18 +351,10 @@ class EntityRefsDialog(QDialog):
 
     def _build_card(self, occ: dict) -> QFrame:
         t = self._theme
-        bg     = t.get("bg_input",  "#2d2d2d")
-        border = t.get("border",    "#444")
-        text   = t.get("text_main", "#eeeeee")
-        dim    = t.get("text_dim",  "#888888")
-        accent = t.get("accent",    "#5ba3f5")
-        add_bg = t.get("bg_panel",  "#383838")
 
         card = QFrame()
         card.setFrameShape(QFrame.Shape.NoFrame)
-        card.setStyleSheet(
-            f"QFrame {{ background:{bg}; border:1px solid {border}; border-radius:10px; }}"
-        )
+        themed_style(card, lambda t: f"QFrame {{ background:{t.get('bg_input',  '#2d2d2d')}; border:1px solid {t.get('border',    '#444')}; border-radius:10px; }}", t)
         card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
 
         layout = QVBoxLayout(card)
@@ -370,10 +366,9 @@ class EntityRefsDialog(QDialog):
         if ctx:
             quote_lbl = QLabel(f"“{ctx[:400]}”")
             quote_lbl.setWordWrap(True)
-            quote_lbl.setStyleSheet(
-                f"color:{text}; font-style:italic; font-size:12px; "
-                f"background:transparent; border:none;"
-            )
+            themed_style(quote_lbl, lambda t: (
+                f"color:{t.get('text_main', '#eeeeee')}; font-style:italic; font-size:12px; "
+                f"background:transparent; border:none;"), t)
             layout.addWidget(quote_lbl)
 
         # Footer row: doc · page | Open | Add to Workspace
@@ -383,9 +378,7 @@ class EntityRefsDialog(QDialog):
         doc_name = occ.get("doc_name", "Unknown")
         pg = occ.get("page_num", 0) + 1
         info_lbl = with_icon(QLabel(f"{doc_name}  ·  p. {pg}"), "document")
-        info_lbl.setStyleSheet(
-            f"color:{dim}; font-size: 11px; background:transparent; border:none;"
-        )
+        themed_style(info_lbl, lambda t: f"color:{t.get('text_dim',  '#888888')}; font-size: 11px; background:transparent; border:none;", t)
         footer.addWidget(info_lbl)
         footer.addStretch()
 
@@ -396,11 +389,10 @@ class EntityRefsDialog(QDialog):
         # Open button
         btn_open = QPushButton("Open")
         btn_open.setFixedSize(58, 24)
-        btn_open.setStyleSheet(
-            f"QPushButton {{ background:{accent}; color:#111; border:none; "
+        themed_style(btn_open, lambda t: (
+            f"QPushButton {{ background:{t.get('accent',    '#5ba3f5')}; color:#111; border:none; "
             f"border-radius:5px; font-size:11px; font-weight:600; }}"
-            f"QPushButton:hover {{ background:{accent}bb; }}"
-        )
+            f"QPushButton:hover {{ background:{t.get('accent',    '#5ba3f5')}bb; }}"), t)
 
         def _open(checked=False, _p=doc_path, _pg=page_num):
             if _p:
@@ -414,11 +406,10 @@ class EntityRefsDialog(QDialog):
         # Add to Workspace button
         btn_add = QPushButton("+ Add")
         btn_add.setFixedSize(58, 24)
-        btn_add.setStyleSheet(
-            f"QPushButton {{ background:{add_bg}; color:{accent}; border:1px solid {accent}; "
+        themed_style(btn_add, lambda t: (
+            f"QPushButton {{ background:{t.get('bg_panel',  '#383838')}; color:{t.get('accent',    '#5ba3f5')}; border:1px solid {t.get('accent',    '#5ba3f5')}; "
             f"border-radius:5px; font-size:11px; }}"
-            f"QPushButton:hover {{ background:{accent}22; }}"
-        )
+            f"QPushButton:hover {{ background:{t.get('accent',    '#5ba3f5')}22; }}"), t)
 
         def _add_quote(checked=False, _btn=btn_add,
                        _p=doc_path, _pg=page_num, _ctx=context_text,

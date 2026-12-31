@@ -11,6 +11,7 @@ from gui.docks.unified_research.components.history_renderer import ChatHistoryRe
 from gui.utils.document_helpers import prune_doc_names
 from gui.icons import with_icon
 from gui.utils.window_fit import fit_to_screen
+from gui.theme.live_style import themed_style
 
 
 class BaseTab(QWidget):
@@ -315,7 +316,7 @@ class BaseTab(QWidget):
                 QTimer.singleShot(50, self, self._scroll_to_bottom_if_alive)
             elif hasattr(self, "status_lbl"):
                 with_icon(self.status_lbl, "error", f"Pipeline Failed: {msg}")
-                self.status_lbl.setStyleSheet("font-weight: bold; color: #ff4444;")
+                themed_style(self.status_lbl, lambda t: f"font-weight: bold; color: {t['error']};")
             else:
                 widget = self._ensure_stream_widget()
                 if hasattr(widget, "set_error_text"):

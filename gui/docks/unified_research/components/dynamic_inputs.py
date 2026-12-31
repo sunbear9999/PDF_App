@@ -7,6 +7,7 @@ from core.events.domains.document_events import DocumentEvent
 from core.events.domains.project_events import ProjectEvent
 from core.events.event_bus import EventBus
 from gui.utils.document_helpers import active_pdf_paths
+from gui.theme.live_style import hold_theme, themed_style
 
 class DynamicInputWidget(QWidget):
     """
@@ -15,6 +16,7 @@ class DynamicInputWidget(QWidget):
     def __init__(self, expected_inputs, theme, project_manager=None, parent=None):
         super().__init__(parent)
         self.theme = theme
+        hold_theme(self, "theme")
         self.pm = project_manager
         self.expected_inputs = expected_inputs or []
         self.input_widgets = {}
@@ -56,11 +58,11 @@ class DynamicInputWidget(QWidget):
                 
                 if self.theme:
                     # Hide the default checkbox box and style the whole widget like a pill
-                    widget.setStyleSheet(f"""
+                    themed_style(widget, lambda t: f"""
                         QCheckBox {{
-                            background-color: {self.theme.get('bg_panel', '#333')};
-                            color: {self.theme.get('text_main', '#fff')};
-                            border: 1px solid {self.theme.get('border', '#444')};
+                            background-color: {t.get('bg_panel', '#333')};
+                            color: {t.get('text_main', '#fff')};
+                            border: 1px solid {t.get('border', '#444')};
                             padding: 4px 10px;
                             border-radius: 6px;
                             font-size: 11px;
@@ -69,21 +71,21 @@ class DynamicInputWidget(QWidget):
                             width: 0px; height: 0px; border: none; /* Hide standard box */
                         }}
                         QCheckBox:checked {{
-                            background-color: {self.theme.get('accent', '#b366ff')};
+                            background-color: {t.get('accent', '#b366ff')};
                             color: white;
                             border: none;
                             font-weight: bold;
                         }}
                         QCheckBox:hover:!checked {{
-                            border: 1px solid {self.theme.get('accent', '#b366ff')};
+                            border: 1px solid {t.get('accent', '#b366ff')};
                         }}
-                    """)
+                    """, self.theme)
                 self.layout.addWidget(widget)
                 self.input_widgets[key] = widget
 
             elif field_type == "dropdown":
                 lbl = QLabel(f"<b>{label_text}:</b>")
-                lbl.setStyleSheet(f"color: {self.theme.get('text_muted', '#aaa')}; font-size: 11px;")
+                themed_style(lbl, lambda t: f"color: {t.get('text_muted', '#aaa')}; font-size: 11px;", self.theme)
                 self.layout.addWidget(lbl)
                 
                 widget = QComboBox()
@@ -95,7 +97,7 @@ class DynamicInputWidget(QWidget):
 
             elif field_type == "doc_selector":
                 lbl = QLabel(f"<b>{label_text}:</b>")
-                lbl.setStyleSheet(f"color: {self.theme.get('text_muted', '#aaa')}; font-size: 11px;")
+                themed_style(lbl, lambda t: f"color: {t.get('text_muted', '#aaa')}; font-size: 11px;", self.theme)
                 self.layout.addWidget(lbl)
                 
                 widget = QComboBox()
@@ -115,7 +117,7 @@ class DynamicInputWidget(QWidget):
 
     def _apply_style(self, widget):
         if self.theme:
-            widget.setStyleSheet(f"background-color: {self.theme.get('bg_input', '#2b2b2b')}; color: {self.theme.get('text_main', '#fff')}; border: 1px solid {self.theme.get('border', '#444')}; padding: 4px 8px; border-radius: 4px; font-size: 11px;")
+            themed_style(widget, lambda t: f"background-color: {t.get('bg_input', '#2b2b2b')}; color: {t.get('text_main', '#fff')}; border: 1px solid {t.get('border', '#444')}; padding: 4px 8px; border-radius: 4px; font-size: 11px;", self.theme)
 
     def _populate_doc_selector(self, widget):
         current = widget.currentData()

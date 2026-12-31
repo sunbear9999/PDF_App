@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from gui.components.base import BaseCard, SchemaFormBuilder
+from gui.theme.live_style import themed_style
 
 
 class PluginCard(BaseCard):
@@ -152,11 +153,11 @@ class PluginStatusBar(QLabel):
     """Inline status label with semantic states."""
 
     STATES = {
-        "ready":   ("#888888", "Ready"),
-        "running": ("#2d7dd2", "Running…"),
-        "success": ("#2d8c5a", "Done"),
-        "warning": ("#d2832d", "Warning"),
-        "error":   ("#cc3333", "Error"),
+        "ready":   ("text_muted", "Ready"),
+        "running": ("accent", "Running…"),
+        "success": ("success", "Done"),
+        "warning": ("warning", "Warning"),
+        "error":   ("error", "Error"),
     }
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
@@ -164,9 +165,9 @@ class PluginStatusBar(QLabel):
         self.set_state("ready")
 
     def set_state(self, state: str, message: str = "") -> None:
-        color, default_msg = self.STATES.get(state, ("#888888", state))
+        role, default_msg = self.STATES.get(state, ("text_muted", state))
         self.setText(message or default_msg)
-        self.setStyleSheet(f"QLabel {{ color: {color}; font-size: 12px; }}")
+        themed_style(self, lambda t: f"QLabel {{ color: {t[role]}; font-size: 12px; }}")
 
 
 class PluginForm(SchemaFormBuilder):

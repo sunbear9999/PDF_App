@@ -16,6 +16,7 @@ from gui.components.media_export_actions import MediaExportActions
 from gui.components.flow_layout import FlowLayout, flow_policy
 from gui.components.transcribe_button import TranscribeButton
 from gui.icons import with_spec
+from gui.theme.live_style import themed_style
 
 try:
     from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
@@ -106,7 +107,7 @@ class VideoPlayer(QWidget):
 
         self.status_label = QLabel("")
         self.status_label.setWordWrap(True)
-        self.status_label.setStyleSheet("background: #263238; color: #f5f5f5; padding: 6px 10px;")
+        self._style_status(error=False)
         self.status_label.hide()
         layout.addWidget(self.status_label)
 
@@ -158,7 +159,8 @@ class VideoPlayer(QWidget):
         self.transcript_view.customContextMenuRequested.connect(self._show_transcript_context_menu)
         self.transcript_view.setMinimumHeight(80)
         self.transcript_view.setVisible(False)
-        self.transcript_view.setStyleSheet("QTextEdit { background: #111; color: #f5f5f5; border: none; padding: 8px; }")
+        themed_style(self.transcript_view, lambda t: (
+            f"QTextEdit {{ background: {t['bg_input']}; color: {t['text_main']}; border: none; padding: 8px; }}"))
         layout.addWidget(self.transcript_view)
         layout.addStretch(1)
 
@@ -453,12 +455,16 @@ class VideoPlayer(QWidget):
         self._set_status('Highlight saved; type a note in the box.' if dialog
                          else 'Open a project with linked-note support before saving.', error=not bool(dialog))
 
+    def _style_status(self, error):
+        themed_style(self.status_label, lambda t: (
+            f"background: {t['error'] if error else t['bg_panel']}; "
+            f"color: {'#ffffff' if error else t['text_main']}; padding: 6px 10px;"))
+
     def _set_status(self, text, error=False, transient=False):
         if not text:
             self.status_label.hide()
             return
-        color = "#5b1f1f" if error else "#263238"
-        self.status_label.setStyleSheet(f"background: {color}; color: #f5f5f5; padding: 6px 10px;")
+        self._style_status(error)
         self.status_label.setText(text)
         self.status_label.show()
 

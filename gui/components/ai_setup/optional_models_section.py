@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLabel, QMessage
 from core.services.system.install_manager import InstallState
 from gui.components.sentence_role_setup_card import SentenceRoleSetupCard, catalog_detail_labels
 from gui.components.settings_styles import theme_value as _t
+from gui.theme.live_style import themed_style
 
 # Optional models are optional: "missing" reads as a fault, so say it plainly.
 _STATE_LABELS = {"missing": "Not installed (optional)", "ready": "Installed"}
@@ -18,14 +19,9 @@ _STATE_LABELS = {"missing": "Not installed (optional)", "ready": "Installed"}
 
 class OptionalModelsSection:
     def _build_pipeline_models_section(self, t: dict) -> QWidget:
-        bg = _t(t, "bg_main")
-        fg = _t(t, "text_main")
-        muted = _t(t, "text_muted")
-        border = _t(t, "border", "#444")
-        accent = _t(t, "accent", "#4a9eff")
 
         w = QWidget()
-        w.setStyleSheet(f"background: {bg};")
+        themed_style(w, lambda t: f"background: {_t(t, 'bg_main')};", t)
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
@@ -37,7 +33,7 @@ class OptionalModelsSection:
             "choices are at the top of this page; this is the complete list."
         )
         blurb.setWordWrap(True)
-        blurb.setStyleSheet(f"color: {muted}; background: transparent; font-size: 12px;")
+        themed_style(blurb, lambda t: f"color: {_t(t, 'text_muted')}; background: transparent; font-size: 12px;", t)
         lay.addWidget(blurb)
 
         self._role_card = SentenceRoleSetupCard(self._ctx, t)
@@ -46,7 +42,7 @@ class OptionalModelsSection:
         self._dep_rows.clear()
         if not svc:
             note = QLabel("Model dependency service unavailable.")
-            note.setStyleSheet(f"color: {muted}; background: transparent;")
+            themed_style(note, lambda t: f"color: {_t(t, 'text_muted')}; background: transparent;", t)
             lay.addWidget(note)
             return w
 
@@ -55,49 +51,47 @@ class OptionalModelsSection:
         except Exception as exc:
             err = QLabel(f"Could not load the optional models: {exc}")
             err.setWordWrap(True)
-            err.setStyleSheet(f"color: {muted}; background: transparent;")
+            themed_style(err, lambda t: f"color: {_t(t, 'text_muted')}; background: transparent;", t)
             lay.addWidget(err)
             return w
 
         for dep in dependencies:
             row = QFrame()
-            row.setStyleSheet(
-                f"QFrame {{ background: {_t(t,'bg_panel')}; border: 1px solid {border}; "
-                f"border-radius: 6px; }}"
-            )
+            themed_style(row, lambda t: (
+                f"QFrame {{ background: {_t(t,'bg_panel')}; border: 1px solid {_t(t, 'border', '#444')}; "
+                f"border-radius: 6px; }}"), t)
             rlay = QVBoxLayout(row)
             rlay.setContentsMargins(12, 10, 12, 10)
             rlay.setSpacing(4)
 
             top = QHBoxLayout()
             name = QLabel(dep["label"])
-            name.setStyleSheet(f"color: {fg}; background: transparent; font-weight: 700;")
+            themed_style(name, lambda t: f"color: {_t(t, 'text_main')}; background: transparent; font-weight: 700;", t)
             top.addWidget(name)
             size = QLabel(dep.get("size_hint") or "")
-            size.setStyleSheet(f"color: {muted}; background: transparent; font-size: 11px;")
+            themed_style(size, lambda t: f"color: {_t(t, 'text_muted')}; background: transparent; font-size: 11px;", t)
             top.addWidget(size)
             top.addStretch()
 
             status = QLabel("")
-            status.setStyleSheet(f"color: {muted}; background: transparent; font-size: 12px;")
+            themed_style(status, lambda t: f"color: {_t(t, 'text_muted')}; background: transparent; font-size: 12px;", t)
             top.addWidget(status)
 
             btn = QPushButton("Install")
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setStyleSheet(
-                f"QPushButton {{ background: {accent}; color: white; border: none; "
+            themed_style(btn, lambda t: (
+                f"QPushButton {{ background: {_t(t, 'accent', '#4a9eff')}; color: white; border: none; "
                 f"border-radius: 4px; padding: 4px 12px; }} "
-                f"QPushButton:disabled {{ background: {border}; color: {muted}; }}"
-            )
+                f"QPushButton:disabled {{ background: {_t(t, 'border', '#444')}; color: {_t(t, 'text_muted')}; }}"), t)
             btn.clicked.connect(lambda _=False, d=dep["id"]: self._on_install_dependency(d))
             top.addWidget(btn)
             rlay.addLayout(top)
 
             desc = QLabel(dep["description"])
             desc.setWordWrap(True)
-            desc.setStyleSheet(f"color: {muted}; background: transparent; font-size: 11px;")
+            themed_style(desc, lambda t: f"color: {_t(t, 'text_muted')}; background: transparent; font-size: 11px;", t)
             rlay.addWidget(desc)
-            for detail in catalog_detail_labels(dep, muted):
+            for detail in catalog_detail_labels(dep, t):
                 rlay.addWidget(detail)
             if dep.get("repository"):
                 manifest = QLabel(
@@ -107,14 +101,12 @@ class OptionalModelsSection:
                 manifest.setTextInteractionFlags(
                     Qt.TextInteractionFlag.TextSelectableByMouse
                 )
-                manifest.setStyleSheet(
-                    f"color: {muted}; background: transparent; font-size: 11px;"
-                )
+                themed_style(manifest, lambda t: f"color: {_t(t, 'text_muted')}; background: transparent; font-size: 11px;", t)
                 rlay.addWidget(manifest)
             destination = QLabel(dep.get("destination") or "")
             destination.setWordWrap(True)
             destination.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            destination.setStyleSheet(f"color: {muted}; background: transparent; font-size: 11px;")
+            themed_style(destination, lambda t: f"color: {_t(t, 'text_muted')}; background: transparent; font-size: 11px;", t)
             rlay.addWidget(destination)
 
             if dep.get("kind") in {"onnx_hf", "manual"}:

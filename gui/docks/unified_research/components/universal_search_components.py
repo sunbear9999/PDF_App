@@ -21,7 +21,7 @@ class ReusableCitationCard(BaseCard):
     action_requested = Signal(str, dict) # e.g. "jump", {"doc_name": "...", "text": "..."}
 
     def __init__(self, doc_name, text, score=None, metadata=None, theme=None, parent=None, *, app_context=None):
-        super().__init__(theme=theme, accent_color=(theme or {}).get("success", "#00cc66"), parent=parent)
+        super().__init__(theme=theme, accent_color="success", parent=parent)
         self.doc_name = doc_name
         self.text = text
         self.metadata = metadata or {}

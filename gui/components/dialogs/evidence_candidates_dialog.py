@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QPushButton
 from core.models.ontology_model import EntityType as E
 from gui.components.capability_gate import CapabilityGate
 from gui.icons import with_icon
+from gui.theme.live_style import themed_style
 
 RERANKER_NOTE = {
     "cross-encoder": "Ranked by the cross-encoder reranker.",
@@ -39,7 +40,7 @@ class EvidenceCandidatesDialog(QDialog):
         self.heading.setTextFormat(Qt.TextFormat.RichText)
         self.summary = QLabel("")
         self.summary.setWordWrap(True)
-        self.summary.setStyleSheet("color: #93a1a1;")
+        self.summary.setProperty("muted", True)
         layout.addWidget(self.heading)
         layout.addWidget(self.summary)
         self.setup_gate = CapabilityGate(app_context, "evidence.find", parent=self, improvements=True)
@@ -103,7 +104,7 @@ class EvidenceCandidatesDialog(QDialog):
     def _row(self, item: dict) -> QFrame:
         frame = QFrame(self.body)
         frame.setObjectName("evidenceCandidate")
-        frame.setStyleSheet("#evidenceCandidate { border: 1px solid #586e75; border-radius: 6px; }")
+        themed_style(frame, lambda t: f"#evidenceCandidate {{ border: 1px solid {t['border']}; border-radius: 6px; }}")
         box = QVBoxLayout(frame)
         where = escape(item.get("source_title") or "Unknown source")
         if item.get("page") is not None:

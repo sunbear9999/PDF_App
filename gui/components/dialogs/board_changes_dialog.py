@@ -43,7 +43,7 @@ class BoardChangesDialog(QDialog):
         notice = with_icon(QLabel(NOTICE), "ai")
         notice.setWordWrap(True)
         notice.setAccessibleName("Generative AI notice")
-        notice.setStyleSheet("color: #b58900;")
+        notice.setProperty("state", "warning")
         layout.addWidget(notice)
         self.box = self._scroll(layout)
         if proposal.get("plan"):

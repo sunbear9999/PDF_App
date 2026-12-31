@@ -3,6 +3,7 @@ from PySide6.QtWidgets import QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtGui import QCursor
 from gui.icons import with_icon
+from gui.theme.live_style import follow_theme
 
 class UserInputFormWidget(QFrame):
     # Signal emits a dictionary of the harvested keys and values
@@ -10,6 +11,7 @@ class UserInputFormWidget(QFrame):
 
     def __init__(self, step_id, expected_inputs, theme=None, parent=None):
         super().__init__(parent)
+        follow_theme(self, self.update_theme)
         self.step_id = step_id
         self.expected_inputs = expected_inputs
         self.input_fields = {} # Store references to harvest data later

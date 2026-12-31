@@ -52,6 +52,9 @@ class ScratchpadWidget(QWidget):
                 signal.connect(slot)
                 self._connections.append((signal, slot))
 
+    def update_theme(self, theme: dict) -> None:
+        self.setStyleSheet(f"background-color: {theme['bg_input']}; color: {theme['text_main']}; border: none;")
+
     def _build(self) -> None:
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)

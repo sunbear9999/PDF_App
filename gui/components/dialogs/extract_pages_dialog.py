@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
 from PySide6.QtCore import Qt
 from core.events.event_bus import EventBus
 from core.events.domains.document_events import DocumentIntent, DocumentPayload
+from gui.theme.live_style import themed_style
 
 class ExtractPagesDialog(QDialog):
     def __init__(self, source_pdf_path, project_manager, parent=None):
@@ -15,14 +16,16 @@ class ExtractPagesDialog(QDialog):
         self.setWindowTitle("Extract Pages to New PDF")
         self.setMinimumWidth(400)
         
-        self.setStyleSheet("""
-            QDialog { background-color: #1e1e1e; color: #ddd; }
-            QLabel { color: #ddd; font-weight: bold; }
-            QLineEdit { background-color: #2b2b2b; color: #fff; border: 1px solid #444; padding: 6px; border-radius: 4px; }
-            QPushButton { background-color: #0078D7; color: white; border: none; padding: 6px 12px; border-radius: 4px; font-weight: bold; }
-            QPushButton:hover { background-color: #005A9E; }
-            QPushButton#cancel { background-color: #444; }
-            QPushButton#cancel:hover { background-color: #555; }
+        themed_style(self, lambda t: f"""
+            QDialog {{ background-color: {t['bg_main']}; color: {t['text_main']}; }}
+            QLabel {{ color: {t['text_main']}; font-weight: bold; }}
+            QLineEdit {{ background-color: {t['bg_input']}; color: {t['text_main']}; border: 1px solid {t['border']};
+                         padding: 6px; border-radius: 4px; }}
+            QPushButton {{ background-color: {t['accent']}; color: white; border: 1px solid {t['accent']};
+                           padding: 6px 12px; border-radius: 4px; font-weight: bold; }}
+            QPushButton:hover {{ background-color: {t['accent_hover']}; }}
+            QPushButton#cancel {{ background-color: {t['bg_panel']}; color: {t['text_main']}; border-color: {t['border']}; }}
+            QPushButton#cancel:hover {{ background-color: {t['bg_input']}; }}
         """)
 
         layout = QVBoxLayout(self)
