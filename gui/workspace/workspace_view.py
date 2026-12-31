@@ -21,7 +21,7 @@ from PySide6.QtGui import QColor, QCursor, QPen, QBrush, QFont, QPainter, QImage
 
 from core.registries import release_availability as release
 from gui.workspace.workspace_items import Node, Edge
-from gui.workspace import ai_tools, argument_focus, board_sources, board_tools, card_blocks, connection_inspector, edge_style, graph_import_guard, node_type_change, source_jump, toolbar_buttons, type_pickers
+from gui.workspace import ai_tools, argument_focus, board_sources, board_tools, card_blocks, card_verification, connection_inspector, edge_style, graph_import_guard, node_type_change, source_jump, toolbar_buttons, type_pickers
 from core.utils.workspace_utils import (
     edge_model_from_edge,
     node_model_from_node,
@@ -609,7 +609,7 @@ class WorkspaceView(QGraphicsView):
         elif intent_name == WorkspaceIntent.NODE_VERIFY_TOGGLE:
             node = self.nodes.get(payload.get("node_id"))
             if node:
-                self._toggle_node_verification(node)
+                card_verification.verify(self, [node])
 
         elif intent_name == WorkspaceIntent.NODE_JUMP_REQUEST:
             source_jump.jump(self, self.nodes.get(payload.get("node_id")))
@@ -792,6 +792,7 @@ class WorkspaceView(QGraphicsView):
             "node_count": n,
             "workspace_id": extra.get("workspace_id"),
             "registered_types": bool(extra.get("registered_types")),
+            "ai_generated": bool(extra.get("ai_generated", not extra.get("registered_types"))),
             "is_current": extra.get("is_current"),
         })
         if self._active_graph_import is None:
@@ -834,6 +835,7 @@ class WorkspaceView(QGraphicsView):
 
         delta = WorkspaceModel(workspace_id=workspace_id)
         registered = job.get("registered_types", False)
+        suggested = job.get("ai_generated", not registered)
         ids = {node.id for node in self.workspace_service.load_workspace(workspace_id).nodes} if registered else set()
         total = max(1, int(job.get("node_count") or 1))
         for index, ent in enumerate(job.get("entities") or []):
@@ -893,16 +895,15 @@ class WorkspaceView(QGraphicsView):
                 workspace_id=workspace_id,
                 pdf_path=ent.get("pdf_path") or locator.get("path"),
                 page_num=page_num,
-                node_origin="human" if registered else "ai",
-                is_verified=int(registered),
+                node_origin="ai" if suggested else "human",
                 node_type_id=node_type_id,
                 entity_type=entity_type,
                 source_id=ent.get("source_id"),
                 entity_properties=properties,
                 entity_state={
-                    "is_verified": registered,
-                    "ai_generated": not registered,
-                    "origin": "human" if registered else "analysis_ai",
+                    "is_verified": not suggested,
+                    "ai_generated": suggested,
+                    "origin": "analysis_ai" if suggested else "human",
                 },
             ))
         for rel in job.get("relations") or []:
@@ -987,6 +988,7 @@ class WorkspaceView(QGraphicsView):
             return
 
         registered = job.get("registered_types", False)
+        suggested = job.get("ai_generated", not registered)
         ent_type, node_type_id = _graph_node_types(self, ent, registered)
         exact_text = ent.get("exact_text") or ent.get("quote") or ""
         body = ent.get("text") or ent.get("label") or ent_id
@@ -1043,15 +1045,14 @@ class WorkspaceView(QGraphicsView):
             height=node_height,
             pdf_path=pdf_path,
             page_num=page_num,
-            node_origin="human" if registered else "ai",
-            is_verified=registered,
+            node_origin="ai" if suggested else "human",
             node_type_id=node_type_id,
             entity_type=ent_type,
             source_id=ent.get("source_id") or properties.get("source_id"),
             entity_properties=properties,
             entity_state={
-                "is_verified": registered, "ai_generated": not registered,
-                "origin": "human" if registered else "ai"
+                "is_verified": not suggested, "ai_generated": suggested,
+                "origin": "ai" if suggested else "human"
             },
             node_type_registry=self.workspace_node_types,
             action_registry=self.workspace_actions,
@@ -1233,7 +1234,7 @@ class WorkspaceView(QGraphicsView):
         elif intent == "node_font_size_requested":
             self._change_font_size_for_node(item)
         elif intent == "node_verify_requested":
-            self._toggle_node_verification(item)
+            card_verification.verify(self, [item])
         elif intent == "node_children_toggle":
             self._toggle_node_children(item)
         elif intent == "node_jump_requested":
@@ -1302,39 +1303,6 @@ class WorkspaceView(QGraphicsView):
             body.append("State:")
             body.append(json.dumps(state, indent=2, sort_keys=True))
         QMessageBox.information(self, "Connection Details", "\n".join(body))
-
-    def _toggle_node_verification(self, node):
-        if not node:
-            return
-        ai_generated = (
-            bool(getattr(node, "entity_state", {}).get("ai_generated", False))
-            or getattr(node, "node_origin", "") == "ai"
-        )
-        if not ai_generated:
-            return
-        self.save_state_for_undo()
-        node.is_verified = True
-        if hasattr(node, "entity_state"):
-            node.entity_state["is_verified"] = True
-            node.entity_state["ai_generated"] = True
-            node.entity_state.setdefault("origin", "ai")
-        if hasattr(node, "refresh_verify_button"):
-            node.refresh_verify_button()
-        if hasattr(node, "refresh_layout"):
-            node.refresh_layout()
-        pm = self._pm()
-        if pm:
-            pm.set_node_verification(node.node_id, node.is_verified)
-        self._mark_workspace_dirty(autosave=True)
-        self._emit_node_updated(
-            node.node_id,
-            {
-                "is_verified": 1,
-                "node_origin": getattr(node, "node_origin", "ai") or "ai",
-                "entity_state": dict(getattr(node, "entity_state", {}) or {}),
-            },
-        )
-        node.update()
 
     def _toggle_node_children(self, node):
         if not node:

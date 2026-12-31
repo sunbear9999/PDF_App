@@ -10,7 +10,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QPushButton
 
-from gui.workspace import argument_focus
+from gui.workspace import argument_focus, card_verification
 from gui.workspace.connect_tool import ConnectTool
 from gui.icons import with_icon
 
@@ -44,6 +44,9 @@ class BoardTools:
         if selected:
             argument_focus.show_tree(self.view, selected[0])
 
+    def verify_selected(self) -> None:
+        card_verification.verify(self.view, self.view._selected_nodes())
+
 
 def install(view, layout, button_style: str) -> BoardTools:
     """Add the buttons to ``layout`` (the toolbar row) and bind their actions."""
@@ -69,6 +72,8 @@ def install(view, layout, button_style: str) -> BoardTools:
     bind_artifact_action(ctx, view, "workspace.argument_tree", "Show Argument Tree", tools.show_argument_tree,
                          "toolbar:workspace")
     bind_artifact_action(ctx, view, "workspace.clear_focus", "Show Whole Board", tools.clear_focus,
+                         "toolbar:workspace")
+    bind_artifact_action(ctx, view, card_verification.ACTION_ID, "Mark Cards as Verified", tools.verify_selected,
                          "toolbar:workspace")
     view.btn_connect_tool, view.btn_board_health = connect, health
     return tools

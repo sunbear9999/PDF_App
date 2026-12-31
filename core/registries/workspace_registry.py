@@ -313,7 +313,7 @@ def build_default_workspace_action_registry() -> WorkspaceActionRegistry:
         ("node.edit", "edit", "Edit Note Text", WorkspaceIntent.NODE_EDIT_START, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
         ("node.color", "palette", "Change Color", WorkspaceIntent.NODE_COLOR_REQUEST, lambda node: WorkspacePayload(node_ids=[node.node_id]), ["node"], None),
         ("node.font_size", "measure", "Change Font Size", WorkspaceIntent.NODE_FONT_REQUEST, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
-        ("node.verify", "warning", "Verify AI", WorkspaceIntent.NODE_VERIFY_TOGGLE, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
+        ("node.verify", "warning", "Mark as Verified", WorkspaceIntent.NODE_VERIFY_TOGGLE, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
         ("node.jump", "location", "Jump to Source", WorkspaceIntent.NODE_JUMP_REQUEST, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
         ("node.connect", "link", "Connect", WorkspaceIntent.NODE_CONNECT_START, lambda node: WorkspacePayload(node_id=node.node_id), ["node"], None),
         ("node.manage_tags", "tag", "Manage Tags", WorkspaceIntent.NODE_TAGS_MANAGE, lambda node: WorkspacePayload(node_ids=[node.node_id]), ["node"], None),

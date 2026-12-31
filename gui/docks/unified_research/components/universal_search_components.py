@@ -38,7 +38,8 @@ class ReusableCitationCard(BaseCard):
         if app_context is not None:
             from gui.components.artifact_reference import ArtifactReferenceWidget
             self.reference_widget = ArtifactReferenceWidget(app_context,
-                {**self.metadata, "quote": text, "doc_name": doc_name}, self, allow_note=True)
+                {**self.metadata, "quote": text, "doc_name": doc_name}, self, allow_note=True,
+                note_origin={"kind": "retrieval"})
             self.body_layout.addWidget(self.reference_widget)
             if self.reference_widget.reference.artifact_id:
                 self.btn_jump.hide()

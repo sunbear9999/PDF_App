@@ -620,7 +620,7 @@ class DeterministicExtractorService(QObject):
         }
         self._bus.workspace_action_requested.emit(
             WorkspaceIntent.IMPORT_GRAPH,
-            WorkspacePayload(extra={"graph": {"entities": [entity_dict], "relations": []}}),
+            WorkspacePayload(extra={"graph": {"entities": [entity_dict], "relations": []}, "ai_generated": False}),
         )
 
     # ---------- Citation saving ----------

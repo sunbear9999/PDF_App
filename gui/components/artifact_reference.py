@@ -12,9 +12,11 @@ from gui.components.dialogs.artifact_inspector_dialog import ArtifactInspectorDi
 class ArtifactReferenceWidget(QWidget):
     ready = Signal()
 
-    def __init__(self, app_context, reference, parent=None, *, show_quote=False, allow_note=False):
+    def __init__(self, app_context, reference, parent=None, *, show_quote=False, allow_note=False,
+                 note_origin=None):
         super().__init__(parent)
         self.ctx, self.reference = app_context, ArtifactRef.from_value(reference)
+        self.note_origin = note_origin          # which tool suggested the passage; None when the user chose it
         self.projection, self._closed, self._loaded = {}, False, False
         self._hydration_generation = -1
         layout = QVBoxLayout(self)
@@ -162,7 +164,7 @@ class ArtifactReferenceWidget(QWidget):
         if not self._current() or not self.note_button.isEnabled():
             return
         from gui.components.dialogs.reference_note_dialog import open_reference_note
-        open_reference_note(self.ctx, self.reference.to_dict(), parent=self)
+        open_reference_note(self.ctx, self.reference.to_dict(), origin=self.note_origin, parent=self)
 
     def _project_closed(self, *_):
         self._closed = True

@@ -13,6 +13,7 @@ from core.events.domains.workspace_events import WorkspaceEvent, WorkspaceEventP
 from core.registries import build_default_workspace_node_type_registry, infer_workspace_node_type_id, OntologyRegistry
 from core.models.ontology_model import EntityType
 from gui.workspace import argument_focus, card_badges, card_blocks, edge_style
+from core.models.workspace_models import verified_by_default
 from core.ontology.aliases import normalize_entity, normalize_relation
 from gui.theme.fonts import bold_font, ui_font
 from gui.icons import draw as draw_icon, with_icon
@@ -250,7 +251,7 @@ class Node(QGraphicsRectItem):
         manual_font_size=None,
         highlight_id=None,
         node_origin="human",
-        is_verified=0,
+        is_verified=None,
         original_text=None,
         node_type_id=None,
         node_type_registry=None,
@@ -271,7 +272,6 @@ class Node(QGraphicsRectItem):
         self.note = note if note else ""
         self.node_origin = node_origin
         self.data_provider_registry = data_provider_registry
-        self.is_verified = bool(is_verified)
         self.original_text = original_text if original_text is not None else note
         self.pdf_path = pdf_path
         self.page_num = page_num
@@ -294,7 +294,7 @@ class Node(QGraphicsRectItem):
         self.entity_properties.setdefault("highlight_id", highlight_id)
         if source_id:
             self.entity_properties.setdefault("source_id", source_id)
-        self.entity_state.setdefault("is_verified", bool(is_verified))
+        self.entity_state.setdefault("is_verified", verified_by_default(is_verified, node_origin, self.entity_state))
         self.entity_state.setdefault("ai_generated", node_origin == "ai")
         self.entity_state.setdefault("origin", node_origin)
         self._normalize_source_backed_note()
@@ -407,9 +407,6 @@ class Node(QGraphicsRectItem):
                     self._custom_ui_height = 190
             except Exception as exc:
                 print(f"[DataDock] chart node render error: {exc}")
-
-        if self.should_show_verify_action():
-            self.btn_verify.clicked.connect(self.trigger_verify)
 
         self.refresh_layout()
 
@@ -559,7 +556,8 @@ class Node(QGraphicsRectItem):
             node_type = self.node_type_registry.resolve(self)
             action_ids = list(node_type.action_ids)
 
-        if self.should_show_verify_action() and "entity.verify" not in action_ids and "node.verify" not in action_ids:
+        action_ids = [action_id for action_id in action_ids if action_id not in {"entity.verify", "node.verify"}]
+        if self.should_show_verify_action():
             action_ids.append("entity.verify")
         return self._dedupe(action_ids)
 
@@ -580,12 +578,17 @@ class Node(QGraphicsRectItem):
             return EntityType.QUOTE.value
         return EntityType.TEXT.value
 
+    @property
+    def is_verified(self):
+        """Read from the saved state, so the badge, the button and the project always agree."""
+        return bool(self.entity_state.get("is_verified", True))
+
+    @is_verified.setter
+    def is_verified(self, value):
+        self.entity_state["is_verified"] = bool(value)
+
     def should_show_verify_action(self):
-        ai_generated = (
-            bool(self.entity_state.get("ai_generated", False))
-            or self.node_origin == "ai"
-        )
-        return ai_generated and not bool(self.entity_state.get("is_verified", self.is_verified))
+        return not self.is_verified and not self.entity_state.get("preview")
 
     def refresh_verify_button(self):
         if not hasattr(self, "btn_verify"):
@@ -596,7 +599,7 @@ class Node(QGraphicsRectItem):
         self.btn_verify.show()
         theme = ThemeManager().get_theme()
         with_icon(self.btn_verify, "warning", "Verify")
-        self.btn_verify.setToolTip("Verify AI note")
+        self.btn_verify.setToolTip("Mark this suggestion as verified")
         self.btn_verify.setStyleSheet(self._button_stylesheet(theme, alert=True))
 
     def refresh_child_button(self):

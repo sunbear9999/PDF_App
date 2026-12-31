@@ -476,6 +476,8 @@
     2. Read each passage. {ui:Jump to Source} shows it in context.
     3. Add it with {ui:Supports}, {ui:Contradicts} or {ui:Answers}, or with {ui:Add} for no connection.
 
+    A card that a search or AI tool suggested shows a warning until you check it: right-click it → {ui:Mark as Verified}. Cards and highlights you make yourself are verified already.
+
     Passages are sorted by relevance, not by agreement. An embedding model finds more of them, and the small **Reranker** model improves the order.
 
     ## Board Health

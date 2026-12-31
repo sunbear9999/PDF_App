@@ -160,7 +160,7 @@ class EvidenceFinder(QObject):
         data = quote_for_mention({**item, "exact_text": item["text"]}, {item.get("source_id"): item.get("source_title")})
         blueprint = registry.get_entity_blueprint(E.QUOTE.value)
         props = blueprint.build_default_properties({k: v for k, v in data.items() if k not in {"id", "type"}})
-        state = {"is_verified": True, "ai_generated": False, "origin": "find_evidence", "found_for": target.node_id}
+        state = {"is_verified": False, "ai_generated": False, "origin": "find_evidence", "found_for": target.node_id}
         node = Node(item["artifact_id"], quote=item["text"], note="", color="#3d4f5c", width=CARD_W, height=CARD_H,
                     pdf_path=data.get("pdf_path") or None, page_num=data.get("page_num"),
                     node_type_id=view.workspace_node_types.for_entity_type(E.QUOTE.value, has_source=True, requires_source=True),

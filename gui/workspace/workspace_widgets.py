@@ -443,7 +443,7 @@ class EntityRefsDialog(QDialog):
                 WorkspacePayload(extra={"graph": {
                     "entities": [entity_dict],
                     "relations": [relation],
-                }}),
+                }, "ai_generated": False}),
             )
             with_icon(_btn, "check", "")
             _btn.setEnabled(False)

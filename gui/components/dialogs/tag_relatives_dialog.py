@@ -118,4 +118,5 @@ class AIResultsDialog(QDialog):
 
     def _save_as_note(self, match):
         from gui.components.dialogs.reference_note_dialog import open_reference_note
-        open_reference_note(self._ctx, {**match, "quote": match.get("text", "")}, parent=self)
+        open_reference_note(self._ctx, {**match, "quote": match.get("text", "")},
+                            origin={"kind": "retrieval"}, parent=self)

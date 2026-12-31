@@ -44,6 +44,8 @@ _SPECS = (
      "Clear the argument focus so every card is shown again (Esc on the board does the same).", ""),
     ("workspace.find_evidence", "Find Evidence", "workspace",
      "Search the project index with the selected claim or question and list candidate passages to read.", ""),
+    ("workspace.verify_cards", "Mark Cards as Verified", "workspace",
+     "Mark the selected AI or search suggestions as checked by you.", ""),
     ("viewer.data_select", "Data Select", "pdf_viewer",
      "Drag around a chart or table in any source: save it as a chart card, approximate its data "
      "with a vision model, or send a table to the Data Dock.", ""),
@@ -68,6 +70,7 @@ TIPS: Dict[str, str] = {
     "workspace.clear_focus": "Show every card again after an argument focus.",
     "workspace.find_evidence": "Semantic search of the project with this card's text, reranked; candidates only, "
                                "each with Jump to Source and Add to board.",
+    "workspace.verify_cards": "Mark the selected suggestions as checked by you. Cards you made are verified already.",
     "viewer.data_select": "Drag around a chart or table (PDF, image, video frame, text). "
                           "Then save it as a chart card, approximate its data with a vision model, or both.",
 }

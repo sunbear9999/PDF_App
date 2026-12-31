@@ -57,7 +57,7 @@ class OutlineDialog(QDialog):
         self.workspace_view.save_state_for_undo()
         
         node_id = f"custom_{uuid.uuid4()}"
-        node = Node(node_id, quote="", note=text, color="#1e4034", is_custom=True, width=350, height=250)
+        node = Node(node_id, quote="", note=text, color="#1e4034", is_custom=True, width=350, height=250, node_origin="ai")
         
         view_center = self.workspace_view.mapToScene(self.workspace_view.viewport().rect().center())
         node.setPos(view_center)
@@ -189,7 +189,7 @@ class WeakpointsDialog(QDialog):
         self.workspace_view.save_state_for_undo()
         
         node_id = f"custom_{uuid.uuid4()}"
-        node = Node(node_id, quote="", note=text, color="#4a0e28", is_custom=True, width=350, height=250)
+        node = Node(node_id, quote="", note=text, color="#4a0e28", is_custom=True, width=350, height=250, node_origin="ai")
         
         view_center = self.workspace_view.mapToScene(self.workspace_view.viewport().rect().center())
         node.setPos(view_center)

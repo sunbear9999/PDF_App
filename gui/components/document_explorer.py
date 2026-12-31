@@ -628,7 +628,7 @@ class DocumentExplorer(QWidget):
             WorkspacePayload(extra={"graph": {
                 "entities": [entity],
                 "relations": relations_payload,
-            }}),
+            }, "ai_generated": False}),
         )
         self.bus.status_message_requested.emit(
             f"Added '{os.path.basename(doc_path)}' to workspace.", 3000

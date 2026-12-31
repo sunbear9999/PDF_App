@@ -113,7 +113,7 @@ class WorkspaceDB(BaseDB):
                         id=row[0], highlight_id=row[1], workspace_id=int(workspace_id), quote=row[3], note=row[4],
                         color=row[5], is_custom=bool(row[6]), pdf_path=row[7], page_num=row[8], manual_font_size=row[9],
                         x=row[10], y=row[11], width=row[12], height=row[13], node_origin=row[14] or "human", 
-                        is_verified=int(row[15] or 0), original_text=row[16] if row[16] is not None else row[4],
+                        is_verified=int(row[15] or 0) if row[14] == "ai" else 1, original_text=row[16] if row[16] is not None else row[4],
                         node_type_id=row[17] or ""
                     )
                     workspace.nodes.append(node)
@@ -128,7 +128,7 @@ class WorkspaceDB(BaseDB):
                         id=row[0], highlight_id=row[1], workspace_id=int(workspace_id), quote=row[3], note=row[4],
                         color=row[5], is_custom=bool(row[6]), pdf_path=row[7], page_num=row[8], manual_font_size=row[9],
                         x=row[10], y=row[11], width=row[12], height=row[13], node_origin="human", 
-                        is_verified=0, original_text=row[4]
+                        original_text=row[4]
                     )
                     workspace.nodes.append(node)
 

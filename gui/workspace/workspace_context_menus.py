@@ -4,6 +4,7 @@ from core.utils.workspace_utils import build_pdf_display_name
 from core.events.event_bus import EventBus
 from core.events.domains.workspace_events import WorkspaceEvent, WorkspaceEventPayload, WorkspaceIntent, WorkspacePayload
 from gui.icons import with_icon, with_spec
+from gui.workspace import card_verification
 
 
 def _inject_workspace_plugin_items(menu: QMenu, view, context_type: str) -> None:
@@ -100,6 +101,7 @@ def build_selected_nodes_context_menu(view, parent_widget, selected_nodes):
     declutter_action = with_icon(menu.addAction("Declutter Selected Nodes"), "clean")
 
     remove_action.triggered.connect(view.delete_selected_nodes)
+    card_verification.add_menu_item(menu, view, selected_nodes)
     menu.addSeparator()
     menu.addMenu(build_ai_menu(view, menu))
     _inject_workspace_plugin_items(menu, view, "selection")
@@ -109,6 +111,7 @@ def build_selected_nodes_context_menu(view, parent_widget, selected_nodes):
 
 def build_node_context_menu(view, parent_widget, node, selected_nodes, connect_source):
     menu = QMenu(parent_widget)
+    card_verification.add_menu_item(menu, view, [node])
     edit_action = with_icon(menu.addAction("Edit Note Text"), "edit")
     color_action = with_icon(menu.addAction("Change Color"), "palette")
     manage_tags_action = with_icon(menu.addAction("Manage Tags"), "tag")

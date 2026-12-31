@@ -1,6 +1,7 @@
 import sqlite3
 import json
 import uuid
+from core.db import card_verification_repair
 from core.db.base_db import BaseDB
 from core.utils.file_ops import display_name
 from core.db.threadsafe_connection import ThreadSafeConnection
@@ -245,6 +246,8 @@ class DatabaseSchema(BaseDB):
             if "original_text" not in node_columns:
                 try: cursor.execute("ALTER TABLE nodes ADD COLUMN original_text TEXT")
                 except sqlite3.OperationalError: pass
+
+            card_verification_repair.repair(cursor)
 
             cursor.execute('''CREATE TABLE IF NOT EXISTS ai_audit_log (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,

@@ -180,7 +180,8 @@ class _RagContextCard(QFrame):
         self.reference_widget = None
         if candidate.get("artifact_id") and self.app_context is not None:
             from gui.components.artifact_reference import ArtifactReferenceWidget
-            self.reference_widget = ArtifactReferenceWidget(self.app_context, candidate, self, allow_note=True)
+            self.reference_widget = ArtifactReferenceWidget(self.app_context, candidate, self, allow_note=True,
+                                                           note_origin={"kind": "retrieval"})
             layout.addWidget(self.reference_widget)
             jump.hide()
 

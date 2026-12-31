@@ -2,6 +2,13 @@
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
+def verified_by_default(value: Optional[Any], node_origin: str, state: Dict[str, Any]) -> bool:
+    """An explicit value wins; otherwise only cards an AI tool made wait for the user's check."""
+    if value is not None:
+        return bool(value)
+    return not (node_origin == "ai" or state.get("ai_generated"))
+
+
 @dataclass
 class NodeModel:
     id: str
@@ -19,7 +26,7 @@ class NodeModel:
     page_num: Optional[int] = None
     manual_font_size: Optional[int] = None
     node_origin: str = "human"
-    is_verified: int = 0
+    is_verified: Optional[int] = None      # None: verified unless an AI tool made the card
     original_text: str = ""
     node_type_id: str = ""
     entity_type: str = ""
@@ -47,11 +54,11 @@ class NodeModel:
                 "source_id": self.source_id,
             }
         if not self.entity_state:
-            self.entity_state = {
-                "is_verified": bool(self.is_verified),
-                "ai_generated": self.node_origin == "ai",
-                "origin": self.node_origin,
-            }
+            self.entity_state = {"ai_generated": self.node_origin == "ai", "origin": self.node_origin}
+        if "is_verified" not in self.entity_state:
+            self.entity_state = {**self.entity_state,
+                                 "is_verified": verified_by_default(self.is_verified, self.node_origin, self.entity_state)}
+        self.is_verified = int(bool(self.entity_state["is_verified"]))   # the state is the one that is saved
 
 @dataclass
 class EdgeModel:

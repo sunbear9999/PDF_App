@@ -609,7 +609,6 @@ class GraphDB(BaseDB):
             width=meta_props.get("width", 150),
             height=meta_props.get("height", 80),
             node_origin=state.get("origin", "ai" if state.get("ai_generated") else "human"),
-            is_verified=int(bool(state.get("is_verified", False))),
             original_text=props.get("original_text") or props.get("note_text") or props.get("text") or "",
             node_type_id=node_type_id,
             entity_type=entity.entity_type,

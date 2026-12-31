@@ -8,6 +8,7 @@ from core.models.workspace_models import NodeModel
 from core.models.intelligence_models import ArtifactRecord
 from core.models.artifact_reference import ArtifactRef
 from core.services.intelligence.reference_note_records import anchor_of
+from core.services.intelligence.reference_note_lineage import suggested_by
 from core.utils.workspace_utils import compute_node_dimensions, normalize_annotation_text
 from core.events.domains.document_events import DocumentIntent, DocumentPayload
 
@@ -159,6 +160,7 @@ class WorkspaceAnnotationService:
         pdf_path = annotation.get("pdf_path") or annotation.get("doc_id")
         source_id, reference = self._annotation_identity(annotation, quote)
         suggested_types = self._suggest_entity_types_for_quote(quote)
+        suggested = suggested_by(self.pm, source_id, node_id)
         return NodeModel(
             id=node_id,
             highlight_id=node_id,
@@ -173,7 +175,9 @@ class WorkspaceAnnotationService:
             y=y,
             width=width,
             height=height,
-            node_origin="human",
+            node_origin="ai" if suggested == "assistant" else "human",
+            entity_state={"is_verified": not suggested, "ai_generated": suggested == "assistant",
+                          "origin": {"assistant": "ai", "retrieval": "retrieval"}.get(suggested, "human")},
             original_text=note,
             entity_type="entity.quote",
             source_id=source_id,
