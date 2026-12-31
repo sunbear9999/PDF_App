@@ -15,8 +15,10 @@ from core.help.input_filter import InputFilter
 from core.help.step_watchers import TYPE_PAUSE_MS, is_activation
 from core.help.walkthrough_events import EVENTS, matches
 from core.help.walkthrough_models import DoneRoute, DoneWhen
+from core.help.walkthrough_texts import changed
 
 POLL_MS = 1000
+RETRY_MS = 100               # until the first count, when the project was busy
 
 
 class CompletionWatcher(QObject):
@@ -90,6 +92,12 @@ class CompletionWatcher(QObject):
                 self._met(route)
             elif route.kind == "more" and route not in self._seen and self._has_grown(route):
                 self._met(route)
+            elif route.kind == "changed" and route not in self._seen and self._text_changed(route):
+                self._met(route)
+        # A project that is busy when the step comes up is asked again at once: what the user does
+        # before the first count was taken would otherwise be missed.
+        waiting = any(route.kind in ("more", "changed") and route not in self._start for route in self._wanted.routes)
+        self._poll.setInterval(min(RETRY_MS, POLL_MS) if waiting else POLL_MS)
 
     def _has_grown(self, route: DoneRoute) -> bool:
         now, start = self._targets.count(route.name), self._start.get(route)
@@ -99,6 +107,15 @@ class CompletionWatcher(QObject):
             self._start[route] = now            # first look, another project, or something was deleted
             return False
         return now.number > start.number
+
+    def _text_changed(self, route: DoneRoute) -> bool:
+        now, start = self._targets.count(route.name), self._start.get(route)
+        if now is None:
+            return False
+        if start is None or start.scope != now.scope:
+            self._start[route] = now
+            return False
+        return changed(start, now)
 
     def _on_input(self, route: DoneRoute, event) -> None:
         if route.kind == "click" and is_activation(event):

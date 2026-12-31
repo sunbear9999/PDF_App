@@ -12,7 +12,7 @@ class BrainstormTab(BaseTab):
         self._build_ui()
         self._load_blueprint()
         self._load_plugin_context_contributors()
-        QTimer.singleShot(100, self.safe_load_history)  # Inherited from BaseTab
+        QTimer.singleShot(100, self, self.safe_load_history)  # Inherited from BaseTab
 
     def _load_blueprint(self):
         # Dynamically load blueprint based on user's selected Strictness level

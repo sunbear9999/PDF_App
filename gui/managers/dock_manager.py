@@ -4,7 +4,7 @@ from typing import Callable, List, Dict, Optional
 import traceback
 
 from PySide6.QtWidgets import QDockWidget, QMessageBox
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 import shiboken6
 
 from gui.help.dock_help import attach_dock_help
@@ -21,6 +21,24 @@ class DockDefinition:
     is_singleton: bool
     factory: Callable[['MainWindow'], QDockWidget]
     plugin_id: str = ""
+
+class _ShutDownOnClose(QObject):
+    """Qt deletes a closed dock without telling the widget inside it, so its last changes would stay unsaved
+    and its workers running. This calls the widget's ``shutdown()`` first."""
+
+    def eventFilter(self, dock, event) -> bool:
+        if event.type() == QEvent.Type.Close:
+            _shut_down(dock.widget())
+        return False
+
+
+def _shut_down(inner) -> None:
+    if hasattr(inner, "shutdown"):
+        try:
+            inner.shutdown()
+        except Exception:                       # closing must go on; the log says what went wrong
+            traceback.print_exc()
+
 
 class DockManager:
     def __init__(self, main_window):
@@ -69,7 +87,7 @@ class DockManager:
             dock.show()
             dock.raise_()               # already placed by the user: bring it forward, never move it
             if not docked:
-                QTimer.singleShot(0, lambda d=dock, df=defn: self._arrange_right_side(d, df))
+                QTimer.singleShot(0, dock, lambda d=dock, df=defn: self._arrange_right_side(d, df))
             elif dock.width() <= SMALLEST_DOCK.width():
                 self.placement.widen_later(dock)      # squeezed to nothing, not sized by the user
             return dock
@@ -106,6 +124,7 @@ class DockManager:
 
         # 4. NATIVE Memory Cleanup (Replaces the dangerous visibility toggle)
         dock.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        dock.installEventFilter(_ShutDownOnClose(dock))
 
         dock.resize(420, max(360, self.window.height() - 140))
         self.window.addDockWidget(defn.area, dock)
@@ -127,7 +146,7 @@ class DockManager:
 
         dock.show()
         dock.raise_()
-        QTimer.singleShot(0, lambda d=dock, df=defn: self._arrange_right_side(d, df))
+        QTimer.singleShot(0, dock, lambda d=dock, df=defn: self._arrange_right_side(d, df))
         return dock
 
     def _arrange_right_side(self, dock: QDockWidget, defn: DockDefinition):
@@ -242,11 +261,7 @@ class DockManager:
         """Call ``shutdown()`` on every live dock widget before the app quits."""
         for dock_id in self.registry.keys():
             for inner in self.get_inner_widgets(dock_id):
-                try:
-                    if hasattr(inner, "shutdown"):
-                        inner.shutdown()
-                except Exception:
-                    pass
+                _shut_down(inner)
 
     def toggle_by_menu_name(self, menu_name: str, checked: bool) -> None:
         """Show or hide the first singleton dock whose menu_name matches."""

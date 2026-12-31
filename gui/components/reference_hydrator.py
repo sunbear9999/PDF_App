@@ -129,13 +129,14 @@ class ReferenceHydrator(QObject):
             return
         for _ in range(min(SCAN_CHUNK, len(self._scan))):
             widget = self._scan.popleft()()
-            if (widget is None or not in_viewport(widget) or widget._closed
-                    or not widget.reference.artifact_id):
+            if widget is None or not isValid(widget) or widget._closed or not widget.reference.artifact_id:
+                continue
+            self.watch_viewport(widget)         # also one below the edge: scrolling to it must wake this scan
+            if not in_viewport(widget):
                 continue
             if self.is_current(widget):
                 continue
             widget._reference_dirty()
-            self.watch_viewport(widget)
             key = self.key(widget.reference)
             if key in self.cache:
                 projection = self.cache.get(key)

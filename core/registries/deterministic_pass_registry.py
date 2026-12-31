@@ -15,9 +15,35 @@ passes via api.register_deterministic_pass(spec).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, TYPE_CHECKING
 
-from core.models.analysis_models import DeterministicPassInput, DeterministicPassOutput
+if TYPE_CHECKING:
+    from core.models.extraction_models import (
+        CitationIndex, DocumentBlock, ExtractedDate, ExtractedEntity, ExtractedTable, RankedBlock)
+
+
+@dataclass
+class DeterministicPassInput:
+    """Input bundle passed to a DeterministicPassSpec.run_fn.
+
+    blocks is the scope the pass should rank/filter — callers narrow this to
+    a single chunk/section's blocks before invoking a pass, so a pass never
+    has to know about chunking on its own.
+    """
+
+    blocks: "List[DocumentBlock]"
+    doc_id: str
+    citation_index: "Optional[CitationIndex]" = None
+    entity_list: "Optional[List[ExtractedEntity]]" = None
+    date_list: "Optional[List[ExtractedDate]]" = None
+    table_list: "Optional[List[ExtractedTable]]" = None
+    params: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class DeterministicPassOutput:
+    ranked_blocks: "List[RankedBlock]"
+    stats: Dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass

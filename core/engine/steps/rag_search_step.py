@@ -175,7 +175,10 @@ class RagSearchStep(BaseStep):
             # The canonical retrieval service owns both artifact and vector
             # fallback signals. An empty scoped result must not fall through
             # into a second, independently scoped legacy query.
-            if ui_format in ["chat_widgets", "results_dialog"]:
+            if ui_format == "results_dialog":           # say so, rather than nothing at all
+                return self.build_result("[]", ui_payloads=[{
+                    "type": "results_dialog", "title": inputs.get("_ui_title", "Search Results"), "items": []}])
+            if ui_format == "chat_widgets":
                 return self.build_result("[]")
             return self.build_result(_scope_message(unresolved) if unresolved else "No relevant documents found.")
         return self.build_result("[]" if ui_format in ["chat_widgets", "results_dialog"] else "No relevant documents found.")

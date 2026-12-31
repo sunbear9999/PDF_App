@@ -192,7 +192,7 @@ class VideoPlayer(QWidget):
             if event.type() in {QEvent.Type.Enter, QEvent.Type.MouseMove}:
                 self._set_scrub_visible(True)
             elif event.type() == QEvent.Type.Leave and not self._scrubbing:
-                QTimer.singleShot(220, self._hide_scrub_if_unhovered)
+                QTimer.singleShot(220, self, self._hide_scrub_if_unhovered)
         return super().eventFilter(watched, event)
 
     def _set_scrub_visible(self, visible: bool):
@@ -308,7 +308,7 @@ class VideoPlayer(QWidget):
             if timestamp is not None:
                 self.player.setPosition(int(float(timestamp) * 1000))
             if autoplay:
-                QTimer.singleShot(0, self.player.play)
+                QTimer.singleShot(0, self.player, self.player.play)
                 self.play_btn.setText("Pause")
             else:
                 self.play_btn.setText("Play")
@@ -349,7 +349,7 @@ class VideoPlayer(QWidget):
         if self.player:
             self.player.setPosition(self.seek.value())
         self._scrubbing = False
-        QTimer.singleShot(300, self._hide_scrub_if_unhovered)
+        QTimer.singleShot(300, self, self._hide_scrub_if_unhovered)
 
     def _set_captions(self, enabled):
         self._captions_enabled = bool(enabled)

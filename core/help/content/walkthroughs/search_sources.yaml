@@ -25,7 +25,7 @@ steps:
   text: |
     Open a source, press **Ctrl+F**, and type in {ui:Find in document...}.
 
-    Use a short, unusual word. If you find nothing in a scanned document, its text has not been recognised yet.
+    Use a short, unusual word. If you find nothing in a scanned document, its text has not been recognized yet.
   target: dock.source_viewer
 - id: kinds
   title: Search what was found

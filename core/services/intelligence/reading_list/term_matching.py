@@ -83,14 +83,19 @@ def _entities(env: MatchEnv, text: str, threshold: float):
     found: Dict[str, Dict[str, Any]] = {}
     for row in _exact(env.db, text):
         found[row["entity_id"]] = row
-    unavailable = ""
-    index = env.entity_index
+    index, near = env.entity_index, None
+    unavailable = "No entity-name vectors yet: matched by spelling only."
     if index is not None and index.has_vectors():
-        for row in index.search(text, top_k=MAX_ENTITIES_PER_TERM * 2, threshold=threshold, kinds=("entity",)):
-            found.setdefault(row["artifact_id"], {"entity_id": row["artifact_id"], "score": float(row["similarity"]),
-                                                  "via": "meaning", "threshold": threshold})
-    else:
-        unavailable = "No entity-name vectors yet: matched by spelling only."
+        try:
+            near = index.search(text, top_k=MAX_ENTITIES_PER_TERM * 2, threshold=threshold, kinds=("entity",))
+            unavailable = ""
+        except Exception as error:      # stored vectors are there, but no model to embed the question with
+            index_coverage.search_failed(error)
+            unavailable = "The embedding model did not answer: matched by spelling only."
+    for row in near or []:
+        found.setdefault(row["artifact_id"], {"entity_id": row["artifact_id"], "score": float(row["similarity"]),
+                                              "via": "meaning", "threshold": threshold})
+    if near is None:
         for row in _fuzzy(env.db, text):
             found.setdefault(row["entity_id"], {**row, "threshold": FUZZY_CUTOFF / 100})
     rows = sorted(found.values(), key=lambda r: -r["score"])[:MAX_ENTITIES_PER_TERM]

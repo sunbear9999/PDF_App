@@ -39,7 +39,7 @@ def read_yaml(path: str) -> Any:
 
 def parse_walkthrough(raw: dict[str, Any], path: str = "", errors: Optional[list[str]] = None) -> WalkthroughSpec:
     """Build a spec from a mapping that passed validation, or nearly did."""
-    optional = {key: str(raw[key]) for key in (
+    optional = {key: show_labels(str(raw[key])) for key in (
         "subtitle", "disclaimer_title", "disclaimer", "example_topic_label", "example_topic", "category", "level",
         "context", "outcome", "status", "release") if raw.get(key)}
     numbers = {key: raw[key] for key in ("minutes", "order") if isinstance(raw.get(key), int)}
@@ -98,6 +98,8 @@ def _parse_step(item: dict[str, Any]) -> WalkthroughStep:
                                  if isinstance(route, dict) and len(route) == 1), every),
         without=WithoutCapability(**{key: show_labels(str(without.get(key, ""))) for key in ("capability", "text", "go_to", "label")})
         if without else None,
+        needs=[str(name) for name in item["needs"]] if isinstance(item.get("needs"), list) else None,
+        internet=bool(item.get("internet", False)), hints=[show_labels(str(hint)) for hint in item.get("hints") or []],
         skippable=bool(item.get("skippable", True)), status=str(item.get("status", READY)),
         **{key: show_labels(str(item.get(key) or "")) for key in _TEXT_FIELDS})
 
@@ -110,9 +112,9 @@ def _approved(actions: Any) -> list[dict[str, Any]]:
 def _parse_hook(hook: dict[str, Any]) -> WalkthroughHook:
     return WalkthroughHook(
         id=str(hook["id"]), label=str(hook["label"]), target_id=str(hook["target_id"]),
-        spotlight_text=str(hook.get("spotlight_text", "")), before_actions=_approved(hook.get("before_actions")),
+        spotlight_text=show_labels(str(hook.get("spotlight_text", ""))), before_actions=_approved(hook.get("before_actions")),
         ai_only=bool(hook.get("ai_only", False)), advance=normalized_advance(hook.get("advance", ADVANCE_NEXT)),
-        then=[WalkthroughFollowUp(str(f["target_id"]), str(f["text"]), normalized_advance(f.get("advance", ADVANCE_NEXT)))
+        then=[WalkthroughFollowUp(str(f["target_id"]), show_labels(str(f["text"])), normalized_advance(f.get("advance", ADVANCE_NEXT)))
               for f in hook.get("then") or [] if isinstance(f, dict) and f.get("target_id") and f.get("text")])
 
 

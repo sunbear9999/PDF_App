@@ -15,7 +15,7 @@ READY = "ready"
 DRAFT = "draft"                     # never shown to users, see walkthrough_registry.published
 NO_CONTEXT, ANY_PROJECT, EXAMPLE_PROJECT = "none", "any_project", "example_project"
 CONTEXTS = (NO_CONTEXT, ANY_PROJECT, EXAMPLE_PROJECT)
-ROUTE_KINDS = ("event", "condition", "more", "click", "type")
+ROUTE_KINDS = ("event", "condition", "more", "changed", "click", "type")
 
 
 @dataclass
@@ -47,7 +47,7 @@ class WalkthroughHook:
 
 @dataclass(frozen=True)
 class DoneRoute:
-    """One way to finish a step: an event, a condition, one more of something, or a click or typing in a target."""
+    """One way to finish a step: an event, a condition, one more of something, a changed text, or a click or typing."""
     kind: str
     name: str
 
@@ -89,8 +89,17 @@ class WalkthroughStep:
     next: str = ""                  # id of the step that follows, when it is not the next one
     help: str = ""                  # help topic id
     object: str = ""                # a name from assets/example_project/objects.json, to show on request
+    needs: list[str] | None = None  # capability ids; [] says "no models needed", None says nothing
+    internet: bool = False
+    hints: list[str] = field(default_factory=list)          # opened one at a time
     skippable: bool = True
     status: str = READY
+
+    @property
+    def required(self) -> list[str]:
+        """Every capability the step cannot do without: ``needs``, and one whose absence sends the reader elsewhere."""
+        implied = [self.without.capability] if self.without is not None and self.without.go_to else []
+        return list(dict.fromkeys([*(self.needs or []), *implied]))
 
 
 @dataclass

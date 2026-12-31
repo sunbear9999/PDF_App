@@ -11,7 +11,6 @@ from core.models.intelligence_models import ArtifactQuery, ArtifactRecord, Retri
 from core.services.intelligence.artifact_service import ArtifactService
 from core.services.intelligence.hybrid_retrieval_service import HybridRetrievalService
 from core.services.intelligence.legacy_retrieval_adapter import LegacyRetrievalAdapter
-from core.services.intelligence.analysis_evidence_preparation_service import AnalysisEvidencePreparationService
 from core.services.data.structured_query_service import StructuredQueryService
 from core.services.intelligence.artifact_embedding_service import ArtifactEmbeddingService
 from core.engine.steps.rag_search_step import RagSearchStep
@@ -139,17 +138,6 @@ def test_chronological_cursor_pages_sort_dates_globally(project):
     assert [item["normalized_text"] for item in db.iter_artifacts(query)] == ["1980", "1999", "2005", "2020"]
 
 
-def test_analysis_selection_excludes_rejected_evidence_and_reads_all_pages(project):
-    db = project.db_intelligence
-    db.upsert_artifacts([row(f"s:{i:04}", text=f"The results show usable evidence for section {i}.",
-                            section_path=[f"Section {i % 8}"], metadata={"class_label": "evidence"}) for i in range(1105)])
-    db.upsert_artifact(row("rejected", text="The secret forbidden evidence should never be selected.", review_state="rejected"))
-    service = AnalysisEvidencePreparationService(project_manager=project, artifact_service=ArtifactService(project_manager=project))
-    package = service.prepare(mode_id="argument_map", focus="", source_ids=["a"])
-    assert "forbidden" not in str(package)
-    assert package  # Contract details are exercised by the existing packet tests.
-
-
 def test_legacy_adapter_filters_plugin_metadata_and_never_invents_artifact_ids():
     raw = {"ids": [["vector:1", "vector:2"]], "documents": [["valid", "leaked"]],
            "metadatas": [[{"source_id": "a", "tag_research": True, "has_citation": True}, {"source_id": "b"}]], "distances": [[0.1, 0.01]]}
@@ -207,7 +195,7 @@ def test_embeddings_stream_batches_reuse_unchanged_rows_and_refresh_filter_metad
 @pytest.mark.parametrize("vectors", [[[float("nan"), 0.1]], [[0.1], [0.1, 0.2]]])
 def test_invalid_embedding_dimensions_and_values_fail_explicitly(project, vectors):
     project.db_intelligence.upsert_artifacts([row(f"s:{index}") for index in range(len(vectors))])
-    manager = SimpleNamespace(ai_enabled=True, embedding_model="bad-model", collection=SimpleNamespace(),
+    manager = SimpleNamespace(ai_enabled=True, embedding_model="bad-model", collection=SimpleNamespace(get=lambda **_: {}),
                               get_batch_embeddings=lambda _: vectors)
     with pytest.raises(ValueError, match="non-finite|dimensions"):
         ArtifactEmbeddingService(project, manager).embed_source("a")
@@ -217,7 +205,7 @@ def test_model_dimension_change_reports_index_rebuild_requirement(project):
     project.db_intelligence.upsert_artifact(row("s"))
     def reject(**_):
         raise ValueError("expected dimension 768, got 384")
-    manager = SimpleNamespace(ai_enabled=True, embedding_model="new-model", collection=SimpleNamespace(upsert=reject),
+    manager = SimpleNamespace(ai_enabled=True, embedding_model="new-model", collection=SimpleNamespace(upsert=reject, get=lambda **_: {}),
                               get_batch_embeddings=lambda _: [[0.1, 0.2]])
     with pytest.raises(RuntimeError, match="new-model.*2 dimensions.*Rebuild"):
         ArtifactEmbeddingService(project, manager).embed_source("a")

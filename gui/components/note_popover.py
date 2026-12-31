@@ -17,10 +17,13 @@ import uuid
 from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
-                               QPlainTextEdit, QToolButton, QVBoxLayout, QWidget)
+                               QPlainTextEdit, QVBoxLayout, QWidget)
 
-from core.services.notifications import NotificationAction, current as current_notifications, notify
+from core.services.notifications import NotificationAction, notify
 from gui.components.artifact_tasks import ArtifactTaskRunner
+from gui.components.hint_button import HintButton
+from gui.components.note_to_workspace import LABEL as TO_BOARD, place_notes
+from gui.components.note_undo import UNDO_ACTION, register_undo
 from gui.icons import with_icon
 
 PALETTE = (("Yellow", "#ffe500"), ("Green", "#00cc66"), ("Blue", "#3399ff"), ("Purple", "#b366ff"), ("Red", "#ff4d4d"))
@@ -29,7 +32,6 @@ MAX_LINES = 8
 WIDTH = 320
 MARGIN = 6
 STATUS_MS = 1600
-UNDO_ACTION = "notes.popover.undo_delete"
 
 
 class _NoteEdit(QPlainTextEdit):
@@ -54,12 +56,14 @@ class _NoteEdit(QPlainTextEdit):
 
 class NotePopover(QFrame):
     closed = Signal()
+    opened = 0                  # notes shown since Papyrus started; tutorials notice the next one
 
     def __init__(self, ctx, host):
         super().__init__(host)
         self.ctx, self.host = ctx, host
         self.setObjectName("NotePopover")
         self.setFrameShape(QFrame.Shape.StyledPanel)
+        self.setCursor(Qt.CursorShape.ArrowCursor)      # not the text cursor of the page underneath
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setStyleSheet("#NotePopover { background: palette(base); border: 1px solid palette(mid); border-radius: 8px; }"
                            "#NotePopover QPlainTextEdit { border: none; background: transparent; }"
@@ -97,7 +101,7 @@ class NotePopover(QFrame):
         footer.setSpacing(2)
         self.swatches = []
         for name, color in PALETTE:
-            button = self._button("", f"Highlight colour: {name}", lambda *_, c=color: self.set_color(c))
+            button = self._button("", f"Highlight color: {name}", lambda *_, c=color: self.set_color(c))
             with_icon(button, "dot", "", color)
             button.setProperty("swatch", color)
             footer.addWidget(button)
@@ -108,10 +112,12 @@ class NotePopover(QFrame):
         self.next_btn = self._button("›", "Next overlapping note", self.next)
         for widget in (self.prev_btn, self.counter, self.next_btn):
             footer.addWidget(widget)
+        self.board_btn = with_icon(self._button("", "Add to Workspace: put this note on the open board as a card",
+                                                self.add_to_board), "pin")
         self.open_btn = with_icon(self._button("", "Open the full note view", self.open_full), "external")
         self.delete_btn = with_icon(self._button("", "Delete this highlight and its note (Undo is offered)", self.delete), "delete")
         self.save_btn = self._button("Save", "Save the note (Enter). Shift+Enter starts a new line.", self.save)
-        for widget in (self.open_btn, self.delete_btn, self.save_btn):
+        for widget in (self.board_btn, self.open_btn, self.delete_btn, self.save_btn):
             footer.addWidget(widget)
         layout.addLayout(footer)
         self.status = QLabel("", self)
@@ -124,7 +130,7 @@ class NotePopover(QFrame):
         self._register_help()
 
     def _button(self, text, tip, callback):
-        button = QToolButton(self)
+        button = HintButton(self)
         button.setText(text)
         button.setToolTip(tip)
         button.setAccessibleName(tip)
@@ -136,13 +142,14 @@ class NotePopover(QFrame):
         for identity, label, method in (("notes.popover.save", "Save Note", self.save),
                                         ("notes.popover.close", "Close Note Box", self.close_without_saving),
                                         ("notes.popover.delete", "Delete Highlight", self.delete),
+                                        ("notes.popover.add_to_board", TO_BOARD, self.add_to_board),
                                         ("notes.popover.previous", "Previous Overlapping Note", self.previous),
                                         ("notes.popover.next", "Next Overlapping Note", self.next),
                                         ("notes.popover.open_dock", "Open Note in Notes", self.open_full)):
             bind_artifact_action(self.ctx, self, identity, label, method, "notes:popover")
         self.setWhatsThis("Small note box. Type a note and press Enter to save; Shift+Enter starts a new line. "
                           "Esc closes and keeps the highlight. Click outside to save typed text and close. "
-                          "Pick a dot to change the colour; the bin deletes the highlight, with Undo in the notice.")
+                          "Pick a dot to change the color; the pin adds the note to the open board; the bin deletes the highlight, with Undo in the notice.")
 
     # ----- opening ------------------------------------------------------------------------------
     def open_selection(self, selection, anchor):
@@ -167,6 +174,7 @@ class NotePopover(QFrame):
         self.ids = ids
         self._load_current()
         self._show()
+        NotePopover.opened += 1
         return True
 
     def _reset(self, anchor):
@@ -245,7 +253,7 @@ class NotePopover(QFrame):
         self.counter.setText(f"{self.index + 1} of {len(self.ids)}" if many else "")
         ready = self.current_id in self.snapshots
         self.save_btn.setEnabled(self.dirty)
-        for widget in (self.delete_btn, self.open_btn, *self.swatches):
+        for widget in (self.board_btn, self.delete_btn, self.open_btn, *self.swatches):
             widget.setEnabled(ready)
         color = (self.snapshots.get(self.current_id) or {}).get("color") or (self.selection or {}).get("color")
         for button in self.swatches:
@@ -281,8 +289,18 @@ class NotePopover(QFrame):
         if highlight_id is None:
             return
         self._enqueue("modify", lambda h=highlight_id: self._modify_args(h, "color", color=color),
-                      lambda _r, h=highlight_id: self._written(h, "Colour changed"))
+                      lambda _r, h=highlight_id: self._written(h, "Color changed"))
         self._refresh_after(highlight_id)
+
+    def add_to_board(self):
+        """Typed text is saved first, so the card carries it. The box stays open."""
+        highlight_id = self.current_id
+        if highlight_id not in self.snapshots:
+            return
+        if self.dirty:
+            self._queue_body_save()
+        self._enqueue("note_snapshot", lambda h=highlight_id: {"highlight_id": h},
+                      lambda s, h=highlight_id: self._set_status(place_notes(self.ctx, [{**s, "annot_id": h}])))
 
     def delete(self):
         highlight_id = self.current_id
@@ -313,6 +331,9 @@ class NotePopover(QFrame):
             ids = list(self.ids)
             self.close_box(save=True)
             open_linked_notes(self.ctx, ids, parent=self.host.window())
+
+    def mouseMoveEvent(self, event):
+        event.accept()              # the page underneath would react to what lies behind the box
 
     def close_without_saving(self):
         self.close_box(save=False)
@@ -368,7 +389,7 @@ class NotePopover(QFrame):
             self.index = min(self.index, max(0, len(self.ids) - 1))
         record = (result or {}).get("restore")
         service = getattr(self.ctx, "reference_note_service", None)
-        if record and service is not None and _register_undo(service):
+        if record and service is not None and register_undo(service):
             notify("Highlight deleted.", "info", key=f"note_deleted:{highlight_id}", cooldown=0,
                    action=NotificationAction("Undo", UNDO_ACTION, {"record": record, "project": list(service.project_identity)}))
         else:
@@ -454,25 +475,6 @@ class NotePopover(QFrame):
     def closeEvent(self, event):
         QApplication.instance().removeEventFilter(self)
         super().closeEvent(event)
-
-
-_UNDO_SERVICES = {}
-
-
-def _register_undo(service):
-    notifications = current_notifications()
-    if notifications is None:
-        return False
-    _UNDO_SERVICES["service"] = service
-
-    def undo(payload):
-        target = _UNDO_SERVICES.get("service")
-        try:
-            target.restore(payload["record"], expected_project=tuple(payload["project"]))
-        except Exception as exc:  # restore runs off Qt; report through the one notice channel
-            notify(f"Could not undo the delete: {exc}", "warning", key="note_undo_failed")
-    notifications.register_action(UNDO_ACTION, undo, on_ui=False)
-    return True
 
 
 def open_note_popover(ctx, host, *, highlight_ids=None, selection=None, anchor=None):

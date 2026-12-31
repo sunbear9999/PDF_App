@@ -11,7 +11,7 @@ from typing import Any, Optional
 
 from core.help.action_executor import ApprovedActionExecutor
 from core.help.guidance import ADVANCE_NEXT, is_valid_advance
-from core.help.walkthrough_counts import COUNTS
+from core.help.walkthrough_counts import COUNTS, TEXTS
 from core.help.walkthrough_events import EVENTS
 from core.help.walkthrough_models import CONTEXTS, DRAFT, EXAMPLE_PROJECT, READY, ROUTE_KINDS
 
@@ -104,6 +104,11 @@ def _validate_step(step: Any, idx: int, seen: set[str], known_targets: Optional[
     errors += _validate_actions(step.get("before_actions", []), name)
     errors += _validate_done(step.get("done_when"), name, known_targets)
     errors += _validate_without(step.get("without"), name)
+    for key in ("needs", "hints"):
+        if not _is_text_list(step.get(key, [])):
+            errors.append(f"{name} {key} must be a list of {'capability ids' if key == 'needs' else 'texts'}.")
+    if not isinstance(step.get("internet", False), bool):
+        errors.append(f"{name} internet must be true or false.")
     target_id = step.get("target_id", "")
     if target_id and known_targets is not None and target_id not in known_targets:
         errors.append(f"{name} references unknown target_id '{target_id}'.")
@@ -167,6 +172,8 @@ def _validate_done(value: Any, name: str, known_targets: Optional[set[str]]) -> 
             errors.append(f"{name} done_when names an unknown event '{wanted}'.")
         elif kind == "more" and wanted not in COUNTS:
             errors.append(f"{name} done_when names an unknown count '{wanted}'.")
+        elif kind == "changed" and wanted not in TEXTS:
+            errors.append(f"{name} done_when names an unknown text '{wanted}'.")
         elif kind in ("click", "type") and known_targets is not None and wanted not in known_targets:
             errors.append(f"{name} done_when references unknown target_id '{wanted}'.")
     return errors

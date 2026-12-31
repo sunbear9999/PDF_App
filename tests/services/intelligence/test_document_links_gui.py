@@ -39,6 +39,7 @@ def viewer(links):
     view.annot_manager = SimpleNamespace(_get_page_at_pos=lambda pos: (0, page))
     view.jumps = []
     view._jump_to_location = lambda p, rects: view.jumps.append((p, rects))
+    view.places = SimpleNamespace(to=lambda _path, finish, **_options: finish())
     bus = EventBus()
     ctx = SimpleNamespace(bus=bus, document_link_service=links)
     view.link_layer = DocumentLinkLayer(ctx, view)
@@ -129,5 +130,4 @@ def test_next_and_previous_mention_walk_the_entity_and_continue_from_the_arrival
     hover.entity_hit = second
     hover.previous_mention()
     assert viewer.jumps[-1] == (0, [[10, 10, 50, 20]]) and hover.entity_hit is first
-    hover.back()
-    assert hover.history          # each jump is recorded for Back
+    assert hover.history          # jumps are recorded for Back

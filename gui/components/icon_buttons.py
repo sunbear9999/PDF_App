@@ -22,6 +22,7 @@ ICONS = {
     "intelligence.entity_split": "cut", "intelligence.entity_research_focus": "focus",
     "intelligence.entity_aliases": "aliases", "intelligence.entity_todo": "todo", "intelligence.send_to_workspace": "send",
     "intelligence.send_with_evidence": "quote", "intelligence.decision.todo": "todo",
+    "intelligence.open_doi": "link",
     # dock
     "intelligence.review_issues": "flag", "intelligence.review_connections": "link", "intelligence.processing": "settings",
     "intelligence.browsing_guide": "help", "intelligence.reset_view_layout": "reset",

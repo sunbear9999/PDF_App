@@ -292,3 +292,20 @@ def test_edit_connection_menu_reaches_the_editor(app, monkeypatch):
         view._edit_edge_attributes = lambda e: workspace_view.WorkspaceView._edit_edge_attributes(view, e)
         workspace_view.WorkspaceView.handle_incoming_intent(view, intent, payload)
     assert opened == [edge, edge]
+
+
+@pytest.mark.parametrize("sources,supporting,text", [
+    (1, 1, "1 source · not corroborated"), (2, 1, "1 supporting source · not corroborated"),
+    (3, 2, "2 sources support"), (1, 0, None)])
+def test_corroboration_chip_is_separate_from_strength(app, sources, supporting, text):
+    rows = {"p": {"label": "Paper <A>", "for": 4, "against": 0, "critique": 3}}
+    view = FakeView()
+    claim = _node(view, "c", "entity.claim", "Trees cool", {
+        **CLAIM_METRICS, C.METRIC_SOURCES: sources, C.METRIC_SUPPORTING_SOURCES: supporting,
+        C.METRIC_BREAKDOWN: {"sources": rows, "unlinked": {}}})
+    claim.refresh_layout()
+    chips = [row for row in claim._card_detail_placed if "corroborated" in row.get("text", "") or "sources support" in row.get("text", "")]
+    assert [row["text"] for row in chips] == ([text] if text else [])
+    assert any(badge["text"] == "Strong" for badge in claim.metric_badges)
+    if chips:
+        assert "Paper &lt;A&gt;" in chips[0]["tip"] and "not independent" in chips[0]["tip"]

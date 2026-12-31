@@ -160,7 +160,8 @@ class WorkspaceAIApi:
 
 # Rollup counts the cards already show; the model reads them instead of recounting.
 _METRIC_NAMES = {"supporting_evidence_count": "for", "contradicting_evidence_count": "against",
-                 "critique_count": "critiques", "unique_source_count": "sources", "open_gaps": "open_gaps",
+                 "critique_count": "critiques", "unique_source_count": "sources",
+                 "supporting_source_count": "supporting_sources", "open_gaps": "open_gaps",
                  "violated_assumptions": "violated_assumptions"}
 
 

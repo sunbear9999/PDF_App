@@ -30,6 +30,7 @@ class EmbeddingProfile:
     query_prefix: str = ""
     description: str = ""
     plugin_id: str = ""
+    max_tokens: int = 0           # longest text the model reads; 0 = unknown (a running server's own answer wins)
     lowercase: bool = False       # uncased vocabulary: case carries no meaning, capitals become [UNK]
 
     def matches(self, model_name: str) -> bool:
@@ -57,7 +58,7 @@ PLAIN = EmbeddingProfile(id="plain", model_pattern=r"$^", description="No task p
 BUILTIN_PROFILES = (
     EmbeddingProfile(
         id="nomic_embed_text", model_pattern=r"nomic-embed-text",
-        document_prefix="search_document: ", query_prefix="search_query: ", lowercase=True,
+        document_prefix="search_document: ", query_prefix="search_query: ", lowercase=True, max_tokens=2048,
         description="nomic-embed-text: search_document/search_query task prefixes; uncased vocabulary.",
     ),
 )

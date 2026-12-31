@@ -23,12 +23,9 @@
     - Limit the sources with [Filter Context](topic:core.chat.context_filter).
     - If the wrong passages come back, use words from the source.
 
-    Earlier conversations stay readable without a model. On a computer without a graphics card, an answer can take a minute or more.
+    Without an embedding model, chat finds passages by words only. On a computer without a graphics card, an answer can take a minute or more.
 
-    Without an embedding model, chat finds passages by words only.
-
-    <!-- more -->
-    {ui:Clear Chat History} in the menu starts again. The {icon:search} trace button on an answer shows the exact text that was sent to the model: [Viewing prompts](topic:core.prompt_trace.overview).
+    {ui:Clear Chat History} in the menu starts again.
 
 - id: core.chat.context_filter
   title: Choosing what the model may use
@@ -50,7 +47,7 @@
     Click {ui:Save Settings}. The choice is kept with the project and applies to chat and brainstorming.
 
 - id: core.chat.board_changes
-  title: Workspace cards and the project manifest in chat
+  title: Cards and the project manifest in chat
   summary: Give the AI your selected cards, review the cards it suggests, and keep the project manifest up to date.
   category: Methods and AI Assistance
   subcategory: Chat
@@ -59,41 +56,29 @@
   related_topics: [core.chat.context_filter, core.workspace.overview]
   capabilities: [ai.chat]
   body: |
-    Turn these on in Chat or Brainstorm under **Filter Context**.
+    Turn these on under {ui:Filter Context} in the Research Assistant.
 
-    ## Give the AI the workspace cards you have selected
+    ## Give the AI your selected cards
 
-    1. Open the board and select one or more cards.
-    2. Ask your question.
+    Turn on {ui:Give the AI the workspace cards you have selected}, select cards on the board and ask your question. The AI gets their text, type, source and connections. If you select very many, some are shortened or left out.
 
-    The AI gets each card's text, type, filled-in fields, source and connections, in a short form. With many cards selected, long texts are shortened first; cards that still do not fit are left out. If nothing is selected, a message says so.
+    ## Get suggested cards
 
-    ## Suggest workspace cards from answers
+    Turn on {ui:Suggest workspace cards from answers}. After an answer, a **Review** button appears. **Nothing is on your board until you add it.**
 
-    After the answer, a second short AI step plans which ideas matter and suggests cards, quotes and connections. It can also suggest changes to the cards you selected. The chat then shows a line with a **Review** button. **Nothing is on your board until you add it.**
+    1. Untick what you do not want.
+    2. Change a card's text, type or note if you like. For a card that you already have, you see the old and the new version.
+    3. Press {ui:Add to board}.
 
-    In the review window you can:
-    - untick anything you do not want
-    - change the text, type or note of a card
-    - see the old and new version of a card it wants to change
-
-    **Add to board** applies the ticked items as one step.
-
-    ### Quotes
-
-    Every quote is looked up in your sources and shown in the source's own words. Words that were not found are offered as a plain text card, unticked, and are never shown as a quote.
-
-    When you add a quote, Papyrus highlights it in the source and saves the note with the highlight. If the words were highlighted before, that highlight and its note are kept. Some quotes cannot be highlighted, for example when they run across two text blocks. The card is still added and a message gives the reason.
-
-    ### Undo
-
-    Undo on the board removes the cards and restores changed ones. Highlights stay: delete them in **Notes**.
+    - **Quotes** are looked up in your sources. Words that were not found are offered as a plain text card, never as a quote.
+    - **Added quotes** are also highlighted in the source, where possible.
+    - **Undo** on the board removes the cards. The highlights stay; delete them in {ui:Notes List}.
 
     ## Project manifest
 
-    The manifest holds the project's thesis, goals, topics, decisions and open questions. When updates are allowed, a short AI step after each answer adds, changes or removes single entries. The chat shows what changed. Often nothing needs to change, and the chat says that too. Open the manifest from the same dock to edit it yourself.
+    The manifest holds your project's thesis, goals, topics, decisions and open questions. Click {ui:Manifest} to read or edit it.
 
-    These suggestions come from a local language model and can be wrong. Small models make more mistakes.
+    With {ui:Allow Agent to Edit/Expand Project Manifest} on, the model may update it after an answer. The chat shows what changed.
 
 - id: core.brainstorm.overview
   title: Brainstorming
@@ -135,40 +120,28 @@
   feature_id: dock.research
   tutorial_ids: [core.walkthrough.methodology_brainstorm]
   body: |
-    With **Methods guidance** on, Brainstorm helps you work out *how* to investigate a question. It uses a library of research-methods books, not only what the model remembers.
-
-    ## What happens when you send a question
-
-    1. The model names the kind of research help you need and plans a few searches about method.
-    2. Papyrus searches the books in your **methodology profile**.
-    3. If **Project evidence** is on, Papyrus also searches this project's sources.
-    4. The model writes an answer from the passages it was given.
-    5. Papyrus checks the citations and lists the passages under the answer.
-
-    This normally takes two model calls. Without a graphics card, an answer can take a few minutes.
+    With {ui:Methods guidance} on, Brainstorm helps you work out *how* to investigate a question. It answers from a library of research-methods books.
 
     ## The controls above the chat
 
-    - **Methods guidance**: on or off. It is on when the profile has at least one usable book.
-    - **Profile list**: the profile for this conversation only.
-    - **Library**: open the Methodology Library, use the profile for this project, or make it the default for every project.
-    - **Project evidence**: also use this project's sources. In *RAG + Creative Expansion* mode it is always on.
+    - {ui:Methods guidance}: on or off.
+    - **Profile list:** which set of books to use in this conversation.
+    - {ui:Library}: opens the Methodology Library, or sets the profile for this project or for all projects.
+    - {ui:Project evidence}: also use this project's sources. In *RAG + Creative Expansion* mode it is always on.
 
-    *Strict Document Evidence Only* mode uses your documents alone, so methods guidance is off there.
+    In *Strict Document Evidence Only* mode, methods guidance is off.
 
     ## Two kinds of citation
 
-    - **[M1], [M2]** … come from the methods books. They support advice about how to do research.
-    - **[P1], [P2]** … come from your project's sources. They support facts about your subject.
+    - **[M1], [M2]** come from the methods books. They support advice about how to do research.
+    - **[P1], [P2]** come from your project's sources. They support facts about your subject.
 
-    A methods book is never treated as evidence about your subject.
+    ## What to check
 
-    ## What it cannot do
+    - Papyrus checks that a cited passage exists and that quoted words are in it. It does **not** check that the advice is right or fits your question. Open the passage and judge.
+    - If the books say nothing useful, the answer gives general advice without citations.
 
-    - Papyrus checks that a cited passage exists and that quoted words are in it. It does **not** check that the advice is right or that the passage really supports the sentence. Open the passage and judge.
-    - It cannot see how the model reasoned. "Given to the model but not cited" means only that the passage was in the request.
-    - If the books say nothing useful, the answer should say so and give general advice without citations.
-    - Small models sometimes misread a passage or give thin advice.
+    Each answer takes two steps of the model. Without a graphics card, that can take a few minutes.
 
 - id: core.methodology.profiles
   title: Methodology profiles
@@ -182,23 +155,23 @@
   feature_id: dock.research
   tutorial_ids: [core.walkthrough.methodology_profile]
   body: |
-    A profile is a named set of methods books, with your own instructions. You might keep one for history and another for nursing research.
+    A profile is a set of methods books with your own instructions, for example one for history and one for nursing research.
 
-    Open **Library → Open Methodology Library… → Profiles**.
+    Open {ui:Library} → {ui:Open Methodology Library…} → {ui:Profiles}.
 
-    - **New…**, **Duplicate** and **Delete…** manage profiles. Deleting a profile leaves its books in the library.
-    - **Your guidance** is sent to the model with each question, for example "I work with oral histories; explain how to handle memory and reliability".
-    - **Use** switches a book on or off in this profile only.
-    - **Priority** decides which books come first when passages are about equally relevant.
-    - **Take out** removes a book from this profile. It stays in the library and in other profiles.
+    - {ui:New…}, {ui:Duplicate} and {ui:Delete…} manage profiles. Deleting one leaves its books in the library.
+    - {ui:Your guidance} is sent to the model with each question, for example "I work with oral histories".
+    - {ui:Use} switches a book on or off in this profile.
+    - {ui:Priority} decides which books come first when passages fit equally well.
+    - {ui:Take out} removes a book from this profile only.
 
     ## Which profile is used
 
-    1. The one picked above the chat, for this conversation.
-    2. Otherwise the project's profile (**Use for this project**).
-    3. Otherwise the default (**Make default**).
+    1. The one you picked above the chat, for this conversation.
+    2. Otherwise the project's profile ({ui:Use for this project}).
+    3. Otherwise the default ({ui:Make default}).
 
-    *General Academic Research* comes with Papyrus. It cannot be renamed or deleted, but you can change its books, or duplicate it.
+    *General Academic Research* comes with Papyrus. You can change its books or duplicate it, but not rename or delete it.
 
 - id: core.methodology.citations
   title: Checking an answer's sources
@@ -210,159 +183,52 @@
   related_topics: [core.methodology.overview, core.methodology.documents]
   feature_id: dock.research
   body: |
-    Click a citation such as **[M1]** in the answer, or open **Sources** below it.
+    Click a citation such as **[M1]** in the answer, or open {ui:Sources} below it.
 
-    Each source shows the title, authors, section, page when the file has pages, licence and the exact passage. **Read in Papyrus** opens the book at that passage and highlights it. You can keep reading from there.
+    Each source shows its title, authors, page, license and the exact passage. {ui:Read in Papyrus} opens the book there.
 
-    - **Cited in the answer**: passages the answer refers to.
-    - **Given to the model but not cited**: passages that were in the request but not referred to.
+    - **Cited in the answer:** passages the answer refers to.
+    - **Given to the model but not cited:** passages the model had but did not refer to.
 
     ## Warnings you may see
 
-    - **Citations were removed**: the model used an id Papyrus never supplied. It is replaced by *[unverified]*.
-    - **Quoted words were not found**: the quotation is not in the passage it cites. Treat it as the model's own wording.
-    - **Nothing found for…**: the books have no good match for that part of your question.
-    - **Keyword search only**: meaning search was not available for this answer.
-
-    Sources stay with the conversation. If a book was replaced, the citation opens the older copy and says so.
+    - **Citations were removed:** the model cited something it was never given. The citation is replaced by *[unverified]*.
+    - **Quoted words were not found:** the quotation is not in the passage. Treat it as the model's own wording.
+    - **Nothing found for…:** the books have no good match for that part of your question.
+    - **Keyword search only:** search by meaning was not available for this answer.
 
 - id: core.methodology.documents
   title: Adding methods books
   summary: Add PDF, EPUB, Word, HTML or text files to the Methodology Library and keep them searchable.
   category: Methods and AI Assistance
   subcategory: Brainstorming and methods
-  level: advanced
-  keywords: [import, library, ocr, scanned, embedding, meaning search, licence, textbook]
+  level: beginner
+  keywords: [import, library, ocr, scanned, embedding, meaning search, license, licence, textbook]
   related_topics: [core.methodology.overview, core.methodology.profiles, core.ocr.required]
   capabilities: [methodology.meaning]
   feature_id: dock.research
   body: |
-    Open **Library → Open Methodology Library… → Documents → Add documents…**. Papyrus keeps its own copy, so you can move or delete your original. The library is shared by all your projects and kept apart from their sources.
+    Open {ui:Library} → {ui:Open Methodology Library…} → {ui:Documents} → {ui:Add documents…}
+
+    All your projects share this library. Papyrus keeps its own copy of each book, so you can move or delete the original.
 
     ## If a file cannot be used
 
-    - **Password-protected or copy-protected files** are refused. Import an unlocked copy.
-    - **Scanned PDFs** are kept but cannot be searched yet. Select one and choose **Recognise text (OCR)**. This needs Tesseract, which AI Setup can install.
-    - **The same file twice** is stored once. You are told it is already there.
-    - **Damaged files** are refused and nothing is kept.
+    - **Password-protected or copy-protected:** import an unlocked copy.
+    - **Scanned:** select it and choose {ui:Recognize text (OCR)}. This needs Tesseract.
+    - **Damaged:** it is refused.
 
-    ## Keyword search and meaning search
+    ## Search by meaning
 
-    Books can be searched by keyword straight away. **Prepare meaning search** also finds passages that use different words. It needs an embedding model from AI Setup, runs in the background and can be stopped; finished parts are kept. The three included books took about 6.5 minutes on a laptop without a graphics card.
+    Books can be searched by word at once. {ui:Prepare meaning search} also finds passages that use other words. It needs an embedding model and runs in the background.
 
-    ## Replacing, indexing again and removing
+    ## Replace or remove
 
-    - **Replace file…** swaps in a new edition. Older answers still open the edition they cited.
-    - **Index again** rebuilds the search index.
-    - **Remove…** deletes the library's copy. Older answers keep the quoted passage but can no longer open it.
+    - {ui:Replace file…} swaps in a new edition. Older answers still open the edition they cited.
+    - {ui:Index again} rebuilds the search index.
+    - {ui:Remove…} deletes the library's copy. Older answers keep the quoted passage.
 
-    ## Included books and licences
-
-    Papyrus includes text-only copies of three openly licensed books. Images were removed. Authors, licences and changes are listed under **Licences & attribution**. For books you add, you are responsible for having the right to use them.
-
-- id: core.analysis.overview
-  title: Analysis mode
-  summary: Turn a source into a map of claims, reasons and quotes with a chosen template.
-  category: Methods and AI Assistance
-  subcategory: Analysis
-  level: advanced
-  keywords: [analysis, argument map, template, analyse document, analyze, graph]
-  related_topics: [core.analysis.templates, core.analysis.intelligence_graphs]
-  capabilities: [ai.analysis]
-  release: analysis_mode
-  feature_id: dock.analysis
-  body: |
-    Open {ui:Research Assistant} → **Analysis**.
-
-    1. Choose a source and an {ui:Analysis Mode:}
-    2. If you like, write a question under {ui:Research Focus:}
-    3. Click {ui:Run Analysis}.
-
-    Results appear section by section. {ui:Review & Synthesize} shows saved results, a combined outline, and a comparison of two sources. {ui:Send to Workspace} puts the result on the board.
-
-    Connections suggested by the model stay marked as unreviewed until you check them. A result marked *Partial analysis* has quotes but too few established connections.
-
-- id: core.analysis.templates
-  title: Analysis templates
-  summary: What the built-in templates look for, and how to make your own.
-  category: Methods and AI Assistance
-  subcategory: Analysis
-  level: advanced
-  keywords: [template, contract, argument map, methodology tracker, custom mode, modes builder]
-  related_topics: [core.analysis.overview, core.analysis.intelligence_graphs, core.prompt_editor.overview]
-  replaces: [core.analysis.custom_templates]
-  release: analysis_mode
-  feature_id: analysis.template_selector
-  body: |
-    - **Argument Map:** claims, reasons and quotes, for papers and essays.
-    - **Methodology Tracker:** steps, findings and limits of a study.
-    - **Relationship / Network Tracker:** people, organisations and events.
-
-    {ui:Edit Contracts} opens the builder. Choose the kinds of cards and connections, and describe what you want to find. The preview says whether they fit together; Save stays off until they do.
-
-    <!-- more -->
-    **Required intelligence** decides which processing steps run first and which results must exist. *All selected types* needs every ticked type; *Any selected type* needs one. *In each selected source* checks every source separately.
-
-    A template from another computer can name card types of a plugin you do not have. They are marked *Unavailable*. Install the plugin, or untick and replace them.
-
-    The number of quotes per section and in total limits how much goes to the model. Quotations are always taken from the source word for word.
-
-- id: core.analysis.intelligence_graphs
-  title: Grounded Intelligence and Analysis Graphs
-  summary: Run fast artifact-first analysis, understand graph quality, and inspect exact source evidence.
-  category: Methods and AI Assistance
-  subcategory: Analysis
-  level: advanced
-  keywords: [argument map, intelligence, analysis graph, exact quote, quality contract, repair, cache, custom mode]
-  related_topics: [core.analysis.overview, core.analysis.templates, core.workspace.overview]
-  capabilities: [ai.analysis]
-  release: analysis_mode
-  feature_id: analysis.run_button
-  body: |
-    Papyrus builds a source-backed baseline before model synthesis. Classifier roles describe individual passages: a passage labelled reasoning or counterclaim does not, by itself, establish which other passage it supports or contradicts.
-
-    ## Run an analysis
-
-    1. Open Research → Analysis and select a mode and sources.
-    2. Enter a specific topic to narrow the analysis. Current focus filtering matches topical words in passage text and can include one hop of a reviewed semantic connection with scoped evidence. Headings and retrieval scores cannot make an unrelated passage eligible. This conservative filter can miss paraphrases and does not yet implement Boolean research expressions.
-    3. Choose a detail profile. Counts are targets when relevant material exists, not quotas the application fills with invented connections.
-    4. Run Analysis. An empty focused result means the selected evidence did not meet the focus filter; broaden or reword the topic if appropriate.
-
-    ## Partial results and suggestions
-
-    A baseline can contain useful quotations and propositions without enough established connections. The card marks this **Partial analysis** and separates semantic links from source/grouping links. A source quotation link identifies provenance; it does not establish support. Requested coverage thresholds are not lowered to make a sparse source pass.
-
-    The optional model pass may propose up to three label/statement changes and twelve relations over existing node IDs. A relation needs supplied evidence aliases, valid endpoint types and a specific explanation. New connections remain **unreviewed suggestions**, even when they pass those checks. Typed references and lexical overlap do not prove semantic correctness. Review suggested connections in the workspace before relying on them.
-
-    Model patches preserve IDs, canonical quotations, existing links and reviewed edits. Invalid changes are rejected. One authorized repair can be attempted; an empty, deliberate abstention does not trigger another call. If a source changes while the model runs, stale nodes are removed and the analysis needs refreshing. A failed model proposal falls back to current grounded material with diagnostics, not an invented hierarchy.
-
-    ## Evidence provenance and workspace import
-
-    Evidence text comes from the canonical artifact, not a model-authored quotation. References retain artifact IDs and locators. Both workspace import paths normalize inverse relation directions: A supported by B becomes B supports A. Suggested versus reviewed relation state is retained. Workspace copies are independently editable.
-
-    ## Caching and current limitations
-
-    Unchanged runs use a scoped cache. Changes to source intelligence, prompts, contracts, focus, model or detail invalidate affected results. Older cached graphs with heuristic support links are invalidated by the analysis contract update.
-
-    Template projection compilation, complete custom-mode prerequisites, exact serialized provider context budgets and real small-model quality/latency qualification remain Phase 8 work. Current patches do not automatically reclassify a claim as support or contradiction for a tracked proposition. Existing prompts remain editable in Prompt Editor; versioned v5 analysis prompts describe the new bounded patch contract.
-
-
-    ## Compiled templates and readiness
-
-    Built-in, saved, plugin and runtime contracts now use one live-registry compiler. Template selections replace the default vocabulary. Numeric/Boolean bounds and registered endpoint/renderer compatibility are checked; impossible node limits fail rather than being silently enlarged. Run and cache lookup use the same resolved contract, source scope and prerequisite groups. Caller-supplied internal budgets or cache hashes cannot replace this resolved state.
-
-    The analysis picker reports invalid saved modes while keeping valid modes available. Contract/readiness checks and dispatch run in a worker. Required processing adapts to source category through the shared processing planner, then current artifacts are checked before inference. Explicit empty preparation does not trigger a hidden full ingestion. Older artifact-type lists retain their documented any-across-selection compatibility behavior; new contracts can specify all/any and per-source requirements.
-
-    This checkpoint supports canonical argument-unit projection and an independent user-focus root. Valid registered types without a source projection remain unmapped; the compiler does not create method-step/person/timeline nodes or infer stance merely because a template requests them. Exact serialized context budgets, semantic projection providers and live-model recovery/quality acceptance remain Phase 8 work.
-
-
-    ## Model context and source integrity
-
-    New graph analyses send complete evidence groups: each displayed model node travels with all of its selected quotation references. Oversized groups are omitted whole; source quotations and aliases are not cut to fit. The result card shows how many groups reached the model. Material omitted from the model request remains in the current local baseline. Only nodes and quotation aliases actually supplied in that attempt can authorize model suggestions. Synthesis and repair have separate receipts.
-
-    Prompt Trace shows the final request and the artifact IDs actually supplied. System/Query v6 and Repair v4 remain editable in Prompt Editor. Source text containing braces or placeholder-shaped expressions is passed as source data and preserved through saving.
-
-    Packing currently uses a conservative text estimate with system/schema/output reserves, not exact provider token accounting. Very small contexts may not fit the fixed instructions at all and will be refused. Exact provider limits, live failure recovery and local-model quality qualification remain under development. Existing saved workflows using inline context retain their compatibility behavior.
+    Three openly licensed books are included, as text without images. {ui:Licenses & attribution} lists their authors and licenses.
 
 - id: core.prompt_trace.overview
   title: Seeing what was sent to a model
@@ -370,7 +236,7 @@
   category: Methods and AI Assistance
   subcategory: Prompts
   level: advanced
-  keywords: [prompt trace, system prompt, debug, transparency, what was sent, context, log]
+  keywords: [prompt trace, system prompt, transparency, what was sent, context, log]
   related_topics: [core.prompt_editor.overview, core.chat.overview, core.llm.overview]
   body: |
     Answers have a small button with the tooltip {ui:View prompt trace}. It shows the instructions, the passages from your sources and the model's own reply.
@@ -385,8 +251,8 @@
   category: Methods and AI Assistance
   subcategory: Prompts
   level: advanced
-  keywords: [prompt editor, system prompt, instructions, customise, tone, language, format]
-  related_topics: [core.prompt_trace.overview, core.blueprint.overview]
+  keywords: [prompt editor, system prompt, instructions, customize, customise, tone, language, format]
+  related_topics: [core.prompt_trace.overview]
   body: |
     1. Open {icon:settings} **Settings** → {ui:LLM Controls} and click {ui:Open the Prompt Editor}.
     2. Choose a prompt on the left. They are grouped by the feature that uses them.
@@ -394,47 +260,12 @@
 
     {ui:Restore Default} brings the original back.
 
-    Keep words in curly brackets, such as `{user_input}`: Papyrus fills them in. Some features expect an answer in a fixed form, so leave the lines that describe the form as they are.
-
-- id: core.workflow.custom_tools
-  title: Running a custom tool
-  summary: Start a saved blueprint with one click.
-  category: Methods and AI Assistance
-  subcategory: Custom tools
-  level: beginner
-  keywords: [custom tool, run tool, blueprint, saved tool, automation]
-  related_topics: [core.blueprint.overview]
-  release: blueprint_tools
-  capabilities: [ai.custom_tools]
-  feature_id: dock.research
-  body: |
-    1. Open {ui:Research Assistant} → {ui:Custom Tools}.
-    2. Choose a tool. Its description appears below.
-    3. Fill in the fields, if there are any, and click {ui:Run Tool}.
-
-    If something it needs is not installed, the button is grey and says what. The refresh button beside the list shows tools you just saved.
-
-    To change or delete a tool, open it in the [Blueprint Editor](topic:core.blueprint.overview).
-
-- id: core.research_agent.overview
-  title: The Research Agent
-  summary: Works on a larger question in several steps and shows each one.
-  category: Methods and AI Assistance
-  subcategory: Research Agent
-  level: advanced
-  keywords: [agent, autonomous, plan, multi-step, research task]
-  related_topics: [core.chat.overview, core.brainstorm.overview]
-  capabilities: [ai.research_agent]
-  release: research_agent
-  feature_id: dock.research
-  body: |
-    Open {ui:Research Assistant} → **Research Agent** and describe a goal with a clear result, for example "compare what these authors say about regulation, in three paragraphs".
-
-    The agent makes a plan, works through it and shows what it finds. Read the plan first; you can change it before it goes on. It uses a chat model for every step, so it takes longer and can go wrong in more places than chat.
+    - Keep words in curly brackets, such as `{user_input}`. Papyrus fills them in.
+    - Keep the lines that describe the form of the answer. Some features need it.
 
 - id: core.workspace.ai_tools
   title: AI tools on the board
-  summary: 'Three optional tools that send board cards to your local language model: Draft Outline, Find Weakpoints and Suggest Groups. You review every result.'
+  summary: Three optional tools that use a chat model on your board.
   category: Methods and AI Assistance
   subcategory: Workspace tools
   level: beginner
@@ -443,31 +274,22 @@
   capabilities: [ai.workspace_tools]
   feature_id: dock.workspace
   body: |
-    The **{icon:ai}** button on the Workspace toolbar lists three tools. They are the only Workspace tools that use a **generative language model**: everything else on the board (badges, Board Health, Find Evidence, outlines from sections) is worked out on your computer without one.
+    {icon:ai} on the Workspace toolbar has three tools (Beta). They need a chat model, and read only the cards: their text, type, evidence counts and connections.
 
-    - The model is your local **Main Answer** model from **AI Setup**; nothing leaves your computer. If no model is set up, the menu says so.
-    - The model sees the cards' text, type, role, evidence counts and connections, using short ids (n1, n2…). It sees nothing else from your project.
-    - Every result opens in a window marked *Generated by a local language model*. Models make mistakes: check each point against the cards.
-    - The prompts are editable in the **Prompt Editor** (Workspace Outline, Workspace Weakpoints, AI Group Worker, Workspace Group Query).
+    Check each result against your cards. The model can be wrong.
 
-    ## {icon:note} Draft Outline
+    ## Draft Outline
 
-    Uses the selected cards, or the whole board when nothing is selected. Returns a short Markdown outline (at most 6 sections of 5 points) that uses only ideas on the board. Each point ends with the titles of the cards it rests on, and a **Gaps** section names claims with no supporting card. **Copy** puts it on the clipboard. The board is not changed.
+    Makes a short outline from the selected cards, or from the whole board. Each point names the cards it rests on, and **Gaps** lists claims without support. {ui:Copy} copies it.
 
-    ## {icon:search} Find Weakpoints
+    ## Find Weakpoints
 
-    Uses the selected cards, or the whole board. Returns at most 6 specific weak spots, most serious first, each with its kind (unsupported claim, only one source, counterargument not answered, question not answered, too vague to check, missing connection, claims contradict), one sentence on why, and one next step. **Focus cards** selects the cards involved. The board is not changed. For a check that uses no AI, see **{icon:health} Health** (*Research checks*).
+    Lists up to 6 weak spots in the selected cards or the whole board, each with a next step. {ui:Focus cards} selects the cards it is about.
 
-    ## {icon:folder_open} Suggest Groups
+    {ui:Board health} does a similar check without a model.
 
-    Select at least two cards first. The model **suggests** 2–5 themes; nothing is added yet. In the review window:
+    ## Suggest Groups
 
-    1. Untick any group you don't want, and edit a label if you like.
-    2. **Focus cards** shows which cards a group holds.
-    3. **Apply approved groups** adds a label card above each approved group, linked to its cards with **Part Of**, as one undo step. **Dismiss** closes the window and changes nothing.
-
-    Label cards made this way are marked as AI-generated and unverified.
-
-    ## If a result looks wrong
-
-    If the model's answer is not in the expected form, it is shown as plain text instead. A saved custom version of these blueprints in the Blueprint Editor replaces the built-in one.
+    1. Select at least two cards. The model suggests 2 to 5 themes.
+    2. Untick what you do not want, and change the names if you like.
+    3. {ui:Apply approved groups} adds a label card for each group and connects its cards to it. {ui:Dismiss} changes nothing.

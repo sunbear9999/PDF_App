@@ -7,6 +7,7 @@ from typing import Dict, List, Optional
 
 from core.engine.action_model import ActionStep, AIActionBlueprint
 from core.engine.workflow_model import WorkflowEdge, WorkflowGraph, WorkflowNode
+from core.registries import local_features
 
 
 # GUI output components — plugins can extend this dict to add custom output widgets.
@@ -75,13 +76,9 @@ GUI_COMPONENTS: Dict[str, dict] = {
         "ui_target": "floating",
         "description": "Show document search results in a browse-and-jump dialog.",
     },
-    "workflow.ui.bias_metrics": {
-        "label": "Bias Metrics",
-        "ui_format": "bias_metrics",
-        "ui_target": "custom_tools_tab",
-        "description": "Render bias assessment metrics as a scored card.",
-    },
 }
+
+GUI_COMPONENTS.update(local_features.call("output_components", default={}))
 
 
 # Step type → canonical node type ID. Plugins can extend this to add new step types.
@@ -109,17 +106,13 @@ STEP_TYPE_TO_NODE_TYPE: Dict[str, str] = {
     "PYTHON_SCRIPT": "workflow.python_script",
     "USER_INPUT": "workflow.user_input",
     "DATABASE_WRITE": "workflow.database_write",
-    "ANALYSIS_CONTRACT": "workflow.analysis_contract",
-    "DOCUMENT_CHUNK": "workflow.document_chunk",
-    "ANALYSIS_COMPACT": "workflow.analysis_compact",
-    "ANALYSIS_FINALIZE": "workflow.analysis_finalize",
-    "ANALYSIS_SEND_TO_WORKSPACE": "workflow.analysis_send_to_workspace",
     "GRAPH_VALIDATOR": "workflow.graph_validator",
     "ONTOLOGY_UPSERT": "workflow.ontology_upsert",
     "DISPATCH_EVENT": "workflow.dispatch_event",
     "AWAIT_EVENT": "workflow.await_event",
     "LIBRARY_REF": "workflow.library_ref",
 }
+STEP_TYPE_TO_NODE_TYPE.update(local_features.call("step_node_types", default={}))
 
 NODE_TYPE_TO_STEP_TYPE: Dict[str, str] = {value: key for key, value in STEP_TYPE_TO_NODE_TYPE.items()}
 

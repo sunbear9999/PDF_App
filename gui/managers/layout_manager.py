@@ -55,7 +55,7 @@ class LayoutManager:
                 for dock in self.window.findChildren(QDockWidget):
                     closable = dock.objectName() != "DocExplorerDock"
                     dock_manager.configure_dock(dock, closable=closable)
-            QTimer.singleShot(250, self._finish_restore)
+            QTimer.singleShot(250, self.window, self._finish_restore)
         except Exception as e:
             self._finish_restore()
             print(f"Error applying layout state: {e}")

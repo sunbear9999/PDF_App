@@ -5,13 +5,9 @@ from PySide6.QtGui import QCursor, QAction
 from gui.managers.dialog_manager import exec_as_modal, get_for_widget
 
 from gui.docks.unified_research.components.context_filter_dialog import ContextFilterDialog
-from gui.docks.unified_research.tabs.blueprint_editor_tab import BlueprintEditorTab
-from gui.docks.unified_research.tabs.custom_tools_tab import CustomToolsTab
 from .tabs.chat_tab import ChatTab
-from .tabs.research_agent_tab import ResearchAgentTab
 from .tabs.brainstorm_tab import BrainstormTab
 from .tabs.search_tab import SearchTab
-from .tabs.analysis_tab import AnalysisTab
 from gui.components.process_monitor import ProcessMonitorWidget
 from gui.components.flow_layout import FlowLayout
 from gui.utils.layout_helpers import make_shrinkable
@@ -22,10 +18,12 @@ from gui.docks.unified_research.components.history_renderer import ChatHistoryRe
 from core.events.domains.document_events import DocumentEvent, DocumentEventPayload
 from core.events.domains.workspace_events import WorkspaceEvent, WorkspaceEventPayload
 from core.events.domains.project_events import ProjectEvent
+from core.registries import local_features
 from gui.utils.document_helpers import active_pdf_paths, prune_doc_names
 from gui.icons import resolve, split_symbol, with_icon
 
-TAB_CHAT, TAB_AGENT, TAB_ANALYSIS, TAB_TOOLS, TAB_EDITOR = 0, 1, 4, 5, 6       # positions in the sidebar and the stack
+# Help and tutorials name a tab by its number, so a number never changes or moves to another tab.
+TAB_CHAT, TAB_BRAINSTORM, TAB_SEARCH = 0, 2, 3
 
 # Indexing is the Intelligence "Embeddings" stage (run at import, from Intelligence, or from
 # an "Index now" notice): this dock only reports coverage, it never indexes.
@@ -88,26 +86,11 @@ class UnifiedResearchDock(QDockWidget):
             and isinstance(payload, dict)
             and payload.get("stage") == "embeddings"
         ):
-            QTimer.singleShot(0, self.check_index_status)
+            QTimer.singleShot(0, self, self.check_index_status)
 
     def _on_active_model_changed(self, event, payload):
         if hasattr(self, "lbl_model_default"):
             self.lbl_model_default.setText(f"Model: {self.app_context.get_active_ai_model() or 'Not set'}")
-
-    def _open_bias_lab(self):
-        from gui.docks.unified_research.components.bias_detector_dialog import BiasDetectorDialog
-        dm = get_for_widget(self)
-        if dm:
-            dm.show(
-                BiasDetectorDialog,
-                key="bias_lab",
-                singleton=True,
-                factory=lambda: BiasDetectorDialog(
-                    self.app_context,
-                    self.theme,
-                    self
-                ),
-            )
 
     def _on_pdf_switched_event(self, event: DocumentEvent, payload: DocumentEventPayload):
         if event == DocumentEvent.PDF_SWITCHED:
@@ -158,10 +141,10 @@ class UnifiedResearchDock(QDockWidget):
         self.nav_group = QButtonGroup(self)
         self.nav_group.setExclusive(True)
 
-        nav_items = [("chat", "Chat"), ("compass", "Research Agent"), ("idea", "Brainstorm"), ("search", "Search"),
-                     ("chart", "Analysis"), ("toolbox", "Custom Tools"), ("tools", "Blueprint Editor")]
+        nav_items = [(TAB_CHAT, "chat", "Chat"), (TAB_BRAINSTORM, "idea", "Brainstorm"), (TAB_SEARCH, "search", "Search"),
+                     *local_features.call("research_nav", package=local_features.GUI, default=[])]
 
-        for index, (name, label) in enumerate(nav_items):
+        for index, name, label in sorted(nav_items):
             btn = with_icon(QPushButton(), name)
             btn.setToolTip(label)
             btn.setAccessibleName(label)
@@ -211,9 +194,9 @@ class UnifiedResearchDock(QDockWidget):
         self.btn_brief.clicked.connect(self._open_project_brief)
         row2.addWidget(self.btn_brief)
 
-        self.btn_bias = with_icon(QPushButton("Bias Lab"), "balance")
-        self.btn_bias.clicked.connect(self._open_bias_lab)
-        row2.addWidget(self.btn_bias)
+        self.local_buttons = local_features.call("research_buttons", self, package=local_features.GUI, default=[])
+        for button in self.local_buttons:
+            row2.addWidget(button)
 
         self.btn_filter = with_icon(QPushButton("Filter Context"), "settings")
         self.btn_filter.clicked.connect(self._open_filter_dialog)
@@ -224,14 +207,11 @@ class UnifiedResearchDock(QDockWidget):
 
         self.stacked_widget = CurrentPageStack()
         self.tab_chat = ChatTab(self.app_context, parent=self)
-        self.tab_agent = ResearchAgentTab(self.app_context, parent=self)
         self.tab_plan = BrainstormTab(self.app_context, parent=self)
         self.tab_search = SearchTab(self.app_context, parent=self)
-        self.tab_analysis = AnalysisTab(self.app_context, parent=self)
-        self.tab_custom = CustomToolsTab(self.app_context, parent=self)
-        self.tab_editor = BlueprintEditorTab(self.app_context, parent=self)
-
-        for tab in [self.tab_chat, self.tab_agent, self.tab_plan, self.tab_search, self.tab_analysis, self.tab_custom, self.tab_editor]:
+        self.tabs = {TAB_CHAT: self.tab_chat, TAB_BRAINSTORM: self.tab_plan, TAB_SEARCH: self.tab_search,
+                     **local_features.call("research_tabs", self, package=local_features.GUI, default={})}
+        for _index, tab in sorted(self.tabs.items()):
             self.stacked_widget.addWidget(tab)
         core_layout.addWidget(self.stacked_widget)
 
@@ -245,19 +225,14 @@ class UnifiedResearchDock(QDockWidget):
         if btn is None or btn.isHidden():
             return
         btn.setChecked(True)
-        self.stacked_widget.setCurrentIndex(index)
+        self.stacked_widget.setCurrentWidget(self.tabs[index])
 
     def _apply_release(self) -> None:
-        """Leave out what this version does not offer; saved analyses keep their tab, to be read."""
-        from core.registries import release_availability as release
-        blueprints = release.is_available(release.BLUEPRINT_TOOLS)
-        self.btn_bias.setVisible(release.is_available(release.BIAS_LAB))
-        shown = {TAB_TOOLS: blueprints, TAB_EDITOR: blueprints,
-                 TAB_AGENT: release.is_available(release.RESEARCH_AGENT),
-                 TAB_ANALYSIS: release.is_available(release.ANALYSIS_MODE) or self.tab_analysis.has_saved_results()}
+        """Leave out the tabs this version does not offer."""
+        shown = local_features.call("research_tabs_shown", self, package=local_features.GUI, default={})
         for index, visible in shown.items():
             self.nav_group.button(index).setVisible(visible)
-            if not visible and self.stacked_widget.currentIndex() == index:
+            if not visible and self.stacked_widget.currentWidget() is self.tabs[index]:
                 self.select_tab(TAB_CHAT)
 
     def _open_ai_setup(self) -> None:
@@ -335,8 +310,7 @@ class UnifiedResearchDock(QDockWidget):
             try:
                 # Switch away if currently showing this tab
                 if self.stacked_widget.currentWidget() is widget:
-                    self.stacked_widget.setCurrentIndex(0)
-                    self.nav_group.button(0).setChecked(True)
+                    self.select_tab(TAB_CHAT)
                 self.nav_group.removeButton(btn)
                 sidebar_layout.removeWidget(btn)
                 btn.setVisible(False)
@@ -381,7 +355,7 @@ class UnifiedResearchDock(QDockWidget):
         self.check_index_status()
         self.load_tab_history(self.tab_chat, "chat_dock")
         self.load_tab_history(self.tab_plan, "brainstorm_dock")
-        self.load_tab_history(self.tab_custom, "custom_tools_tab")
+        local_features.call("research_history", self, package=local_features.GUI)
 
     # --- THE UNIVERSAL "SEND TO" MENU ATTACHER ---
     def attach_send_to_menu(self, text_browser_widget):
@@ -397,15 +371,15 @@ class UnifiedResearchDock(QDockWidget):
             send_menu = QMenu("Send to Tab...", menu)
 
             chat_action = with_icon(QAction("Chat", menu), "chat")
-            chat_action.triggered.connect(lambda: self.route_text_to_tab(selected_text, 0))
+            chat_action.triggered.connect(lambda: self.route_text_to_tab(selected_text, TAB_CHAT))
             send_menu.addAction(chat_action)
 
             plan_action = with_icon(QAction("Plan", menu), "idea")
-            plan_action.triggered.connect(lambda: self.route_text_to_tab(selected_text, 2))
+            plan_action.triggered.connect(lambda: self.route_text_to_tab(selected_text, TAB_BRAINSTORM))
             send_menu.addAction(plan_action)
 
             search_action = with_icon(QAction("Search", menu), "search")
-            search_action.triggered.connect(lambda: self.route_text_to_tab(selected_text, 3))
+            search_action.triggered.connect(lambda: self.route_text_to_tab(selected_text, TAB_SEARCH))
             send_menu.addAction(search_action)
 
             menu.addMenu(send_menu)
@@ -414,9 +388,8 @@ class UnifiedResearchDock(QDockWidget):
         menu.exec_(widget.mapToGlobal(pos))
 
     def route_text_to_tab(self, text, tab_idx):
-        self.nav_group.button(tab_idx).setChecked(True)
-        self.stacked_widget.setCurrentIndex(tab_idx)
-        target = self.stacked_widget.widget(tab_idx)
+        self.select_tab(tab_idx)
+        target = self.tabs[tab_idx]
         if hasattr(target, 'inject_text'): target.inject_text(text)
 
     def update_theme(self, theme):
@@ -431,17 +404,13 @@ class UnifiedResearchDock(QDockWidget):
         self.lbl_model_default.setStyleSheet(f"color: {theme.get('text_main', '#fff')};")
         self.btn_default_models.setStyleSheet(widget_style)
         self.btn_brief.setStyleSheet(widget_style)
-        self.btn_bias.setStyleSheet(widget_style)
+        for button in self.local_buttons:
+            button.setStyleSheet(widget_style)
         self.btn_filter.setStyleSheet(widget_style)
 
         # Pass theme safely to child tabs
-        if hasattr(self, 'tab_chat'): self.tab_chat.update_theme(theme)
-        if hasattr(self, 'tab_agent'): self.tab_agent.update_theme(theme)
-        if hasattr(self, 'tab_plan'): self.tab_plan.update_theme(theme)
-        if hasattr(self, 'tab_search'): self.tab_search.update_theme(theme)
-        if hasattr(self, 'tab_analysis'): self.tab_analysis.update_theme(theme)
-        if hasattr(self, 'tab_editor'): self.tab_editor.update_theme(theme)
-        if hasattr(self, 'tab_custom'): self.tab_custom.update_theme(theme)
+        for tab in self.tabs.values():
+            tab.update_theme(theme)
         for widget in getattr(self, "_plugin_tab_widgets", []):
             plugin_id = widget.property("papyrus_plugin_id")
             if plugin_id:
@@ -453,7 +422,7 @@ class UnifiedResearchDock(QDockWidget):
         self.check_index_status()
 
         # Loop over the existing chat widgets and update their colors without destroying history
-        for tab in [self.tab_chat, self.tab_agent, self.tab_plan, self.tab_custom]:
+        for tab in self.tabs.values():
             if hasattr(tab, 'chat_layout'):
                 for i in range(tab.chat_layout.count()):
                     widget = tab.chat_layout.itemAt(i).widget()

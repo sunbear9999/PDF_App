@@ -2,478 +2,512 @@
 # Check your changes: pytest -q tests/services/help
 
 - id: core.intelligence.field.artifact_type
-  title: 'Artifact field: artifact type'
-  summary: The structural kind assigned by the producer.
+  title: Kind of result
+  summary: What kind of result this is, for example a name, a date, a citation or a passage.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: artifact type']
+  keywords: [artifact type, field, review]
   feature_id: core.intelligence.field.artifact_type
   body: |
-    The structural kind assigned by the producer. It determines valid fields and source anchoring. It is read-only here; change a role or entity category rather than converting a source sentence into a table or entity.
+    It cannot be changed here.
 
 - id: core.intelligence.field.exact_text
-  title: 'Artifact field: exact text'
-  summary: The recorded source passage, preserving the evidence text.
+  title: Text in the source
+  summary: The words exactly as they stand in the source.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: exact text']
+  keywords: [exact text, field, review]
   feature_id: core.intelligence.field.exact_text
   body: |
-    The recorded source passage, preserving the evidence text. Source passages are read-only. Authored note content may be edited; classification does not rewrite the source quote.
+    They cannot be changed, except in your own notes.
 
 - id: core.intelligence.field.normalized_text
-  title: 'Artifact field: normalized text'
-  summary: A derived search/date representation maintained by processing.
+  title: Simplified text
+  summary: A simplified form of the text that Papyrus uses for searching.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: normalized text']
+  keywords: [normalized text, field, review]
   feature_id: core.intelligence.field.normalized_text
   body: |
-    A derived search/date representation maintained by processing. Change a date interpretation through its typed field; do not edit this cache directly.
+    It cannot be changed. To correct a date, change the date field.
 
 - id: core.intelligence.field.normalized_key
-  title: 'Artifact field: normalized key'
-  summary: The internal normalization/resolution key.
+  title: Matching key
+  summary: A simplified form of the name that Papyrus uses to match spellings.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: normalized key']
+  keywords: [normalized key, field, review]
   feature_id: core.intelligence.field.normalized_key
   body: |
-    The internal normalization/resolution key. It is derived and read-only; use display names and explicit identity operations.
+    It cannot be changed. To rename something, change its display name.
 
 - id: core.intelligence.field.confidence
-  title: 'Artifact field: confidence'
-  summary: A score from the recorded method, or an explicit human assessment after review.
+  title: Confidence
+  summary: How sure the method was, from 0 to 1.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: confidence']
+  keywords: [confidence, field, review]
   feature_id: core.intelligence.field.confidence
   body: |
-    A score from the recorded method, or an explicit human assessment after review. Scores from different models/rules are not interchangeable calibrated probabilities. Leave confidence unknown when there is no meaningful estimate. The editor accepts 0–1 or unknown; legacy scores remain unchanged unless explicitly replaced.
+    It is a hint for what to check first, not a probability. Values from different methods cannot be compared. Leave it empty if you do not know.
 
 - id: core.intelligence.field.class_label
-  title: 'Artifact field: class label'
-  summary: A sentence/transcript argument role.
+  title: Role of the sentence
+  summary: What the sentence does in the argument.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: class label']
+  keywords: [class label, field, review]
   feature_id: core.intelligence.field.class_label
   body: |
-    A sentence/transcript argument role. Claim states a proposition; methodology describes an approach; reasoning explains why a proposition follows; evidence supplies observed facts, statistics or support; counterclaim explicitly contests a proposition; limitation restricts its scope. Unknown is an intentional abstention and may represent background/nonargument prose. Labels help retrieval and analysis but do not prove a semantic support relation.
+    - **Claim:** states something that can be argued
+    - **Evidence:** gives facts, numbers or support
+    - **Reasoning:** explains why something follows
+    - **Methodology:** describes how something was done
+    - **Counterclaim:** objects to a claim
+    - **Limitation:** says where something does not hold
+    - **Unknown:** none of these, or unclear
+
+    A word such as "however" does not make a sentence a counterclaim. Judge by what it says.
 
 - id: core.intelligence.field.argument_role
-  title: 'Artifact field: argument role'
-  summary: 'The role of a derived argument unit: claim, methodology, reasoning, evidence, counterclaim, limitation or unknown.'
+  title: Argument role
+  summary: What the passage does in the argument.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: argument role']
+  keywords: [argument role, field, review]
   feature_id: core.intelligence.field.argument_role
   body: |
-    The role of a derived argument unit: claim, methodology, reasoning, evidence, counterclaim, limitation or unknown. Correct the role based on the actual passage. A transition such as however does not by itself make a counterclaim. Reject a unit that should not be an argument unit.
+    - **Claim:** states something that can be argued
+    - **Evidence:** gives facts, numbers or support
+    - **Reasoning:** explains why something follows
+    - **Methodology:** describes how something was done
+    - **Counterclaim:** objects to a claim
+    - **Limitation:** says where something does not hold
+    - **Unknown:** none of these, or unclear
+
+    A word such as "however" does not make a sentence a counterclaim. Judge by what it says.
 
 - id: core.intelligence.field.entity_type
-  title: 'Artifact field: entity type'
-  summary: 'An entity category: PERSON is a human; ORG is an organization; LOCATION is a place; CONCEPT is an idea or system such as ranked choice voting; WORK is a publication; EVENT is a happening; METHOD is a procedure; DATASET is a named data collection; METRIC is a measure; PRODUCT is an item or service; LAW is an authority.'
+  title: Type of name
+  summary: What the name stands for.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: entity type']
+  keywords: [entity type, field, review]
   feature_id: core.intelligence.field.entity_type
   body: |
-    An entity category: PERSON is a human; ORG is an organization; LOCATION is a place; CONCEPT is an idea or system such as ranked choice voting; WORK is a publication; EVENT is a happening; METHOD is a procedure; DATASET is a named data collection; METRIC is a measure; PRODUCT is an item or service; LAW is an authority. Similar names do not automatically prove identity. Merge/split decisions are explicit.
+    - **PERSON:** a human
+    - **ORG:** an organization
+    - **LOCATION:** a place
+    - **CONCEPT:** an idea or system, such as ranked choice voting
+    - **WORK:** a publication
+    - **EVENT:** something that happened
+    - **METHOD:** a procedure
+    - **DATASET:** a named collection of data
+    - **METRIC:** a measure
+    - **PRODUCT:** an item or service
+    - **LAW:** a law, treaty or court decision
 
 - id: core.intelligence.field.canonical_label
-  title: 'Artifact field: canonical label'
-  summary: The human-readable display name of a canonical entity.
+  title: Display name
+  summary: The name shown in lists.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: canonical label']
+  keywords: [canonical label, field, review]
   feature_id: core.intelligence.field.canonical_label
   body: |
-    The human-readable display name of a canonical entity. Renaming does not rewrite source occurrences or silently merge identities.
+    Changing it does not change the text of your sources, and does not merge names.
 
 - id: core.intelligence.field.tags
-  title: 'Artifact field: tags'
-  summary: Your text labels for organizing and filtering artifacts.
+  title: Tags
+  summary: Your own labels for finding results again.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: tags']
+  keywords: [tags, field, review]
   feature_id: core.intelligence.field.tags
   body: |
-    Your text labels for organizing and filtering artifacts. Tags are reusable by typed retrieval. They are distinct from model-generated argument roles and entity categories.
+    The Tags filter above the list uses them.
 
 - id: core.intelligence.field.normalized_date
-  title: 'Artifact field: normalized date'
-  summary: A validated interpretation in YYYY, YYYY-MM or YYYY-MM-DD form.
+  title: Date
+  summary: The date as Papyrus understood it.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: normalized date']
+  keywords: [normalized date, field, review]
   feature_id: core.intelligence.field.normalized_date
   body: |
-    A validated interpretation in YYYY, YYYY-MM or YYYY-MM-DD form. Partial dates preserve their precision. Impossible dates are rejected; uncertainty can be retained as alternatives.
+    Write it as 1887, 1887-06 or 1887-06-15. Give only as much as the source says.
 
 - id: core.intelligence.field.precision
-  title: 'Artifact field: precision'
-  summary: 'How specific the date interpretation is: year, month, day, range or unresolved.'
+  title: Precision of the date
+  summary: Whether the date is a year, a month, a day, a range or unresolved.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: precision']
+  keywords: [precision, field, review]
   feature_id: core.intelligence.field.precision
   body: |
-    How specific the date interpretation is: year, month, day, range or unresolved. Year/month/day must agree with the interpreted date.
+    It must agree with the date.
 
 - id: core.intelligence.field.certainty
-  title: 'Artifact field: certainty'
-  summary: Confirmed, likely, ambiguous or unknown is a temporal interpretation assessment, separate from a model confidence score.
+  title: Certainty of the date
+  summary: 'How sure the date is: confirmed, likely, ambiguous or unknown.'
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: certainty']
+  keywords: [certainty, field, review]
   feature_id: core.intelligence.field.certainty
   body: |
-    Confirmed, likely, ambiguous or unknown is a temporal interpretation assessment, separate from a model confidence score.
+    You decide this. It is separate from the confidence of the method.
 
 - id: core.intelligence.field.timeline_eligible
-  title: 'Artifact field: timeline eligible'
-  summary: Whether this date belongs in the default timeline.
+  title: Show in the timeline
+  summary: Whether this date appears in the timeline.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: timeline eligible']
+  keywords: [timeline eligible, field, review]
   feature_id: core.intelligence.field.timeline_eligible
   body: |
-    Whether this date belongs in the default timeline. Citation/bibliography, copyright, publication metadata and identifier dates generally remain excluded. A year mentioned for an event may be included. Turning this on requires a date interpretation.
+    Dates of cited works, copyright lines and publication dates are normally left out. A result needs a date before you can turn this on.
 
 - id: core.intelligence.field.interpretations
-  title: 'Artifact field: interpretations'
-  summary: Alternative date interpretations as text values.
+  title: Other possible dates
+  summary: Other ways to read the date.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: interpretations']
+  keywords: [interpretations, field, review]
   feature_id: core.intelligence.field.interpretations
   body: |
-    Alternative date interpretations as text values. Preserve unresolved ambiguity instead of inventing a single certain date.
+    Use this when the source leaves it open.
 
 - id: core.intelligence.field.bibliography_match
-  title: 'Artifact field: bibliography match'
-  summary: The active bibliography authority assigned to an in-text reference.
+  title: Bibliography entry
+  summary: The work this citation refers to.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: bibliography match']
+  keywords: [bibliography match, field, review]
   feature_id: core.intelligence.field.bibliography_match
   body: |
-    The active bibliography authority assigned to an in-text reference. Choose an entry from the same source. Search by title/author/reference text and press Enter to find entries beyond the first page. Unmatched is an explicit valid decision. Reassignment is recorded and can be undone.
+    Type part of the title or author and press Enter to search. Choose *Unmatched* if none fits.
 
 - id: core.intelligence.field.review_state
-  title: 'Artifact field: review state'
-  summary: Unreviewed is machine output awaiting review; verified confirms it; corrected records a human change; rejected excludes it from current retrieval; superseded marks replaced data.
+  title: Review state
+  summary: What you decided about this result.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: review state']
+  keywords: [review state, field, review]
   feature_id: core.intelligence.field.review_state
   body: |
-    Unreviewed is machine output awaiting review; verified confirms it; corrected records a human change; rejected excludes it from current retrieval; superseded marks replaced data. Use explicit Verify/Reject/Save commands, not a free-text status editor.
+    - **Unreviewed:** not checked yet
+    - **Verified:** you confirmed it
+    - **Corrected:** you changed it
+    - **Rejected:** hidden from lists and searches
+    - **Superseded:** replaced by a newer result
+
+    Change it with Verify, Reject and Save.
 
 - id: core.intelligence.field.status
-  title: 'Artifact field: status'
-  summary: A processing lifecycle field such as complete, stale, archived or superseded.
+  title: Processing state
+  summary: Whether the result is up to date.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: status']
+  keywords: [status, field, review]
   feature_id: core.intelligence.field.status
   body: |
-    A processing lifecycle field such as complete, stale, archived or superseded. It is managed by processing; review actions do not falsely mark a failed/stale stage complete.
+    *Stale* means that the source should be processed again.
 
 - id: core.intelligence.field.metadata
-  title: 'Artifact field: metadata'
-  summary: Recorded extraction/context information.
+  title: More details
+  summary: Other information recorded with this result.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: metadata']
+  keywords: [metadata, field, review]
   feature_id: core.intelligence.field.metadata
   body: |
-    Recorded extraction/context information. Only explicitly defined semantic fields are editable. Scores, offsets, coverage diagnostics, producer identity and derivation data remain read-only. Plugin-specific meanings can be documented through the Help Registry.
+    Only the fields under *Your review* can be changed.
 
 - id: core.intelligence.field.locator
-  title: 'Artifact field: locator'
-  summary: 'The recorded source coordinates: PDF page/block/character span, media time/segment, or another adapter location.'
+  title: Place in the source
+  summary: 'Where the passage is: page and position, or time in a recording.'
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: locator']
+  keywords: [locator, field, review]
   feature_id: core.intelligence.field.locator
   body: |
-    The recorded source coordinates: PDF page/block/character span, media time/segment, or another adapter location. Jump to source resolves this anchor off-thread and reports exact/repaired/coarse precision. Confirm the current location is wrong before repairing coordinates.
+    If Jump to source leads to the wrong place, use *Repair source location…* in the More menu.
 
 - id: core.intelligence.field.source_path
-  title: 'Artifact field: source path'
-  summary: The registered source path, read-only in ordinary review.
+  title: File
+  summary: The file this result comes from.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: source path']
+  keywords: [source path, field, review]
   feature_id: core.intelligence.field.source_path
   body: |
-    The registered source path, read-only in ordinary review. It is not a filename search hint; navigation resolves the source identity and recorded anchor.
+    It cannot be changed here.
 
 - id: core.intelligence.field.source_type
-  title: 'Artifact field: source type'
-  summary: The registered format/adapter of the source.
+  title: File type
+  summary: The type of file this result comes from.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: source type']
+  keywords: [source type, field, review]
   feature_id: core.intelligence.field.source_type
   body: |
-    The registered format/adapter of the source. It is read-only and determines the valid navigation coordinates.
+    It cannot be changed.
 
 - id: core.intelligence.field.section_path
-  title: 'Artifact field: section path'
-  summary: The recorded section hierarchy.
+  title: Section
+  summary: The headings above this passage.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: section path']
+  keywords: [section path, field, review]
   feature_id: core.intelligence.field.section_path
   body: |
-    The recorded section hierarchy. It provides context and retrieval coverage, and is derived from source structure.
+    They come from the structure of the source.
 
 - id: core.intelligence.field.source_id
-  title: 'Artifact field: source id'
-  summary: The stable project identity of the source; it is not a display name.
+  title: Source ID
+  summary: The number Papyrus uses for the source.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: source id']
+  keywords: [source id, field, review]
   feature_id: core.intelligence.field.source_id
   body: |
-    The stable project identity of the source; it is not a display name. Read-only and preserved for source-safe navigation.
+    It stays the same if you rename or move the file.
 
 - id: core.intelligence.field.artifact_id
-  title: 'Artifact field: artifact id'
-  summary: The stable identity of this artifact, shared by RAG, notes, graphs and plugins.
+  title: Result ID
+  summary: The number Papyrus uses for this result.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: artifact id']
+  keywords: [artifact id, field, review]
   feature_id: core.intelligence.field.artifact_id
   body: |
-    The stable identity of this artifact, shared by RAG, notes, graphs and plugins. It is read-only and remains stable across human revisions.
+    It cannot be changed.
 
 - id: core.intelligence.field.revision
-  title: 'Artifact field: revision'
-  summary: The current audit revision.
+  title: Version
+  summary: How often this result has been changed.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: revision']
+  keywords: [revision, field, review]
   feature_id: core.intelligence.field.revision
   body: |
-    The current audit revision. Saves and undo create history; stale editors cannot overwrite a newer revision.
+    *History* shows earlier versions.
 
 - id: core.intelligence.field.created_at
-  title: 'Artifact field: created at'
-  summary: The recorded creation time.
+  title: Found on
+  summary: When Papyrus found this result, or when you added it.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: created at']
+  keywords: [created at, field, review]
   feature_id: core.intelligence.field.created_at
   body: |
-    The recorded creation time. It is managed by the backend and does not describe an event mentioned in the document.
+    It is not a date from the source.
 
 - id: core.intelligence.field.updated_at
-  title: 'Artifact field: updated at'
-  summary: The time the current projection last changed.
+  title: Last changed
+  summary: When this result last changed.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: updated at']
+  keywords: [updated at, field, review]
   feature_id: core.intelligence.field.updated_at
   body: |
-    The time the current projection last changed. It supports cursor invalidation and audit history, not event timelines.
+    It is not a date from the source.
 
 - id: core.intelligence.field.method
-  title: 'Artifact field: method'
-  summary: The actual producer, version, backend and model/fallback that created the artifact.
+  title: Method
+  summary: 'How this result was made: by rules, by a model, or by you.'
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: method']
+  keywords: [method, field, review]
   feature_id: core.intelligence.field.method
   body: |
-    The actual producer, version, backend and model/fallback that created the artifact. Built-in deterministic rules may use no model; review does not rewrite this identity.
+    Your corrections do not change it.
 
 - id: core.intelligence.field.model_name
-  title: 'Artifact field: model name'
-  summary: The actual recorded model, none for model-free work, or unknown when the originating model was not recorded.
+  title: Model
+  summary: The model that made this result.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: model name']
+  keywords: [model name, field, review]
   feature_id: core.intelligence.field.model_name
   body: |
-    The actual recorded model, none for model-free work, or unknown when the originating learned/generative model was not recorded unambiguously. Unknown is not evidence that no model was used. An assistant note uses its originating trace, never the currently selected model. Installing a classifier or changing models does not rewrite old provenance. This field is immutable in ordinary review.
+    *None* means that no model was used. *Unknown* means that it was not recorded.
 
 - id: core.intelligence.field.extractor_name
-  title: 'Artifact field: extractor name'
-  summary: The method that extracted this record.
+  title: Found by
+  summary: The step that found this result.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: extractor name']
+  keywords: [extractor name, field, review]
   feature_id: core.intelligence.field.extractor_name
   body: |
-    The method that extracted this record. It is producer-owned and read-only.
+    It cannot be changed.
 
 - id: core.intelligence.field.extractor_version
-  title: 'Artifact field: extractor version'
-  summary: The recorded extraction method version, used for processing freshness.
+  title: Version of the step
+  summary: The version of the step that found this result.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: extractor version']
+  keywords: [extractor version, field, review]
   feature_id: core.intelligence.field.extractor_version
   body: |
-    The recorded extraction method version, used for processing freshness. It is read-only.
+    It cannot be changed.
 
 - id: core.intelligence.field.page
-  title: 'Artifact field: page'
-  summary: The recorded page coordinate used by the source adapter.
+  title: Page
+  summary: The page of the file, counted from its first page.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: page']
+  keywords: [page, field, review]
   feature_id: core.intelligence.field.page
   body: |
-    The recorded page coordinate used by the source adapter. Jump to source verifies it against the stored span; repair only after checking the original passage.
+    It can differ from the printed page number.
 
 - id: core.intelligence.field.page_num
-  title: 'Artifact field: page num'
-  summary: The recorded page coordinate; it is source-adapter data and not a timeline date.
+  title: Page
+  summary: The page of the file, counted from its first page.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: page num']
+  keywords: [page num, field, review]
   feature_id: core.intelligence.field.page_num
   body: |
-    The recorded page coordinate; it is source-adapter data and not a timeline date.
+    It can differ from the printed page number.
 
 - id: core.intelligence.field.char_start
-  title: 'Artifact field: char start'
-  summary: The recorded beginning of a source span, usually relative to raw block text.
+  title: Start in the text
+  summary: Where the passage starts in its paragraph.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: char start']
+  keywords: [char start, field, review]
   feature_id: core.intelligence.field.char_start
   body: |
-    The recorded beginning of a source span, usually relative to raw block text. It is not an offset into reformatted display text.
+    It cannot be changed here.
 
 - id: core.intelligence.field.char_end
-  title: 'Artifact field: char end'
-  summary: The recorded end of a source span.
+  title: End in the text
+  summary: Where the passage ends in its paragraph.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: char end']
+  keywords: [char end, field, review]
   feature_id: core.intelligence.field.char_end
   body: |
-    The recorded end of a source span. It must not precede its start.
+    It cannot be changed here.
 
 - id: core.intelligence.field.start
-  title: 'Artifact field: start'
-  summary: The beginning coordinate/time of a source occurrence, interpreted by its adapter.
+  title: Start
+  summary: Where the passage starts.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: start']
+  keywords: [start, field, review]
   feature_id: core.intelligence.field.start
   body: |
-    The beginning coordinate/time of a source occurrence, interpreted by its adapter. Media values are seconds; block spans retain their coordinate basis.
+    In recordings, this is the time in seconds.
 
 - id: core.intelligence.field.end
-  title: 'Artifact field: end'
-  summary: The ending coordinate/time of a source occurrence.
+  title: End
+  summary: Where the passage ends.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: end']
+  keywords: [end, field, review]
   feature_id: core.intelligence.field.end
   body: |
-    The ending coordinate/time of a source occurrence. It must not precede its start.
+    In recordings, this is the time in seconds.
 
 - id: core.intelligence.field.producer
-  title: 'Artifact field: producer'
-  summary: The immutable producer identity, including method kind, backend, model/version and fallback reason.
+  title: Made by
+  summary: The rules or model that made this result, with its version.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [artifact, intelligence, review, 'artifact field: producer']
+  keywords: [producer, field, review]
   feature_id: core.intelligence.field.producer
   body: |
-    The immutable producer identity, including method kind, backend, model/version and fallback reason. Corrections are separately recorded as human review history.
+    Your corrections are kept separately in *History*.
 
 - id: core.intelligence.field.event_summary
   title: Event summary
-  summary: Typed event interpretation field.
+  summary: What happened, in your own words.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [timeline, events, Boolean, AND, OR, NOT, word window, proximity, personal exclusions, saved filters]
+  keywords: [event summary, field, review]
   related_topics: [core.intelligence.events]
   feature_id: core.intelligence.field.event_summary
   body: |
-    A human-authored description of an event candidate. It is stored separately from the verbatim source quotation; editing it never rewrites evidence. Maximum 4000 characters.
+    The quoted passage stays as it is. Up to 4,000 characters.
 
 - id: core.intelligence.field.event_date_end
-  title: Event interval end
-  summary: Typed event interpretation field.
+  title: End of the event
+  summary: The last day, month or year of the event. Optional.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [timeline, events, Boolean, AND, OR, NOT, word window, proximity, personal exclusions, saved filters]
+  keywords: [event date end, field, review]
   related_topics: [core.intelligence.events]
   feature_id: core.intelligence.field.event_date_end
   body: |
-    An optional inclusive end using YYYY, YYYY-MM or YYYY-MM-DD. Year/month ends occupy the full final calendar interval. The end must not precede the interpreted start. Blank means the start date’s own precision interval.
+    Write it as 1887, 1887-06 or 1887-06-15. It cannot be before the start.
 
 - id: core.intelligence.field.event_decision
-  title: Event candidate decision
-  summary: Typed event interpretation field.
+  title: Event decision
+  summary: Whether this is an event for your timeline.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [timeline, events, Boolean, AND, OR, NOT, word window, proximity, personal exclusions, saved filters]
+  keywords: [event decision, field, review]
   related_topics: [core.intelligence.events]
   feature_id: core.intelligence.field.event_decision
   body: |
-    Candidate means an observation awaiting event review. Accepted is your explicit interpretation of an event and can override automated exclusion. Dismissed excludes it from default timelines while retaining source evidence/history. This is separate from Verify date, which reviews the date observation.
+    - **Candidate:** not decided yet
+    - **Accepted:** an event, even if Papyrus had left its date out
+    - **Dismissed:** not shown in the timeline
 
 - id: core.intelligence.field.participant_roles
-  title: Event participant roles
-  summary: Typed event interpretation field.
+  title: Roles in the event
+  summary: What each name in the sentence has to do with the event.
   category: Finding and Connecting Evidence
   subcategory: Fields
   browsable: false
-  keywords: [timeline, events, Boolean, AND, OR, NOT, word window, proximity, personal exclusions, saved filters]
+  keywords: [participant roles, field, review]
   related_topics: [core.intelligence.events]
   feature_id: core.intelligence.field.participant_roles
   body: |
-    Assign co-mentioned, participant, organizer, subject, location or witness to entities already recorded in this source sentence/segment. Co-mentioned is the default observation and claims no semantic relationship. Other roles are your explicit interpretation, not model inference. Same-event Boolean filters use assigned roles only on accepted events; unavailable/dense mappings cannot prove absence.
+    Choose participant, organizer, subject, location or witness. *Co-mentioned* means only that the name is in the same sentence.

@@ -140,13 +140,16 @@ class WorkflowPanel(QWidget):
         except Exception:
             pass
 
+    def _on_plugins_changed(self, _plugin_id: str) -> None:
+        self._populate_blueprints()
+
     def _connect_signals(self) -> None:
         try:
             bus = self.app_context.bus
             if hasattr(bus, "plugin_loaded"):
-                bus.plugin_loaded.connect(lambda *_: self._populate_blueprints())
+                bus.plugin_loaded.connect(self._on_plugins_changed)
             if hasattr(bus, "plugin_unloaded"):
-                bus.plugin_unloaded.connect(lambda *_: self._populate_blueprints())
+                bus.plugin_unloaded.connect(self._on_plugins_changed)
         except Exception:
             pass
 

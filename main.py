@@ -8,6 +8,8 @@ from core.utils import app_paths
 
 WORKER_FLAG = "--run-pdf-worker"
 SELF_CHECK_FLAG = "--self-check"
+EDIT_HELP_FLAG = "--edit-help"          # a tool in the source folder; not part of the packaged app
+DELETED_QT_OBJECT = ("wrapped C/C++ object", "Internal C++ object")     # how PySide words it
 WINDOWS_APP_ID = "Papyrus.ResearchAssistant"
 
 
@@ -53,10 +55,10 @@ def global_exception_handler(exc_type, exc_value, exc_traceback):
     if issubclass(exc_type, KeyboardInterrupt):
         sys.__excepthook__(exc_type, exc_value, exc_traceback)
         return
-    if issubclass(exc_type, RuntimeError) and "wrapped C/C++ object" in str(exc_value):
-        print(f"[Error] Ignored access to a deleted Qt object: {exc_value}")
-        return
     text = "".join(traceback.format_exception(exc_type, exc_value, exc_traceback))
+    if issubclass(exc_type, RuntimeError) and any(words in str(exc_value) for words in DELETED_QT_OBJECT):
+        print(f"[Error] Something still called a window that was already closed. Ignored, but it should be fixed:\n{text}", file=sys.stderr)
+        return
     print(f"\n--- UNHANDLED EXCEPTION ---\n{text}", file=sys.stderr)
     path = _write_crash_log(text)
     from PySide6.QtWidgets import QApplication
@@ -76,12 +78,24 @@ def _windows_identity() -> None:
         print(f"[Startup] Could not set the taskbar identity: {exc}")
 
 
+def project_to_open(arguments: list) -> str:
+    """The project file Papyrus was started with (a double-click in a file manager), as a full path, or ""."""
+    for argument in arguments:
+        if argument.lower().endswith(".pdfproj"):
+            if argument.lower().startswith("file:"):
+                from PySide6.QtCore import QUrl
+                argument = QUrl(argument).toLocalFile()
+            return os.path.abspath(argument)
+    return ""
+
+
 def run_app() -> int:
     from PySide6.QtCore import QSettings, Qt
     from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import QApplication
     from core.version import __version__
 
+    project = project_to_open(sys.argv[1:])     # before the folder changes: the path may be relative
     if app_paths.is_frozen():               # so file dialogs do not open in the program folder
         os.chdir(os.path.expanduser("~"))
     os.environ["QTWEBENGINE_DICTIONARIES_PATH"] = app_paths.resource("qtwebengine_dictionaries")
@@ -103,9 +117,22 @@ def run_app() -> int:
     from core.papyrus_core import PapyrusCore
     from gui.main_window import MainWindow
     core = PapyrusCore(app_paths.user_data_dir())
-    window = MainWindow(core)
+    window = MainWindow(core, project)
     window.show()
     return app.exec()
+
+
+def edit_help(arguments: list) -> int:
+    import importlib
+    if app_paths.is_frozen():
+        print("The help editor only runs from the source folder.", file=sys.stderr)
+        return 1
+    try:                                # by name, so that the build does not follow it
+        editor = importlib.import_module("tools.help_editor")
+    except ModuleNotFoundError:
+        print("The help editor is not in this copy of the source (tools/help_editor).", file=sys.stderr)
+        return 1
+    return editor.run(arguments)
 
 
 def main() -> int:
@@ -127,7 +154,7 @@ def main() -> int:
         return run_self_check(*arguments[1:3])
     sys.excepthook = global_exception_handler
     try:
-        return run_app()
+        return edit_help(arguments[1:]) if arguments[:1] == [EDIT_HELP_FLAG] else run_app()
     except Exception:
         text = traceback.format_exc()
         print(text, file=sys.stderr)

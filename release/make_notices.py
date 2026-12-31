@@ -22,10 +22,10 @@ from packaging.requirements import Requirement
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUTPUT = os.path.join(ROOT, "THIRD_PARTY_NOTICES.txt")
-BUILD_TOOLS = {"pyinstaller", "pyinstaller-hooks-contrib"}
+BUILD_TOOLS = {"pyinstaller", "pyinstaller-hooks-contrib", "duckdb"}
 # In the bundle although no requirement names them: build machinery and the packages it adds.
 ALLOWED_EXTRA = {"pyinstaller", "pyinstaller-hooks-contrib", "pip", "setuptools", "wheel", "packaging", "altgraph"}
-FORBIDDEN = {"pymupdf-layout": "its licence allows non-commercial use only", "pyarmor": "obfuscated builds conflict with the AGPL"}
+FORBIDDEN = {"pymupdf-layout": "its license allows non-commercial use only", "pyarmor": "obfuscated builds conflict with the AGPL"}
 LICENCE_FILE = re.compile(r"(licen[sc]e|copying|notice)", re.I)
 TEXTS = {"pyside6": ("LGPL-3", "GPL-3"), "pyside6-essentials": ("LGPL-3", "GPL-3"), "pyside6-addons": ("LGPL-3", "GPL-3"),
          "shiboken6": ("LGPL-3", "GPL-3"), "tokenizers": ("Apache-2.0",), "flatbuffers": ("Apache-2.0",)}
@@ -35,7 +35,7 @@ Not Python packages
 -------------------
 Qt 6 (through PySide6): LGPL-3.0. Papyrus uses the unmodified Qt libraries as separate files in its
   program folder, so you can replace them with your own build. Source: https://download.qt.io/
-Qt WebEngine: contains Chromium (BSD and other licences). Credits: https://doc.qt.io/qt-6/qtwebengine-licensing.html
+Qt WebEngine: contains Chromium (BSD and other licenses). Credits: https://doc.qt.io/qt-6/qtwebengine-licensing.html
 FFmpeg: LGPL-2.1 or later in Qt Multimedia; the copy in PyAV also holds x264 and x265, which makes it
   GPL-2.0 or later. Source: https://ffmpeg.org/, https://www.videolan.org/developers/x264.html, https://x265.org/
 Quill 2.0.2, unchanged: BSD-3-Clause. It contains parchment, quill-delta, lodash, eventemitter3 and fast-diff.
@@ -44,7 +44,7 @@ Inter font for the program window: SIL Open Font License 1.1.
 English spelling dictionary: from the Chromium project, made from SCOWL by Kevin Atkinson.
 English dictionary: Open English WordNet 2026, CC BY 4.0, derived from Princeton WordNet; converted for Papyrus.
 Journal and retraction data: OpenAlex, DOAJ and Retraction Watch (Crossref), each CC0 1.0; selections made for Papyrus.
-Methodology books: Creative Commons licences and changes are listed in assets/methodology/NOTICE.txt
+Methodology books: Creative Commons licenses and changes are listed in assets/methodology/NOTICE.txt
 The full texts follow after the Python packages.
 """
 # Shown in full: heading -> file in the repository.
@@ -138,7 +138,7 @@ def write(path: str = OUTPUT) -> Dict[str, metadata.Distribution]:
     packages = installed_closure(requirement_names())
     unknown = [name for name, dist in packages.items() if not licence_name(dist) and not licence_texts(name, dist)]
     if unknown:
-        raise SystemExit("No licence information for: " + ", ".join(sorted(unknown)))
+        raise SystemExit("No license information for: " + ", ".join(sorted(unknown)))
     numbers: Dict[str, int] = {}
     lines = ["Third-party software in Papyrus", "===============================", "",
              "Papyrus itself is free software under the GNU Affero General Public License 3.0 (see LICENSE).", "",
@@ -199,4 +199,4 @@ def check_bundle(modules: Iterable[str]) -> None:
 
 if __name__ == "__main__":
     count = len(write(os.devnull if "--check" in sys.argv else OUTPUT))
-    print(f"{count} packages, every one with licence information")
+    print(f"{count} packages, every one with license information")

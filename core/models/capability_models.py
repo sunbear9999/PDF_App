@@ -62,10 +62,16 @@ class RequirementState:
     enabled: bool = True        # switched on for this app or project
     running: bool = False
     missing: Tuple[Missing, ...] = ()
+    detail: str = ""            # by name: "Ollama with the embedding model Nomic Embed Text"
 
     @property
     def met(self) -> bool:
         return not self.missing
+
+    @property
+    def by_name(self) -> str:
+        """The programs and models meant, or the label when there is no name to give."""
+        return self.detail or self.label
 
 
 @dataclass(frozen=True)

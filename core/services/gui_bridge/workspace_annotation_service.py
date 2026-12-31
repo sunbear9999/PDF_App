@@ -3,7 +3,6 @@ from __future__ import annotations
 import os
 import re
 
-from PySide6.QtCore import QTimer
 
 from core.models.workspace_models import NodeModel
 from core.models.intelligence_models import ArtifactRecord
@@ -73,14 +72,10 @@ class WorkspaceAnnotationService:
         if getattr(node, "highlight_id", None) and getattr(node, "page_num", None) is not None:
             if getattr(node, "pdf_path", None) and self.bus:
                 self.bus.document_action_requested.emit(
-                    DocumentIntent.OPEN,
-                    DocumentPayload(path=node.pdf_path, source_id=getattr(node, "source_id", None), source_type="pdf"),
+                    DocumentIntent.JUMP_TO_LOCATION,
+                    DocumentPayload(path=node.pdf_path, source_id=getattr(node, "source_id", None),
+                                    page_num=node.page_num, annot_id=annot_id),
                 )
-            if hasattr(main_win, "viewer") and hasattr(main_win.viewer, "jump_to_annotation"):
-                QTimer.singleShot(75, lambda: main_win.viewer.jump_to_annotation(node.page_num, annot_id))
-                return
-            if hasattr(main_win, "viewer"):
-                QTimer.singleShot(75, lambda: main_win.viewer.jump_to_page(node.page_num))
                 return
 
         if quote and hasattr(main_win, "viewer") and hasattr(main_win.viewer, "jump_to_source"):
@@ -191,6 +186,7 @@ class WorkspaceAnnotationService:
                 "page_num": annotation.get("page_num"),
                 "highlight_id": node_id,
                 "source_id": source_id,
+                "canonical_source_id": source_id or "",
                 "suggested_entity_types": suggested_types,
                 **({"artifact_ref": reference, "primary_evidence_id": reference["artifact_id"]} if reference else {}),
             },

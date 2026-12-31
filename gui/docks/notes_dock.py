@@ -9,19 +9,18 @@ from gui.components.dialogs.tag_manager_dialog import TagAssignmentDialog
 from gui.managers.dialog_manager import exec_as_modal, get_for_widget
 from gui.components.flow_layout import FlowLayout
 from core.events.event_bus import EventBus
-from core.events.domains.document_events import AnnotationIntent, AnnotationPayload, DocumentEvent, DocumentEventPayload, DocumentIntent, DocumentPayload
+from core.events.domains.document_events import DocumentEvent, DocumentEventPayload, DocumentIntent, DocumentPayload
 from core.events.domains.metadata_events import NotesEvent, NotesEventPayload, NotesIntent, NotesPayload
 from gui.icons import icon, with_icon
 
 NOTE_PREVIEW_CHARS = 3000
 
 
-
-
 class NoteBubble(QFrame):
     def __init__(self, tab, data_dict):
         super().__init__(tab if isinstance(tab, QWidget) else None)
         self.tab = tab
+        self.row = data_dict
         self.pdf_path = data_dict["pdf_path"]
         self.page_num = data_dict["page_num"]
         self.annot_id = data_dict["annot_id"]
@@ -170,8 +169,8 @@ class NoteBubble(QFrame):
                 if viewer and hasattr(viewer, "jump_to_video"):
                     viewer.jump_to_video(source_id=source.id if source else None, path=self.pdf_path, timestamp=self.page_num or 0)
             else:
-                self.tab.bus.document_action_requested.emit(DocumentIntent.OPEN, DocumentPayload(path=self.pdf_path))
-                self.tab.bus.annotation_action_requested.emit(AnnotationIntent.JUMP_TO_PAGE, AnnotationPayload(page_num=self.page_num))
+                self.tab.bus.document_action_requested.emit(DocumentIntent.JUMP_TO_LOCATION, DocumentPayload(
+                    path=self.pdf_path, page_num=self.page_num, annot_id=self.annot_id))
         super().mousePressEvent(event)
 
     def _fmt_time(self, seconds):
@@ -179,6 +178,9 @@ class NoteBubble(QFrame):
         return f"{seconds // 60:02d}:{seconds % 60:02d}"
 
     def contextMenuEvent(self, event):
+        self.open_menu(event.globalPos())
+
+    def open_menu(self, place):
         menu = QMenu(self)
         ctx = getattr(self.tab, '_ctx', None)
         tm = getattr(ctx, 'theme_manager', None) if ctx else None
@@ -186,6 +188,8 @@ class NoteBubble(QFrame):
             theme = tm.get_theme()
             menu.setStyleSheet(f"QMenu {{ background-color: {theme['bg_panel']}; color: {theme['text_main']}; border: 1px solid {theme['border']}; padding: 5px; font-weight: bold; }} QMenu::item:selected {{ background-color: {theme['accent']}; color: #ffffff; }}")
 
+        from gui.components.note_to_workspace import add_menu_item
+        add_menu_item(menu, ctx, [self.row], self.tab.collection.status.setText)
         tag_action = with_icon(menu.addAction("Manage Tags"), "tag")
         tag_action.triggered.connect(self.manage_tags)
         from gui.components.todo_add_points import add_note_action
@@ -195,17 +199,11 @@ class NoteBubble(QFrame):
             from core.engine.dock_mounts import NOTES_CONTEXT_MENU_ANNOTATION
             from gui.components.dock_action_mixin import inject_dock_actions_into_menu
             inject_dock_actions_into_menu(
-                menu,
-                NOTES_CONTEXT_MENU_ANNOTATION,
-                dock_id="notes_dock",
-                zone="context_menu:annotation",
-                app_context=ctx,
-                source_path=self.pdf_path,
-                extra={"annot_id": self.annot_id, "page_num": self.page_num},
-            )
+                menu, NOTES_CONTEXT_MENU_ANNOTATION, dock_id="notes_dock", zone="context_menu:annotation",
+                app_context=ctx, source_path=self.pdf_path, extra={"annot_id": self.annot_id, "page_num": self.page_num})
         except Exception:
             pass
-        menu.exec(event.globalPos())
+        menu.exec(place)
 
     def manage_tags(self):
         dlg = TagAssignmentDialog(self.annot_id, "node", self)
@@ -244,7 +242,7 @@ class NotesTab(QWidget):
         self.bus.source_switched.connect(self._source_changed)
         self.bus.intelligence_state_changed.connect(self._handle_intelligence_event)
         self.destroyed.connect(self._on_destroyed)
-        QTimer.singleShot(0, self._safe_refresh_notes)
+        QTimer.singleShot(0, self, self._safe_refresh_notes)
 
     def _safe_refresh_notes(self):
         try:
@@ -333,6 +331,8 @@ class NotesTab(QWidget):
         self.collection.pager.register_actions('intelligence.notes', 'toolbar:notes')
         self.collection.pager.requested.connect(self._load_page)
         self.collection.selected.connect(self._select_note)
+        self.collection.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.collection.view.customContextMenuRequested.connect(self._list_menu)
         annot_layout.addWidget(self.collection, 1)
         self.scroll_area = QScrollArea(self)
         self.scroll_area.setWidgetResizable(True)
@@ -388,7 +388,7 @@ class NotesTab(QWidget):
     def showEvent(self, event):
         super().showEvent(event)
         if self._notes_dirty:
-            QTimer.singleShot(0, self._safe_refresh_notes)
+            QTimer.singleShot(0, self, self._safe_refresh_notes)
 
     def _load_page(self):
         viewer = getattr(self._ctx, 'viewer', None)
@@ -426,6 +426,14 @@ class NotesTab(QWidget):
         if hasattr(self, 'collection'):
             self.collection.apply({'items': []})
         self._render_notes([])
+
+    def _list_menu(self, position):
+        """Right-click on a note in the list: show its card below now, and open that card's menu."""
+        index = self.collection.view.indexAt(position)
+        if index.isValid():
+            self.collection.view.setCurrentIndex(index)
+            self.collection.publish_now()          # not while the menu is open: it would replace the card
+            self.scroll_layout.itemAt(0).widget().open_menu(self.collection.view.viewport().mapToGlobal(position))
 
     def _select_note(self, index):
         self._render_notes([self.collection.model.items[index]] if index >= 0 else [])

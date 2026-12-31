@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 from typing import Any, Iterator
 
-MIN_PAGES, MIN_TUTORIALS = 80, 10          # far fewer means that files are missing from the build
+MIN_PAGES, MIN_TUTORIALS = 1, 1            # a build holds all of them or none: main.spec takes whole folders
 
 
 def learning_check() -> str:
@@ -37,8 +37,17 @@ def _load() -> tuple[Any, Any, Any]:
     pages, tutorials, capabilities = HelpRegistry(), WalkthroughRegistry(), CapabilityRegistry()
     load_builtin_topics(pages)
     tutorials.load_folder(WALKTHROUGHS_DIR)
+    tutorials.example_included = _example_included
     register_builtin_capabilities(capabilities, SimpleNamespace(all=builtin_stage_specs))
     return pages, tutorials, capabilities
+
+
+def _example_included() -> bool:
+    from core.services.example_project.bundle import ExampleError, read_bundle
+    try:
+        return bool(read_bundle())
+    except ExampleError:
+        return False
 
 
 def learning_problems(pages: Any, tutorials: Any, capabilities: Any) -> list[str]:
@@ -62,12 +71,15 @@ def _page_problems(page: Any, pages: Any, known: set[str], capabilities: Any) ->
     for name in [*page.tutorial_ids, *(name for scheme, name in links if scheme == "tutorial")]:
         if name not in known:
             yield f"links to the missing tutorial '{name}'"
+    for name in markup.missing_images(page.body):
+        yield f"shows the missing picture '{name}'"
     for name in page.capabilities:
         if capabilities.get(name) is None:
             yield f"names the unknown feature '{name}'"
 
 
 def _tutorial_problems(spec: Any, tutorials: Any, pages: Any, known: set[str], capabilities: Any) -> Iterator[str]:
+    from core.help.markup import LINK, missing_images
     from core.help.walkthrough_models import DRAFT
     from core.registries.release_availability import is_available
     offered = tutorials.get(spec.id)
@@ -79,6 +91,15 @@ def _tutorial_problems(spec: Any, tutorials: Any, pages: Any, known: set[str], c
     for name in [*spec.help, *(step.help for step in spec.steps if step.help)]:
         if pages.get(name) is None:
             yield f"names the missing page '{name}'"
+    for step in (offered.steps if offered is not None else []):
+        for scheme, name in LINK.findall(" ".join((step.body, step.tip, *step.hints))):
+            if scheme == "tutorial" and tutorials.get(name) is None:
+                yield f"step '{step.id}' leads to '{name}', which is unfinished, hidden or missing"
+            if scheme == "topic" and pages.get(name) is None:
+                yield f"step '{step.id}' links to the missing page '{name}'"
+    for step in spec.steps:
+        for name in missing_images(step.body):
+            yield f"shows the missing picture '{name}'"
     for name in spec.prerequisites:
         if name not in known:
             yield f"names the missing tutorial '{name}'"

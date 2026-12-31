@@ -34,7 +34,7 @@ Then only read the tasks. When they ask you something, answer "What would you do
 
 - *Rules:* fixed instructions find dates, citations and names. Nothing to install.
 - *Embeddings:* find passages with a similar meaning, not only the same words. They do not write text.
-- *Small models:* each does one job, such as reading scans, recognising names or turning speech into text. No chat model is needed.
+- *Small models:* each does one job, such as reading scans, recognizing names or turning speech into text. No chat model is needed.
 - *Chat model:* writes text and answers questions, can be wrong, and is the largest download.
 
 ## Score sheet, one per person

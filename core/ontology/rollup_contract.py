@@ -74,12 +74,18 @@ DIRECTION_RELATED = "related"
 # Confidence words shown on cards, highest threshold first; exact value goes in the tooltip.
 CONFIDENCE_BANDS = ((0.7, "Strong"), (0.4, "Moderate"), (0.0, "Weak"))
 
+# Corroboration is separate from strength: this many documents must support a claim before it may
+# be suggested as settled, however strong the evidence from one of them is.
+CORROBORATED_AT = 2
+SETTLED_CONFIDENCE = 0.7
+
 # Metric keys shared by the engine, the blueprints' render blocks and the badges.
 METRIC_FOR = "supporting_evidence_count"
 METRIC_AGAINST = "contradicting_evidence_count"
 METRIC_AGAINST_LEGACY = "refuting_evidence_count"
 METRIC_CRITIQUE = "critique_count"
 METRIC_SOURCES = "unique_source_count"
+METRIC_SUPPORTING_SOURCES = "supporting_source_count"  # documents with at least one For item
 METRIC_CONFIDENCE = "computed_confidence"
 METRIC_CONFIDENCE_BAND = "confidence_band"
 METRIC_WEIGHT = "evidence_weight"
@@ -110,6 +116,7 @@ METRIC_LABELS: Dict[str, str] = {
     METRIC_AGAINST_LEGACY: "Refuting",
     METRIC_CRITIQUE: "Critiques",
     METRIC_SOURCES: "Unique Sources",
+    METRIC_SUPPORTING_SOURCES: "Supporting Sources",
     METRIC_CONFIDENCE: "Calculated Score",
     METRIC_WEIGHT: "Evidence Weight",
 }

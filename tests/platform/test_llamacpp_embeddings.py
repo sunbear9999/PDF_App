@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from core.backends import llamacpp_embeddings as module
+from core.backends.embedding_errors import EmbeddingTextTooLong
 from core.backends.llamacpp_embeddings import EmbeddingServer
 
 
@@ -35,10 +36,11 @@ def test_vectors_come_back_in_the_order_of_the_texts(server, monkeypatch):
     assert max(len(batch) for batch in sizes) == module.BATCH
 
 
-def test_only_the_text_that_is_too_long_is_shortened(server, monkeypatch):
-    _answers(monkeypatch, refuse_over=1000)
-    short, long = server.embed_batch(["a" * 50, "b" * 1500])
-    assert short == [50.0] and 500 < long[0] <= 1000
+def test_a_text_that_is_too_long_is_refused_and_never_shortened(server, monkeypatch):
+    sizes = _answers(monkeypatch, refuse_over=1000)
+    with pytest.raises(EmbeddingTextTooLong):
+        server.embed_batch(["a" * 50, "b" * 1500])
+    assert sizes == [[50, 1500]]
 
 
 def test_a_missing_model_is_said_plainly():

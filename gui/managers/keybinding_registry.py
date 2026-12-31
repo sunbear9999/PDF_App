@@ -45,6 +45,8 @@ from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QWidget
 
+from core.registries import local_features
+
 # ------------------------------------------------------------------
 # Scope metadata
 # ------------------------------------------------------------------
@@ -385,9 +387,11 @@ def build_builtin_key_specs() -> List[KeySpec]:
     Callbacks are NOT included – they are supplied at bind()/claim_shortcut() time.
     """
     return [
-        KeySpec("viewer.link_back", "Back to reading position", "pdf_viewer", "Return from a reading link", "Alt+Left"),
+        KeySpec("viewer.link_back", "Back to reading position", "global",
+                "Return to where you were reading before the last jump, also in another paper", "Alt+Left"),
         KeySpec("viewer.toggle_smart_links", "Show smart links", "pdf_viewer", "Toggle note, reference and contents links", ""),
         KeySpec("viewer.open_link_preview", "Preview reading link", "pdf_viewer", "Open the reading link under the pointer", ""),
+        KeySpec("viewer.open_link_doi", "Open DOI of this reference", "pdf_viewer", "Open the DOI of the reference under the pointer in your browser", ""),
         KeySpec("viewer.next_mention", "Next mention of this entity", "pdf_viewer", "Jump to the next mention of the entity last hovered", "Alt+]"),
         KeySpec("viewer.prev_mention", "Previous mention of this entity", "pdf_viewer", "Jump to the previous mention of the entity last hovered", "Alt+["),
         KeySpec("viewer.toggle_entity_links", "Show entity links", "pdf_viewer", "Toggle hover cards for entity mentions", ""),
@@ -421,7 +425,7 @@ def build_builtin_key_specs() -> List[KeySpec]:
         KeySpec("memory.free_caches",  "Free Memory Caches",  "global",
                 "Drop rebuildable caches (viewer pages, extraction cache, open PDFs)", ""),
         KeySpec("app.about",           "About Papyrus",       "global",
-                "Version, licence and third-party notices",       ""),
+                "Version, license and third-party notices",       ""),
         KeySpec("app.export_diagnostics", "Export Diagnostics", "global",
                 "Read and save a report for a bug report; it holds none of your work", ""),
         KeySpec("app.help",            "Show Help",           "global",
@@ -636,6 +640,7 @@ def build_builtin_key_specs() -> List[KeySpec]:
                 "Show the previous Intelligence page.", ""),
         KeySpec("intelligence.expand_inspector", "Expand Artifact Inspector", "intelligence",
                 "Open the selected record in a resizable inspector.", ""),
+        KeySpec("intelligence.open_doi", "Open DOI", "intelligence", "Open the selected bibliography entry's DOI in your browser", ""),
         KeySpec("intelligence.browse_occurrences", "Browse All Artifact Occurrences", "intelligence",
                 "Browse every source-scoped entity mention or bibliography reference.", ""),
         KeySpec("intelligence.expanded_jump", "Jump from Expanded Inspector", "intelligence",
@@ -743,12 +748,6 @@ def build_builtin_key_specs() -> List[KeySpec]:
                 "Import Model Folder.", ""),
         KeySpec("intelligence.model.validate_model", "Validate Model", "intelligence",
                 "Validate Model.", ""),
-        KeySpec("analysis.run", "Run Selected Analysis", "intelligence",
-                "Run the selected grounded analysis mode",       "Ctrl+Shift+A"),
-        KeySpec("analysis.template.add_group", "Add Analysis Requirement Group", "intelligence",
-                "Add an all/any artifact prerequisite in the Modes Builder", ""),
-        KeySpec("analysis.template.remove_group", "Remove Analysis Requirement Group", "intelligence",
-                "Remove the selected artifact prerequisite group in the Modes Builder", ""),
         KeySpec("csv_preview.open_in_data_dock", "Open in Data Dock", "csv_preview",
                 "Send the currently previewed CSV/TSV/XLSX file into the Data Dock for editing", ""),
 
@@ -757,6 +756,8 @@ def build_builtin_key_specs() -> List[KeySpec]:
                 "Submit the message in the chat input",           ""),
         KeySpec("research.clear_history", "Clear History",     "research",
                 "Clear all messages in the current chat",         ""),
+        KeySpec("research.search_sources", "RAG Search",       "research",
+                "Search your sources by meaning with the words in the Search tab", ""),
 
         # ── Notes ─────────────────────────────────────────────────────────────
         KeySpec("notes.new",    "New Note",    "notes",
@@ -801,7 +802,8 @@ def build_builtin_key_specs() -> List[KeySpec]:
         # ── Audio / TTS ───────────────────────────────────────────────────────
         KeySpec("tts.extract", "Extract Text to Audio", "tts",
                 "Extract page text and prepare for text-to-speech", ""),
-    ] + _todo_specs() + _workspace_notes_specs() + _methodology_specs()
+    ] + (_todo_specs() + _workspace_notes_specs() + _methodology_specs()
+         + local_features.call("key_specs", package=local_features.GUI, default=[]))
 
 
 def _methodology_specs() -> List[KeySpec]:

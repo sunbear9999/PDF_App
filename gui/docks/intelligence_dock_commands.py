@@ -208,6 +208,15 @@ class IntelligenceDockCommands:
             dialog.inspector.saved.connect(self.refresh)
             dialog.configure(rows[0]["artifact_id"], self.scope.currentData())
 
+    def _open_reference_doi(self, view_id):
+        """Open the selected bibliography entry's DOI in the browser."""
+        from gui.components.open_doi import NO_DOI, open_doi, row_doi
+        rows = [row for row in self._selected_rows(view_id) if row.get("artifact_type") == "citation_entry"]
+        if len(rows) != 1:
+            self.nav_status.setText("Select one bibliography entry to open its DOI.")
+        elif not open_doi(row_doi(rows[0])):
+            self.nav_status.setText(NO_DOI)
+
     def _jump_to_source(self, view_id):
         rows = self._selected_rows(view_id)
         if len(rows) == 1:

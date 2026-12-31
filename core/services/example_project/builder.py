@@ -9,13 +9,15 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+from core.db.intelligence_fts_index import FTS_TABLE
+from core.help.project_progress import KEY as PROGRESS_KEY
 from core.services.ai.llm_settings_service import OVERRIDES_METADATA_KEY
-from core.services.ai.research_agent_service import SESSION_METADATA_KEY
 from core.services.example_project import files, vector_index
 from core.services.example_project.bundle import (
     ARCHIVE, ASSETS_SUFFIX, CHROMA_SUFFIX, FORMAT, MANIFEST, MARK_KEY, NOTICE, OBJECTS, PLACEHOLDER, SOURCES,
     ExampleError, is_plain_name, is_text, read_json, write_json,
 )
+from core.services.example_project.prepare import source_entry
 from core.services.intelligence.model_role_service import MODEL_ROLE_METADATA_KEY
 from core.services.project.project_lock import ProjectLock
 from core.services.project.source_relink_service import FOLDER_KEY
@@ -27,7 +29,7 @@ NEUTRAL_ROOT = "/papyrus-example"       # where the packed project believes it i
 REMOVED = f"{NEUTRAL_ROOT}/removed"      # records of documents that are no longer in the project
 PRIVATE_TABLES = ("ai_prompt_traces", "ai_audit_log", "intelligence_jobs", "intelligence_retrieval_cache")
 CHAT_TABLE = "chat_messages"
-PRIVATE_KEYS = (FOLDER_KEY, MARK_KEY, MODEL_ROLE_METADATA_KEY, OVERRIDES_METADATA_KEY, SESSION_METADATA_KEY,
+PRIVATE_KEYS = (PROGRESS_KEY, FOLDER_KEY, MARK_KEY, MODEL_ROLE_METADATA_KEY, OVERRIDES_METADATA_KEY, "research_agent_session",
                 "active_rag_docs", "global_ai_settings", "custom_search_url")
 SOURCE_FIELDS = ("title", "authors", "obtained_from", "licence", "permission")
 
@@ -38,7 +40,7 @@ def init(folder: Path) -> list[str]:
     written = []
     texts = {"id": "papyrus-example", "version": "1", "title": PLACEHOLDER, "summary": f"{PLACEHOLDER}: one sentence"}
     for name, content in ((MANIFEST, texts), (OBJECTS, {}), (SOURCES, {"documents": []}),
-                          (NOTICE, f"{PLACEHOLDER}: credits and licences of the documents in the example project\n")):
+                          (NOTICE, f"{PLACEHOLDER}: credits and licenses of the documents in the example project\n")):
         if (folder / name).exists():
             continue
         written.append(name)
@@ -77,7 +79,7 @@ def build(project: Path, folder: Path, *, keep_chats: bool = False) -> dict[str,
         lock.release()
     manifest["archive"] = {"sha256": file_sha256(str(folder / ARCHIVE)), "bytes": (folder / ARCHIVE).stat().st_size}
     write_json(folder / MANIFEST, manifest)
-    _list_sources(folder / SOURCES, [item["file"] for item in manifest["documents"]])
+    _list_sources(folder / SOURCES, manifest["documents"], project)
     return manifest
 
 
@@ -91,13 +93,18 @@ def _pack(project: Path, staged: Path, keep_chats: bool) -> dict[str, Any]:
     documents: list[dict[str, Any]] = []
     with files.closed_project(staged, write=True) as conn:
         gone = _removed(conn)
+        _drop_duplicate_text(conn)
         files.move_sources(conn, lambda old: f"{REMOVED}/{gone[old]}/{display_name(old)}" if old in gone
                            else _take_document(old, project, staged, documents))
+        places = files.source_places(conn)
         _forget_private(conn, keep_chats)
         facts = _facts(conn)
     _compact(staged)
     index = Path(f"{staged}{CHROMA_SUFFIX}")
-    facts["embedding"].update(vector_index.describe(index) if index.is_dir() else {"dimensions": 0, "vectors": 0})
+    if index.is_dir():
+        vector_index.rewrite(index, places)
+    facts["embedding"].update({**vector_index.describe(index), "searches": vector_index.searches(index)}
+                              if index.is_dir() else {"dimensions": 0, "vectors": 0})
     return {"project_file": project.name, "documents": documents, **facts,
             "made_with": {"papyrus": __version__, "date": datetime.date.today().isoformat()}}
 
@@ -109,6 +116,19 @@ def _copy_database(project: Path, staged: Path) -> None:
             source.backup(target)
         finally:
             target.close()
+
+
+def _drop_duplicate_text(conn: sqlite3.Connection) -> None:
+    """Parsed text is kept once under the document's id and once more under its path. The second copy has the
+    author's folder in its ids and is made again when something asks for it, so it goes when the first exists,
+    also when it is from an older version: processing again renews only the first."""
+    for table in ("extraction_blocks", "extraction_results", "extraction_citation_index"):
+        columns = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+        if "doc_id" not in columns:
+            continue
+        same = f"twin.extractor_name = {table}.extractor_name" if "extractor_name" in columns else ""
+        conn.execute(f"DELETE FROM {table} WHERE EXISTS (SELECT 1 FROM sources s JOIN {table} twin ON twin.doc_id = s.id"
+                     f"{' AND ' + same if same else ''} WHERE s.path = {table}.doc_id)")
 
 
 def _removed(conn: sqlite3.Connection) -> dict[str, int]:
@@ -124,6 +144,8 @@ def _take_document(old: str, project: Path, staged: Path, documents: list[dict[s
     if not found.is_file():
         raise ExampleError(f"“{display_name(old)}” is not where the project expects it ({old}). "
                            "Open the project in Papyrus and use Locate files first.")
+    if not is_plain_name(found.name):
+        raise ExampleError(f"“{found.name}” has a name that Windows does not allow. Use the prepare command first.")
     own = Path(f"{project}{ASSETS_SUFFIX}")
     if found.resolve().is_relative_to(own):
         relative = found.resolve().relative_to(own)
@@ -161,7 +183,7 @@ def _facts(conn: sqlite3.Connection) -> dict[str, Any]:
     if len(distinct) > 1:
         raise ExampleError(f"The project was indexed with several embedding models ({', '.join(distinct)}). "
                            "Run the Embeddings stage again with one of them.")
-    return {"embedding": {"model": distinct[0] if distinct else ""}, "stages": stage_versions(conn),
+    return {"embedding": vector_index.recipe(distinct[0]) if distinct else {"model": ""}, "stages": stage_versions(conn),
             "database_version": database_version(conn)}
 
 
@@ -184,6 +206,8 @@ def _compact(staged: Path) -> None:
     conn = sqlite3.connect(str(staged), isolation_level=None)
     try:
         conn.execute("PRAGMA journal_mode = DELETE")
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (FTS_TABLE,)).fetchone():
+            conn.execute(f"INSERT INTO {FTS_TABLE}({FTS_TABLE}) VALUES ('optimize')")     # drops words of replaced text
         conn.execute("VACUUM")
     finally:
         conn.close()
@@ -198,11 +222,12 @@ def _zip(content: Path, target: Path) -> None:
     partial.replace(target)
 
 
-def _list_sources(path: Path, documents: list[str]) -> None:
-    """Add documents that have no entry yet; what the owner wrote stays."""
+def _list_sources(path: Path, documents: list[dict[str, Any]], project: Path) -> None:
+    """Add documents that have no entry yet; what the owner wrote stays. The checksum ties the licence to this very file."""
     data = read_json(path)
     entries = data.setdefault("documents", [])
     known = {entry.get("file") for entry in entries}
-    entries += [{"file": name, **dict.fromkeys(SOURCE_FIELDS, PLACEHOLDER), "may_be_redistributed": False}
-                for name in documents if name not in known]
+    entries += [{"file": item["file"], "sha256": item["sha256"], **dict.fromkeys(SOURCE_FIELDS, PLACEHOLDER),
+                 "may_be_redistributed": False, **source_entry(project, item["sha256"])}
+                for item in documents if item["file"] not in known]
     write_json(path, data)

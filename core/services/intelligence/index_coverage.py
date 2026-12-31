@@ -18,7 +18,10 @@ import threading
 import time
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
+from core.backends.embedding_errors import EmbeddingServerUnavailable
+from core.services.intelligence.embedding_identity import model_spellings
 from core.services.intelligence.reading_list.vector_coverage import missing_vectors
+from core.services.intelligence.vector_fit import IndexDoesNotFit
 from core.services.notifications import OPEN_AI_SETUP, NotificationAction
 
 EMBEDDINGS_STAGE = "embeddings"
@@ -26,6 +29,7 @@ REINDEX_ACTION = "intelligence.reindex_sources"
 NOTICE_KEY = "intelligence.index_coverage"
 AI_OFF_KEY = "intelligence.meaning_search_needs_ai"
 SEARCH_FAILED_KEY = "intelligence.meaning_search_failed"
+MISFIT_KEY = "intelligence.index_does_not_fit"
 OK_TTL_S = 120.0                    # a source found complete is not re-checked for this long
 MAX_NAMED = 3
 STATE_TEXT = {"unindexed": "not indexed", "partial": "only partly indexed",
@@ -73,10 +77,17 @@ class IndexCoverageMonitor:
                          name="index-coverage-check", daemon=True).start()
 
     def search_failed(self, error: Exception) -> None:
-        """The embedding call itself failed (model server down, wrong model)."""
-        if self.notifications is not None:
+        """The embedding call itself failed (model server down), or the index belongs to another model."""
+        if self.notifications is not None and isinstance(error, IndexDoesNotFit):
             self.notifications.notify(
-                f"Meaning search failed, so results use exact words only: {error}",
+                f"{error} Results use exact words only. Index again to use meaning search here.",
+                "warning", title="Meaning search is off for this project", key=MISFIT_KEY, cooldown=300, can_silence=True,
+                action=NotificationAction("Index again", REINDEX_ACTION, {"remake": True}))
+        elif self.notifications is not None:
+            reason = ("the embedding model did not answer. Is it installed and running?"
+                      if isinstance(error, EmbeddingServerUnavailable) else error)     # not the text of a network error
+            self.notifications.notify(
+                f"Meaning search failed, so results use exact words only: {reason}",
                 "warning", key=SEARCH_FAILED_KEY, cooldown=300, can_silence=True,
                 action=NotificationAction("Open AI Setup", OPEN_AI_SETUP))
 
@@ -200,7 +211,11 @@ class IndexCoverageMonitor:
         return result
 
     def _reindex_action(self, payload) -> None:
-        queued = self.reindex(payload.get("source_ids") or [])
+        source_ids = payload.get("source_ids") or []
+        if payload.get("remake"):           # every stored vector is foreign: none may be reused
+            source_ids = [source["id"] for source in self.project_manager.list_sources() or []]
+            self._set_aside_vectors(source_ids)
+        queued = self.reindex(source_ids)
         self.notifications.notify(
             f"Indexing queued for {queued} source(s). Meaning search covers them once Embeddings finishes."
             if queued else "Nothing was queued: the sources are no longer in this project.",
@@ -217,6 +232,13 @@ class IndexCoverageMonitor:
             if was_queued(self.scheduler, jobs, source_id, EMBEDDINGS_STAGE):
                 queued += 1
         return queued
+
+    def _set_aside_vectors(self, source_ids: List[str]) -> None:
+        pm = self.project_manager
+        with getattr(pm, "db_lock", None) or threading.Lock():
+            from core.services.intelligence.entity_index_service import PROJECT_SCOPE
+            for source_id in [*source_ids, PROJECT_SCOPE]:
+                pm.db_intelligence.mark_artifact_embeddings_status(source_id, "stale")
 
     def _on_stage(self, source_id, stage, status) -> None:
         """A finished Embeddings run makes the source worth checking (and warning about) again."""
@@ -243,7 +265,7 @@ def _embedded_counts(db, model: str) -> Dict[str, int]:
     try:
         return dict(conn.execute(
             "SELECT source_id, COUNT(*) FROM intelligence_artifact_embeddings WHERE embedding_ref_type='chroma' "
-            "AND status='complete' AND model_name=? GROUP BY source_id", (model,)).fetchall())
+            "AND status='complete' AND model_name IN (?,?) GROUP BY source_id", model_spellings(model)).fetchall())
     except Exception:
         return {}
 

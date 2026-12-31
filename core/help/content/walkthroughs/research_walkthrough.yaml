@@ -218,7 +218,7 @@ steps:
          **Generate Search Terms**. You can even ask for a split—for example, set the
          slider to **5** and ask for *"3 queries on my main focus and 2 specifically
          looking for opposing sources or critiques."* **AI generated keywords won't always return useful results.
-         it is reccomended you ask for keywords for multiple angles of your argument instead of one prompt covering all.
+         it is recommended you ask for keywords for multiple angles of your argument instead of one prompt covering all.
          This makes it more likely you will find relevant sources.**
 
       Either way, include older terminology, synonyms, and competing framings so your
@@ -271,7 +271,7 @@ steps:
         spotlight_text: |
           Drag to choose **1–12 search cards**—for example, set **5** and ask for
           3 main-focus queries and 2 targeting opposing views. You may get better results if you split your topic
-          into multiple seperate prompts.
+          into multiple separate prompts.
         before_actions:
           - type: open_dock
             dock_id: research
@@ -452,13 +452,13 @@ steps:
 
       Look at two outputs:
       - **Suggested reading ranges:** the shortest page stretches covering the most concepts.
-      - **Cited works worth finding:** sources your authors keep leaning on. Send strong leads straight to your **To find** list.
+      - **Cited works worth finding:** sources your authors keep leaning on. Send strong leads straight to your **To-do** list.
 
       *Human-in-the-loop:* A range suggestion is a **reading target**, not a
       summary. Click **Jump to Source** and read the full pages carefully. You may need to read pages outside the suggested range to understand the full context
     ai_off_note: |
       Reading list works locally **without** a chat model. Entity matching and
-      cited follow-up sources are deterministic. Only the "General" (by meaning)
+      cited follow-up sources need no model. Only the "General" (by meaning)
       checkbox needs an embedding model set up in AI Setup.
     checklist:
       - id: add_concepts
@@ -466,7 +466,7 @@ steps:
       - id: check_ranges
         label: "Inspect the top suggested page range and click Jump to Source."
       - id: save_to_find
-        label: "Send 2–3 promising cited works to the To find scratchpad."
+        label: "Send 2–3 promising cited works to your to-do list."
     target_id: reading_list.run_btn
     before_actions:
       - type: open_dock

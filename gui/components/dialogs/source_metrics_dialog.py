@@ -6,6 +6,7 @@ import os
 from html import escape
 from typing import Any, Dict, List, Optional
 
+from shiboken6 import isValid
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QFrame, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
@@ -283,7 +284,7 @@ def open_source_metrics(ctx: Any, pdf_path: str, parent: QWidget, **options: Any
         if event != SourceEvalEvent.EVALUATION_COMPLETE or getattr(payload, "pdf_path", "") != pdf_path:
             return
         bus.source_eval_state_changed.disconnect(when_done)
-        if service.get_record(pdf_path) is not None:
+        if isValid(parent) and service.get_record(pdf_path) is not None:       # the window that asked may be closed by now
             _show(ctx, service, pdf_path, parent, options)
 
     bus.source_eval_state_changed.connect(when_done)

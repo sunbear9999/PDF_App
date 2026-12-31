@@ -36,6 +36,14 @@ steps:
     A window lists passages from all your sources. This may take a few seconds.
 
     Without an embedding model, only passages that share words with your claim are found. The window says so.
+  without:
+    capability: search.meaning
+    text: |
+      **Would you like to search by meaning?** The button {ui:Set up in AI Setup}, at the top of this step, opens the place where you can install an embedding model, for example **Nomic Embed Text** (about 270 MB). It also finds passages that say the same in other words, and it runs on this computer.
+
+      Your sources are indexed once after that: right-click a source → {ui:Intelligence} → {ui:Run missing passes}.
+
+      **Not now?** Go on with this step as it is.
   target: workspace.find_evidence
   before_actions: [{type: open_dock, dock_id: workspaces}]
   done_when: {condition: window_open.find_evidence}

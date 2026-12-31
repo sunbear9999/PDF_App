@@ -169,7 +169,6 @@ class ChannelIndex:
     def question(self, entity) -> Dict[str, Any]:
         claims = evidence = 0
         sources = set()
-        from core.ontology.rollups import source_key
         for relation in self.incoming.get(entity.id, {}).get(C.CHANNEL_ANSWER, ()):
             if relation.relation_type.endswith("follow_up"):
                 continue
@@ -178,11 +177,11 @@ class ChannelIndex:
                 continue
             claims += source.entity_type in CLAIM_LIKE
             evidence += source.entity_type in EVIDENCE_LIKE
-            key = source_key(source)
+            key = self.evidence.source_of(source)
             if key:
                 sources.add(key)
             for item_id in self.evidence.entries(source.id)[0]:
-                key = source_key(self.get_entity(item_id))
+                key = self.evidence.source_of(self.get_entity(item_id))
                 if key:
                     sources.add(key)
         children = self.followup_children(entity.id)
@@ -211,13 +210,18 @@ class ChannelIndex:
 
 
 def suggested_status(metrics: Dict[str, Any]) -> str:
-    """A chip the user may accept; never written over their own ``epistemic_status``."""
+    """A chip the user may accept; never written over their own ``epistemic_status``.
+
+    "Settled" needs supporting evidence from several documents. Findings of one paper are not
+    independent, and a document that only criticises or contradicts corroborates nothing.
+    """
     support, against = metrics.get(C.METRIC_FOR, 0), metrics.get(C.METRIC_AGAINST, 0)
     if (against and against >= support) or metrics.get(C.METRIC_VIOLATED):
         return "contested"
     if not support and not against:
         return "draft"
-    if (metrics.get(C.METRIC_CONFIDENCE) or 0) >= 0.7 and metrics.get(C.METRIC_SOURCES, 0) >= 2 and not metrics.get(C.METRIC_GAPS):
+    corroborated = metrics.get(C.METRIC_SUPPORTING_SOURCES, 0) >= C.CORROBORATED_AT
+    if (metrics.get(C.METRIC_CONFIDENCE) or 0) >= C.SETTLED_CONFIDENCE and corroborated and not metrics.get(C.METRIC_GAPS):
         return "settled"
     return "supported"
 

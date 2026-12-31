@@ -16,6 +16,7 @@ from core.models.intelligence_models import (
 from core.services.intelligence.artifact_eligibility import (
     active_assertions, is_current_artifact,
 )
+from core.registries import local_features
 from core.services.extraction.citation_extraction_service import InTextCitationExtractor
 from core.services.extraction.date_context import legacy_timeline_eligible
 
@@ -131,23 +132,9 @@ class DeterministicGraphAnalysisService:
             )
             timeline = self._timeline(rows)
             claims = self._claim_chains(nodes, accepted_edges)
-        graph_contract = params.get("analysis_graph_contract") or params.get("graph_contract") or {}
-        if isinstance(graph_contract, str):
-            try:
-                graph_contract = json.loads(graph_contract)
-            except Exception:
-                graph_contract = {}
-        from core.registries.analysis_mode_registry import normalize_graph_contract
-        from core.services.intelligence.grounded_argument_graph_service import (
-            GroundedArgumentGraphService,
-        )
-        grounded_baseline = GroundedArgumentGraphService(self.ontology_registry).build(
-            rows,
-            [edge for edge in edges if edge.get("verified")],
-            mode_id=mode_id,
-            contract=normalize_graph_contract(graph_contract),
-            focus=str(params.get("analysis_focus") or params.get("claim") or ""),
-        )
+        grounded_baseline = local_features.call(
+            "argument_baseline", self.ontology_registry, rows, [edge for edge in edges if edge.get("verified")],
+            mode_id, params, default={})
         if baseline_only:
             # Surface the actual usable graph at the top level. This keeps step
             # diagnostics honest (rather than logging an apparently empty

@@ -119,16 +119,10 @@ def schedule_resync(view) -> None:
     view._resync_pending = True
 
     def run():
-        try:
-            import shiboken6
-            if not shiboken6.isValid(view):
-                return
-        except ImportError:
-            pass
         if _busy(view):
-            QTimer.singleShot(RESYNC_RETRY_MS, run)
+            QTimer.singleShot(RESYNC_RETRY_MS, view, run)
             return
         view._resync_pending = False
         view._sync_workspace()
 
-    QTimer.singleShot(0, run)
+    QTimer.singleShot(0, view, run)

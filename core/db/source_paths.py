@@ -8,14 +8,26 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from core.models.ontology_model import EntityType
 from core.utils.file_ops import display_name
 
 # (table, column holding the source's path)
 _COLUMNS = (
     ("pdfs", "path"), ("sources", "path"), ("highlights", "doc_id"), ("nodes", "pdf_path"),
     ("doc_tags", "doc_id"), ("citations", "doc_id"), ("document_analyses", "doc_path"),
-    ("analysis_evidence_quotes", "doc_path"),    ("video_transcripts", "path"), ("extraction_blocks", "doc_id"), ("extraction_results", "doc_id"),
+    ("analysis_evidence_quotes", "doc_path"), ("video_transcripts", "path"), ("extraction_blocks", "doc_id"), ("extraction_results", "doc_id"),
     ("extraction_citation_index", "doc_id"), ("intelligence_artifacts", "source_path"),
+)
+
+# (table, column holding JSON that may name the source's path at any depth)
+_JSON_COLUMNS = (
+    ("metadata", "value"), ("highlights", "rect_coords"), ("media_assets", "metadata_json"),
+    ("entities", "properties"), ("entities", "state"), ("relations", "properties"), ("view_entity_meta", "properties"),
+    ("data_dock_datasets", "provenance_json"), ("data_dock_charts", "config_json"),
+    ("todo_items", "link_json"), ("todo_items", "origin_json"),
+    ("intelligence_artifacts", "metadata_json"), ("intelligence_artifacts", "locator_json"),
+    ("intelligence_artifacts_fts", "metadata_json"),
+    ("intelligence_artifact_revisions", "snapshot_json"), ("intelligence_artifact_proposals", "proposal_json"),
 )
 
 
@@ -37,21 +49,19 @@ def rewrite(conn: Any, old_path: str, new_path: str) -> None:
             conn.execute(f"UPDATE {table} SET {column} = ? WHERE {column} = ?", (new_path, old_path))
     conn.execute("UPDATE sources SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE path = ?",
                  (display_name(new_path), new_path))
-    _rewrite_datasets(conn, old_path, new_path)
+    _rewrite_json(conn, old_path, new_path)
 
 
-def _rewrite_datasets(conn: Any, old_path: str, new_path: str) -> None:
-    if "provenance_json" not in _columns(conn, "data_dock_datasets"):
-        return
-    for dataset_id, raw in conn.execute("SELECT id, provenance_json FROM data_dock_datasets").fetchall():
-        try:
-            provenance = json.loads(raw or "{}")
-        except (TypeError, ValueError):
+def _rewrite_json(conn: Any, old_path: str, new_path: str) -> None:
+    """Paths inside saved anchors, chart records, card properties and history. Only a whole JSON string
+    that is exactly the path is replaced, so ids and sentences that merely contain it stay as they are."""
+    spellings = {json.dumps(prefix + old_path, ensure_ascii=plain): json.dumps(prefix + new_path, ensure_ascii=plain)
+                 for prefix in ("", "path:") for plain in (True, False)}       # "path:" names a source in saved counts
+    for table, column in _JSON_COLUMNS:
+        if column not in _columns(conn, table):
             continue
-        if not isinstance(provenance, dict):
-            continue
-        changed = [key for key in ("source_path", "pdf_path") if provenance.get(key) == old_path]
-        if changed:
-            provenance.update(dict.fromkeys(changed, new_path))
-            conn.execute("UPDATE data_dock_datasets SET provenance_json = ? WHERE id = ?",
-                         (json.dumps(provenance, ensure_ascii=False), dataset_id))
+        # The document's own card is found by its old path afterwards (GraphDB.rename_source_entity).
+        others = f" AND entity_type != '{EntityType.SOURCE.value}'" if table == "entities" else ""
+        for old, new in spellings.items():
+            conn.execute(f"UPDATE {table} SET {column} = replace({column}, ?, ?) WHERE instr({column}, ?) > 0{others}",
+                         (old, new, old))

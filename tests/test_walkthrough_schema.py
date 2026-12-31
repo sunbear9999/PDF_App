@@ -36,9 +36,6 @@ KNOWN_WALKTHROUGH_TARGETS = {
     "reading_list.concepts",
     "reading_list.run_btn",
     "reading_list.results",
-    "analysis.run_button",
-    "analysis.template_selector",
-    "dock.research.blueprint_editor",
 }
 
 

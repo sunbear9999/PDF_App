@@ -125,3 +125,62 @@ jobs:
           name: checks
           path: selfcheck-*.json
           if-no-files-found: ignore
+
+  # The example's index was made on Linux. Questions asked with the same model here must find the same passages;
+  # nothing is indexed again. A failure blocks the release.
+  example-questions:
+    needs: installer
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      OLLAMA_VERSION: v0.24.0
+      OLLAMA_SHA256: 40c523d3eeba6f4647c5ca58fe47f15b8dee79f7675ebf573458890064f424c7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PapyrusSetup
+          path: installer
+
+      - name: Install Papyrus
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem installer\PapyrusSetup-*.exe | Select-Object -First 1
+          $app = Join-Path $env:LOCALAPPDATA "Programs\Papyrus"
+          $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',"/DIR=`"$app`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { exit 1 }
+          "PAPYRUS_EXE=$app\Papyrus.exe" >> $env:GITHUB_ENV
+
+      - name: Start Ollama and fetch the example's embedding model
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -fsSL --retry 3 -o ollama.zip "https://github.com/ollama/ollama/releases/download/$env:OLLAMA_VERSION/ollama-windows-amd64.zip"
+          if ((Get-FileHash ollama.zip -Algorithm SHA256).Hash -ne $env:OLLAMA_SHA256) { throw "Ollama is not the expected file" }
+          Expand-Archive ollama.zip ollama
+          Remove-Item ollama.zip
+          Start-Process ollama\ollama.exe -ArgumentList serve -WindowStyle Hidden
+          $ready = $false
+          foreach ($i in 1..30) {
+            try { Invoke-RestMethod http://127.0.0.1:11434/api/version | Out-Null; $ready = $true; break } catch { Start-Sleep 2 }
+          }
+          if (-not $ready) { throw "Ollama did not start" }
+          $model = (Get-Content assets\example_project\manifest.json -Raw -Encoding utf8 | ConvertFrom-Json).embedding.model
+          & ollama\ollama.exe pull $model
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Ask the example's questions in the installed program
+        shell: pwsh
+        env:
+          PAPYRUS_SELF_CHECK_MODEL: "1"
+        run: |
+          $p = Start-Process $env:PAPYRUS_EXE -ArgumentList '--self-check','selfcheck-questions.json' -Wait -PassThru
+          if (Test-Path selfcheck-questions.json) { Get-Content selfcheck-questions.json }
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: checks-questions
+          path: selfcheck-*.json
+          if-no-files-found: ignore

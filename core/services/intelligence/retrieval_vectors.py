@@ -3,12 +3,8 @@ from typing import List
 from core.models.intelligence_models import RetrievalPlan, RetrievalResult
 from core.services.intelligence.retrieval_ranking import _section_path
 from core.services.intelligence import index_coverage
+from core.services.intelligence.embedding_identity import same_model as _same_model
 from core.services.intelligence.vector_similarity import query_embedding
-
-def _same_model(stored, active) -> bool:
-    """"nomic-embed-text" and "nomic-embed-text:latest" are one model (Ollama adds the tag)."""
-    from core.llm_manager import _model_key
-    return _model_key(stored) == _model_key(active)
 
 def _embedding_model_name(llm):
     value = getattr(llm, "_embedding_model_name", None)
@@ -44,6 +40,11 @@ def _vector_search(llm, db, source_ids, vector_filters, plan: RetrievalPlan, rem
         return []
     return _vector_results(llm, db, plan, raw)
 
+def _matched_range(meta):
+    """Which characters of a long item matched, so the reader is shown that passage and not the item's start."""
+    first, last = meta.get("part_start"), meta.get("part_end")
+    return {"matched_range": [first, last]} if isinstance(first, int) and isinstance(last, int) else {}
+
 def _vector_results(llm, db, plan, raw):
     ids = (raw.get("ids") or [[]])[0]
     docs = (raw.get("documents") or [[]])[0]
@@ -78,6 +79,6 @@ def _vector_results(llm, db, plan, raw):
             score=score,
             score_breakdown={"embedding": score},
             retrieval_reason="Vector fallback",
-            metadata={**meta, "stale": False, "review_state": meta.get("review_state", "unreviewed")},
+            metadata={**meta, **_matched_range(meta), "stale": False, "review_state": meta.get("review_state", "unreviewed")},
         ))
     return results

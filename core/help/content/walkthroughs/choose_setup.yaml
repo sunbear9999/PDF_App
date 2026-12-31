@@ -39,7 +39,7 @@ steps:
 
     Open a line under *What do you want Papyrus to do?* to see what it needs, how large the download is and what is already installed.
 
-    **Nothing is downloaded until you press Install.** A download can be cancelled, and you can go on working meanwhile.
+    **Nothing is downloaded until you press Install.** A download can be canceled, and you can go on working meanwhile.
   target: toolbar.settings_btn
   done_when: {condition: window_open.settings}
   help: core.setup.choose
@@ -58,7 +58,7 @@ steps:
 - id: end
   title: Later
   text: |
-    - A grey button always says what it needs, with a link to the right place in AI Setup.
+    - A gray button always says what it needs, with a link to the right place in AI Setup.
     - Sources that are already processed keep their results. Papyrus offers to use a new small model in this project; it does not switch it on by itself.
     - You can remove models in the same place. What they found stays.
   help: core.setup.remove

@@ -15,9 +15,8 @@ class DocumentIntent(Enum):
     UPDATE_HIGHLIGHT_NOTE = auto()
     UPDATE_HIGHLIGHT_COLOR = auto()
     DELETE_HIGHLIGHT = auto()
-    FIND_SIMILAR = auto()   # Trigger semantic similarity search in the viewer
     FIND_TEXT = auto()      # Open the viewer search bar and search for text
-    JUMP_TO_LOCATION = auto()  # Scroll viewer to page_num + optional rects bbox
+    JUMP_TO_LOCATION = auto()  # Open path/source_id if needed and go to page_num (+ rects or annot_id): one request, no delay
 
 @dataclass
 class DocumentPayload(BasePayload):
@@ -40,6 +39,12 @@ class DocumentPayload(BasePayload):
     # consumers are untouched. See core.models.extraction_models.SourceLocation.
     locator: Optional[SourceLocation] = None
     context: Dict[str, Any] = field(default_factory=dict)
+
+
+def opens_at_place(payload: Any) -> bool:
+    """True when a source is opened to show one place in it: "Book" reading, which has no such places, stays out."""
+    context = getattr(payload, "context", None) or {}
+    return bool(context.get("source_anchor") or context.get("at_page"))
 
 
 class AnnotationIntent(Enum):

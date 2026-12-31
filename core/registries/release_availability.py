@@ -2,39 +2,29 @@
 
 ``on`` shows a feature, ``beta`` shows it with a label, ``hidden`` removes it from docks, menus,
 shortcuts, help and tutorials. What a hidden feature saved earlier stays readable. Developers can
-try another setting with ``PAPYRUS_FEATURES=analysis_mode=beta,research_agent=on``.
+try another setting with ``PAPYRUS_FEATURES=board_ai=on,chart_data=hidden``.
 """
 from __future__ import annotations
 
 import os
 from typing import Dict
 
+from core.registries import local_features
+
 ON, BETA, OFF = "on", "beta", "hidden"
 
-RESEARCH_AGENT = "research_agent"
-ANALYSIS_MODE = "analysis_mode"
-BIAS_LAB = "bias_lab"
-BLUEPRINT_TOOLS = "blueprint_tools"     # Blueprint Editor, Custom Tools and Extract Claims
 BOARD_AI = "board_ai"                   # Draft Outline, Find Weakpoints, Suggest Groups
 METHODS_GUIDANCE = "methods_guidance"   # Brainstorm answers from the Methodology Library
 CHART_DATA = "chart_data"               # a vision model reads the values of a chart
 
 RELEASE: Dict[str, str] = {
-    RESEARCH_AGENT: OFF,
-    ANALYSIS_MODE: OFF,             # shown only after its reliability test, by the owner's decision
-    BIAS_LAB: OFF,                  # its scores have not been checked against anything
-    BLUEPRINT_TOOLS: OFF,           # may run scripts; Extract Claims never gets to show its list
     BOARD_AI: BETA,
     METHODS_GUIDANCE: BETA,
     CHART_DATA: BETA,
 }
-# Built-in blueprints that serve one of these features, for lists that name blueprints.
-BLUEPRINT_FEATURES: Dict[str, str] = {
-    "LIBRA Bias Lab": BIAS_LAB, "Research Agent Planner": RESEARCH_AGENT, "Document Analysis": ANALYSIS_MODE,
-    "intelligence_analysis_mode": ANALYSIS_MODE, "Blueprint Architect": BLUEPRINT_TOOLS,
-    "Keyword Density Analyzer (Python)": BLUEPRINT_TOOLS, "Blank Workflow": BLUEPRINT_TOOLS,
-    "Extract Claims": BLUEPRINT_TOOLS,
-}
+# Features still being built, and the blueprints that belong to them: only on a developer's computer.
+RELEASE.update(local_features.call("features", default={}))
+BLUEPRINT_FEATURES: Dict[str, str] = local_features.call("feature_blueprints", default={})
 ENV = "PAPYRUS_FEATURES"
 
 

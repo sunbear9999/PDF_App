@@ -8,6 +8,7 @@ from PySide6.QtGui import QShortcut, QKeySequence
 from PySide6.QtCore import QByteArray, QSettings, QSize, Qt, QTimer
 
 from core.engine.ui_router import BlueprintUIRouter
+from core.registries import local_features
 from gui.components.source_viewer_host import SourceViewerHost
 from gui.components.source_viewer_builtins import register_builtin_source_viewers
 from gui.components.process_monitor import ProcessMonitorWidget
@@ -28,8 +29,9 @@ MINIMUM_SIZE = QSize(640, 380)
 
 class MainWindow(QMainWindow):
     # ADD `core` to the signature
-    def __init__(self, core):
+    def __init__(self, core, open_project: str = ""):
         super().__init__()
+        self._open_project = open_project       # the file Papyrus was started with; wins over the last project
 
         self.core = core # Save the reference
         self.setObjectName("PapyrusMainWindow")
@@ -67,6 +69,13 @@ class MainWindow(QMainWindow):
         # Build AppContext early so dock registration and MainToolbar can access it
         from gui.app_context import AppContext
         self.app_context = AppContext.from_core(core)
+
+        # KeybindingRegistry – central keyboard-shortcut management.
+        # Before any viewer or dock: they bind their shortcuts while they are built
+        from gui.managers.keybinding_registry import KeybindingRegistry, build_builtin_key_specs
+        self.keybinding_registry = KeybindingRegistry(core.user_data_dir, parent=self)
+        self.keybinding_registry.register_many(build_builtin_key_specs())
+        self.app_context.keybinding_registry = self.keybinding_registry
 
         # 2. Setup the GUI Managers
         from gui.managers.dock_manager import DockManager
@@ -129,9 +138,7 @@ class MainWindow(QMainWindow):
         # Connect Theme Manager — also relay into the EventBus so BaseDock
         # subclasses (including future plugin docks) auto-receive theme changes.
         self.theme_manager.theme_changed.connect(self.update_theme)
-        self.theme_manager.theme_changed.connect(
-            lambda theme: self.bus.theme_changed.emit("theme_changed", theme)
-        )
+        self.theme_manager.theme_changed.connect(self._relay_theme)
         self.update_theme(self.theme_manager.get_theme())
 
         # Timers
@@ -151,7 +158,7 @@ class MainWindow(QMainWindow):
 
         # DELAY THE STARTUP: Wait 50ms for the 0x0 window to physically draw on screen
         # before attempting to calculate tabbed dock layouts.
-        QTimer.singleShot(50, self._run_startup_sequence)
+        QTimer.singleShot(50, self, self._run_startup_sequence)
         self.universal_overlay = UniversalInternalOverlay(self.app_context, self.theme_manager.get_theme(), self)
         self.ui_router = BlueprintUIRouter(self)
         self.ui_router.register_target("floating", self.universal_overlay)
@@ -208,20 +215,11 @@ class MainWindow(QMainWindow):
         self.workflow_runner_service = core.workflow_runner_service
         self.workflow_runner_service.set_ui_router(self.ui_router)
         self.workflow_runner_service.set_model_provider(self._get_active_ai_model)
-        self.research_agent_service = core.research_agent_service
-        self.research_agent_service.model_provider = self._get_active_ai_model
+        local_features.call("window_ready", self, package=local_features.GUI)
 
         if hasattr(self, "workspace_ai_service"):
             self.workspace_ai_service.workflow_runner_service = self.workflow_runner_service
-        self.bus.status_message_requested.connect(
-            lambda msg, duration=3000: self.statusBar().showMessage(msg, duration)
-        )
-
-        # KeybindingRegistry – central keyboard-shortcut management
-        from gui.managers.keybinding_registry import KeybindingRegistry, build_builtin_key_specs
-        self.keybinding_registry = KeybindingRegistry(core.user_data_dir, parent=self)
-        self.keybinding_registry.register_many(build_builtin_key_specs())
-        self.app_context.keybinding_registry = self.keybinding_registry
+        self.bus.status_message_requested.connect(self._show_status_message)
 
         # Inject GUI-side deps into PackService now that all three are ready
         pack_svc = getattr(self.app_context, "pack_service", None)
@@ -547,22 +545,7 @@ class MainWindow(QMainWindow):
             topic_id="core.help.research_walkthrough",
         )
 
-        # Analysis tab inner widgets (exist once the research dock is open)
-        reg.register_resolver(
-            "analysis.run_button",
-            lambda: getattr(getattr(_research(), "tab_analysis", None), "btn_run", None),
-            topic_id="core.analysis.intelligence_graphs",
-        )
-        reg.register_resolver(
-            "analysis.template_selector",
-            lambda: getattr(getattr(_research(), "tab_analysis", None), "combo_templates", None),
-            topic_id="core.analysis.templates",
-        )
-        reg.register_resolver(
-            "dock.research.blueprint_editor",
-            lambda: getattr(_research(), "tab_editor", None),
-            topic_id="core.blueprint.overview",
-        )
+        local_features.call("help_targets", reg, _research, package=local_features.GUI)
 
         # Tutorials point at the controls that open docks and tabs instead of opening them.
         from gui.help.guidance_targets import install_guidance
@@ -618,6 +601,12 @@ class MainWindow(QMainWindow):
     def _load_active_ai_model(self):
         return self._get_active_ai_model()
 
+    def _relay_theme(self, theme) -> None:
+        self.bus.theme_changed.emit("theme_changed", theme)
+
+    def _show_status_message(self, message: str, duration: int) -> None:
+        self.statusBar().showMessage(message, duration)
+
     def _greet(self):
         """The Welcome Center, once the last project is open and no message waits for an answer."""
         from core.events.domains.help_events import HelpIntent, HelpPayload
@@ -633,9 +622,9 @@ class MainWindow(QMainWindow):
         settings = QSettings("PDFMultitool", "Workspace")
         last_project_path = settings.value("last_project_path", "")
         import os
-        if last_project_path and os.path.exists(last_project_path):
+        if self._open_project or last_project_path and os.path.exists(last_project_path):
             # 🔥 FIX: Use the background service to load the project!
-            self.bus.project_action_requested.emit(ProjectIntent.LOAD, ProjectPayload(path=last_project_path))
+            self.bus.project_action_requested.emit(ProjectIntent.LOAD, ProjectPayload(path=self._open_project or last_project_path))
         else:
             if hasattr(self, 'layout_manager'):
                 self.layout_manager.restore_last_session()
@@ -822,7 +811,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, 'btn_save'):
             with_icon(self.btn_save, "success", "Saved!")
             from PySide6.QtCore import QTimer
-            QTimer.singleShot(2000, lambda: with_icon(self.btn_save, "save", ""))
+            QTimer.singleShot(2000, self, lambda: with_icon(self.btn_save, "save", ""))
 
     def _mark_current_dirty(self):
         if self.current_file_path:

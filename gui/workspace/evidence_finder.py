@@ -11,7 +11,6 @@ question). Nothing is judged automatically: the user reads and decides.
 from __future__ import annotations
 
 import uuid
-from types import SimpleNamespace
 
 from PySide6.QtCore import QObject
 
@@ -71,17 +70,8 @@ class EvidenceFinder(QObject):
 
     def runner(self):
         if self._runner is None:
-            from core.services.knowledge.evidence_candidates import EvidenceCandidateService
-            from gui.components.artifact_tasks import ArtifactTaskRunner
-            ctx = self._ctx()
-            retrieval = getattr(ctx, "hybrid_retrieval_service", None)
-            service = EvidenceCandidateService(retrieval) if retrieval is not None else None
-            if service is not None:
-                # Retrieval embeds and reranks for a second or two; every statement is already
-                # serialized by the shared connection, so the GUI is not blocked meanwhile.
-                service.manages_project_locks = True
-            proxy = SimpleNamespace(evidence_candidates=service, bus=getattr(ctx, "bus", None))
-            self._runner = ArtifactTaskRunner(proxy, self, service_name="evidence_candidates")
+            from gui.components.passage_search import passage_runner
+            self._runner = passage_runner(self._ctx(), self)
             self._runner.completed.connect(self._ready)
             self._runner.failed.connect(self._failed)
         return self._runner

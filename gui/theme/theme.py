@@ -309,9 +309,7 @@ class ThemeManagerDialog(QDialog):
         self._apply_chrome()
 
         # Keep the list in sync if themes change while dialog is open.
-        # Store the connection so we can disconnect it in closeEvent to prevent
-        # the lambda from firing after the QListWidget is already deleted.
-        self._themes_changed_slot = lambda: self._safe_repopulate()
+        self._themes_changed_slot = self._safe_repopulate
         self._tm.themes_list_changed.connect(self._themes_changed_slot)
 
     def _safe_repopulate(self) -> None:
@@ -464,7 +462,7 @@ class ThemeManagerDialog(QDialog):
             f"color: {theme.get('accent', '#0078d7')};"
             " font-size: 11px; font-weight: bold; background: transparent; border: none;"
         )
-        user_text = QLabel("Summarise the key findings.")
+        user_text = QLabel("Summarize the key findings.")
         user_text.setStyleSheet(
             f"color: {theme.get('text_main', '#fff')}; font-size: 11px;"
             " background: transparent; border: none;"

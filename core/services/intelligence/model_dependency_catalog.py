@@ -145,7 +145,7 @@ def builtin_model_specs(model_dir: Callable[[str], str]) -> List[ModelDependency
         ),
         ModelDependencySpec(
             id="gliner_multi",
-            label="Multilingual entity recogniser (GLiNER, ONNX)",
+            label="Multilingual entity recognizer (GLiNER, ONNX)",
             description=(
                 "Finds and types names in any language, including technical terms "
                 "(methods, datasets, conditions) the English spaCy model mislabels. "
@@ -174,7 +174,7 @@ def builtin_model_specs(model_dir: Callable[[str], str]) -> List[ModelDependency
             evaluation=(
                 "2026-10-28: the repository's int8/uint8 exports score nothing (max 0.15 on 'Barack Obama "
                 "visited Paris'), so the pinned fp32 graph is downloaded and only its embedding table is "
-                "quantised on install (scores within 0.01 of fp32). Entity gold gate not yet run: off by default."
+                "quantized on install (scores within 0.01 of fp32). Entity gold gate not yet run: off by default."
             ),
             extra_files={"entity_labels.json": "gliner_entity_labels"},
             validator="gliner", setting_key="use_gliner",
@@ -184,7 +184,7 @@ def builtin_model_specs(model_dir: Callable[[str], str]) -> List[ModelDependency
             label="Sentence encoder (bge-small, ONNX)",
             description=(
                 "Turns sentences into vectors used as features for argument-role "
-                "labelling and for comparing the contexts of entity mentions."
+                "labeling and for comparing the contexts of entity mentions."
             ),
             kind="onnx_hf", role="sentence_encoder", task="sentence_roles", size_hint="~35 MB",
             hf_repo="Xenova/bge-small-en-v1.5",

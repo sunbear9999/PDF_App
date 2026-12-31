@@ -150,7 +150,7 @@ class WalkthroughBrowser(QWidget):
                     heading = QLabel(f"<b>{category}</b>", page)
                     heading.setAccessibleName(category)
                     layout.addWidget(heading)
-                progress = store.load_walkthrough(spec) if store is not None else WalkthroughProgress()
+                progress = store.place_for(spec).load_walkthrough(spec) if store is not None else WalkthroughProgress()
                 card = WalkthroughCard(self._ctx, spec, progress, titles, page)
                 card.chosen.connect(self.chosen)
                 layout.addWidget(card)

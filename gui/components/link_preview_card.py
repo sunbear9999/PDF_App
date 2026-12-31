@@ -1,6 +1,7 @@
 """A focus-preserving reading preview using the shared theme."""
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QComboBox, QFrame, QLabel, QPushButton, QTextBrowser, QVBoxLayout, QHBoxLayout
+from gui.components import open_doi
 from gui.components.settings_styles import card_style, label_style, input_style, btn_default
 from gui.theme.theme import ThemeManager
 
@@ -34,7 +35,10 @@ class LinkPreviewCard(QFrame):
         jump.clicked.connect(self.jump_requested)
         self.inspect = QPushButton("Open in Intelligence", self)
         self.inspect.clicked.connect(self.inspect_requested)
+        self.doi = QPushButton(open_doi.LABEL, self)
+        self.doi.clicked.connect(self.open_doi)
         actions.addWidget(jump)
+        actions.addWidget(self.doi)
         actions.addWidget(self.inspect)
         layout.addLayout(actions)
 
@@ -66,3 +70,8 @@ class LinkPreviewCard(QFrame):
         self.label.setText(f"{hit['label']} · Page {hit['target_page'] + 1}")
         self.text.setPlainText(hit.get("preview_text") or "No preview text available.")
         self.inspect.setEnabled(bool(hit.get("target_artifact_id")))
+        self.doi.setVisible(bool(open_doi.doi_url(hit.get("doi"))))
+        self.doi.setToolTip(open_doi.tooltip(hit.get("doi")))
+
+    def open_doi(self):
+        return open_doi.open_doi((self.selected_hit or {}).get("doi"))

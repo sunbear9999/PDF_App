@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from core.events.domains.document_events import DocumentIntent, DocumentPayload, SourceEvent, SourceIntent, SourcePayload
+from core.events.domains.document_events import DocumentIntent, SourceEvent, SourceIntent, SourcePayload, opens_at_place
 from core.events.event_bus import EventBus
 from gui.components.flow_layout import FlowLayout, flow_policy
 from gui.utils.window_fit import CurrentPageStack
@@ -158,6 +158,7 @@ class SourceViewerHost(QWidget):
         self._load_settings()
         self.bus.source_opened.connect(self._on_source_opened)
         self.bus.gui_action_requested.connect(self._on_gui_action)
+        self.bus.document_action_requested.connect(self._on_document_action)
 
     @property
     def _active_viewer(self):
@@ -226,6 +227,10 @@ class SourceViewerHost(QWidget):
         from core.events.domains.gui_events import GuiEvent
         if event == GuiEvent.SOURCE_VIEWER_SETTINGS_CHANGED:
             self._load_settings()
+
+    def _on_document_action(self, intent, payload):
+        if intent == DocumentIntent.FIND_TEXT and payload.text:
+            self.jump_to_source(os.path.basename(payload.path or "") or payload.doc_name or "", payload.text)
 
     def _on_reading_mode_btn_clicked(self) -> None:
         """Toggle word-by-word reading mode (PDF only for now)."""
@@ -330,7 +335,7 @@ class SourceViewerHost(QWidget):
 
         # For all text/document formats, check reading_mode setting and dispatch to BookViewWidget if "book"
         text_formats = ("txt", "md", "html", "docx", "epub", "rtf", "doc", "pdf")
-        if source_type in text_formats and self._settings_service and not (payload.context or {}).get('source_anchor'):
+        if source_type in text_formats and self._settings_service and not opens_at_place(payload):
             settings = self._settings_service.get_settings()
             if settings.reading_mode == "book":
                 # Route to BookViewWidget instead of the format-specific viewer

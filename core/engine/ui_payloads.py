@@ -86,7 +86,6 @@ RESTORABLE_UI_FORMATS = {
     "card_grid",
     "nested_outline",
     "search_terms",
-    "bias_metrics",
 }
 
 

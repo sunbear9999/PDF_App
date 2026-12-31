@@ -12,7 +12,7 @@ PACKAGED_APP_MESSAGE = "This option needs a Python installation and is not avail
 def run_package_command(cmd, log, cancelled=None):
     cancelled = cancelled or (lambda: False)
     if cancelled():
-        return {"ok": False, "cancelled": True, "error": "Cancelled"}
+        return {"ok": False, "cancelled": True, "error": "Canceled"}
     if cmd[0] == sys.executable and not subprocess.can_install_python_packages():
         # In a packaged app this would start a second Papyrus instead of Python.
         return {"ok": False, "error": PACKAGED_APP_MESSAGE}
@@ -24,7 +24,7 @@ def run_package_command(cmd, log, cancelled=None):
         return {"ok": False, "cancelled": True, "still_running": result.still_running,
                 "error": "Papyrus stopped waiting, but the installer is still open. Finish or close it there."}
     if result.cancelled:
-        return {"ok": False, "cancelled": True, "error": "Cancelled"}
+        return {"ok": False, "cancelled": True, "error": "Canceled"}
     return {"ok": result.ok, "error": "" if result.ok else result.output or f"The installer ended with code {result.returncode}."}
 
 
@@ -61,7 +61,7 @@ def install_system_dependency(spec, log, cancelled):
         error = result.get("error") or ""
         # pkexec exits 126/127 when the password prompt is dismissed or denied.
         if "dismissed" in error.lower() or "not authorized" in error.lower() or "code 126" in error:
-            error = "Installation was not authorised. " + manual_install_hint()
+            error = "Installation was not authorized. " + manual_install_hint()
         return {"ok": False, "error": error}
     if system_status(spec) != "ready":
         return {"ok": False, "error": "The installer finished but the program was not found. "

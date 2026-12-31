@@ -1,9 +1,13 @@
 """Meaning search over unindexed sources raises one toast per source, with an Index now action."""
+import pytest
 from PySide6.QtCore import QObject, Signal
 
+from core.backends.embedding_errors import EmbeddingServerUnavailable
 from core.models.intelligence_models import ArtifactRecord, StageSpec
-from core.services.intelligence.index_coverage import NOTICE_KEY, REINDEX_ACTION, IndexCoverageMonitor
+from core.services.intelligence.index_coverage import MISFIT_KEY, NOTICE_KEY, REINDEX_ACTION, IndexCoverageMonitor
 from core.services.intelligence.stage_notices import RETRY_ACTION, StageFailureNotices
+from core.services.intelligence.vector_fit import IndexDoesNotFit
+from core.services.intelligence.vector_similarity import query_embedding
 from core.services.notifications import NotificationService
 from tests.services.intelligence.vector_fakes import FakeLLM, Project
 
@@ -98,6 +102,12 @@ def test_ai_off_says_so_once_and_a_failed_embedding_call_is_reported():
     assert "Ollama is not running" in shown[-1].message
 
 
+def test_a_model_that_is_not_running_is_said_in_plain_words():
+    *_rest, monitor, shown = _setup()
+    monitor.search_failed(EmbeddingServerUnavailable("HTTPConnectionPool(host='127.0.0.1', port=11434): Max retries"))
+    assert "did not answer" in shown[-1].message and "HTTP" not in shown[-1].message
+
+
 def test_a_failed_stage_names_the_source_and_error_and_retry_requeues_it():
     pm, _llm, scheduler, notifications, _m, shown = _setup()
     pm.db_intelligence.upsert_stage_status("s1", "embeddings", {"status": "failed", "error_text": "model missing"})
@@ -146,3 +156,46 @@ def test_index_now_counts_a_hand_off_to_the_qt_thread_as_queued():
     scheduler._jobs_by_key.clear()
     scheduler.enqueue_source = lambda source_id, **kwargs: []      # paused source / disabled stage
     assert monitor.reindex(["s1"]) == 0
+
+
+def _indexed(llm, count=9):
+    texts = [f"Shaded streets were cooler than open squares in survey number {n}" for n in range(count)]
+    llm.collection.upsert([f"p{n}" for n in range(count)], llm.get_batch_embeddings(texts), texts,
+                          [{"model_name": "nomic-embed-text:latest"}] * count)
+
+
+def test_an_index_from_the_same_model_is_checked_once_and_then_searched():
+    llm = FakeLLM()
+    query_embedding(llm, "shade")                         # an empty index says nothing, so it is asked again
+    _indexed(llm)
+    query_embedding(llm, "shade")
+    asked = len(llm.embedded)
+    assert query_embedding(llm, "trees") and len(llm.embedded) == asked
+
+
+def test_an_index_from_another_copy_of_the_model_is_explained_and_not_searched():
+    pm, llm, scheduler, notifications, monitor, shown = _setup()
+    _indexed(llm)
+    original = llm.get_batch_embeddings
+    llm.get_batch_embeddings = lambda texts: [vector[::-1] for vector in original(texts)]
+    for _ in range(2):                                    # never remembered as fine
+        with pytest.raises(IndexDoesNotFit, match="does not match your copy"):
+            query_embedding(llm, "shade")
+    try:
+        query_embedding(llm, "shade")
+    except IndexDoesNotFit as error:
+        monitor.search_failed(error)
+    notice = shown[-1]
+    assert notice.key == MISFIT_KEY and "exact words only" in notice.message
+    monitor._reindex_action(notice.action.payload)
+    assert [source for source, _options in scheduler.queued] == ["s1", "s2", "s3"]
+    assert pm.db_intelligence.count_artifact_embeddings() == 0      # nothing foreign is reused
+
+
+def test_vectors_made_before_task_prefixes_still_fit():
+    llm = FakeLLM()
+    _indexed(llm)
+    prefixed = llm.get_batch_embeddings
+    llm.get_batch_embeddings = lambda texts: [[1.0] + [0.0] * 31 if text.startswith("search_document") else vector
+                                              for text, vector in zip(texts, prefixed(texts))]
+    assert query_embedding(llm, "shade")

@@ -71,7 +71,7 @@ class IntelligenceReviewDialog(QDialog):
         self._change_signal = getattr(getattr(app_context,"bus",None),"intelligence_state_changed",None)
         if self._change_signal is not None:
             self._change_signal.connect(self._external_change,Qt.ConnectionType.QueuedConnection)
-        QTimer.singleShot(0, self.reload)
+        QTimer.singleShot(0, self, self.reload)
 
     def _external_change(self, event, _):
         if self._closing or event not in {IntelligenceEvent.ARTIFACT_REVIEWED,IntelligenceEvent.KNOWLEDGE_REVIEWED}:

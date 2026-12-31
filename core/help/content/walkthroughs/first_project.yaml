@@ -10,7 +10,7 @@ outcome: You have a project with one processed source.
 help: [core.project.create_open, core.documents.import, core.documents.processing_choices]
 steps:
 - id: prepare
-  title: Choose something to practise with
+  title: Choose something to practice with
   text: |
     Pick one document you know well, ten to thirty pages if possible. You will see at once what Papyrus finds, and what it misses.
 
@@ -20,7 +20,7 @@ steps:
   text: |
     Click {ui:Project}, then {ui:New Project...}. Choose a folder you back up, and a name.
 
-    To practise in a project you already have, choose {ui:Open Project...} instead.
+    To practice in a project you already have, choose {ui:Open Project...} instead.
   target: toolbar.project_btn
   done_when: {any: [{event: project.opened}, {condition: project.open}]}
   help: core.project.create_open
@@ -32,7 +32,7 @@ steps:
     **Process added sources** opens. It decides what Papyrus looks for:
 
     - Keep the suggested preset. You can run more later.
-    - A grey step needs something that is not installed, and says what. The others work without it.
+    - A gray step needs something that is not installed, and says what. The others work without it.
 
     Then confirm. Papyrus does not copy the file, it remembers where it is.
   target: explorer.add_btn
@@ -51,7 +51,6 @@ steps:
 
     This step is marked as done as soon as the first results are stored.
   done_when: {condition: project.has_findings}
-  help: core.intelligence.processing
 - id: end
   title: What you have now
   text: |

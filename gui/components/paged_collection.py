@@ -80,6 +80,11 @@ class PagedCollection(QWidget):
         self.pending_selection = -1
         self.model.replace(snapshot.get('items') or [])
         self.pager.apply(snapshot)
+        further = self.pager.next_cursor
+        if further and not self.model.rowCount():       # the first sources can be without any record
+            self.status.setText('Looking further…')
+            QTimer.singleShot(0, self, lambda: self.pager.skip_page(further))
+            return
         self.status.setText('\n'.join(snapshot.get('diagnostics') or []) or 'Select a record. More pages may contain additional matches.')
         if self.model.rowCount():
             self.view.setCurrentIndex(self.model.index(0))
@@ -94,6 +99,12 @@ class PagedCollection(QWidget):
             self.pending_selection = current.row()
             self.detail.setEnabled(False)
             self.selection_timer.start()
+
+    def publish_now(self):
+        """Show the chosen record without the short wait that keeps arrow keys quick."""
+        self.selection_timer.stop()
+        self.pending_selection = self.view.currentIndex().row()
+        self._publish_selection()
 
     def _publish_selection(self):
         if 0 <= self.pending_selection < self.model.rowCount():

@@ -17,7 +17,7 @@ from core.help.help_registry import HelpRegistry
 from core.help.models import HelpTopic
 from core.help.walkthrough_loader import WALKTHROUGHS_DIR
 from core.help.walkthrough_registry import WalkthroughRegistry
-from gui.help import help_page
+from gui.help import help_links
 from gui.help.help_center_dialog import HelpCenterDialog
 from tests import capability_helpers as setups
 
@@ -56,11 +56,11 @@ def _click(window, address: str) -> None:
     window.page.body.anchorClicked.emit(QUrl(address))
 
 
-def test_seven_categories_and_only_the_first_is_open(window):
+def test_all_categories_and_only_the_first_is_open(window):
     tree = window._topic_list
     tops = [tree.topLevelItem(i) for i in range(tree.topLevelItemCount())]
     assert tuple(top.text(0) for top in tops) == CATEGORIES
-    assert [top.isExpanded() for top in tops] == [True] + [False] * 6
+    assert [top.isExpanded() for top in tops] == [True] + [False] * (len(CATEGORIES) - 1)
     assert window.page.topic is not None and _text(window)
 
 
@@ -93,7 +93,7 @@ def test_search_lists_pages_and_clearing_it_returns_to_the_contents(window):
     assert window._topic_list.topLevelItemCount() == 0 and "Nothing found" in window._list_label.text()
     window._search_bar.clear()
     window._run_search()
-    assert window._topic_list.topLevelItemCount() == 7 and window.page.topic.id == "core.tts.overview"
+    assert window._topic_list.topLevelItemCount() == len(CATEGORIES) and window.page.topic.id == "core.tts.overview"
 
 
 def test_requirements_follow_what_is_installed(window):
@@ -106,16 +106,16 @@ def test_requirements_follow_what_is_installed(window):
 
 def test_links_do_only_what_they_name(window, monkeypatch):
     opened, asked, setup = [], [], []
-    monkeypatch.setattr(help_page.QDesktopServices, "openUrl", lambda url: opened.append(url.toString()))
-    answer = [help_page.QMessageBox.StandardButton.No]
-    monkeypatch.setattr(help_page.QMessageBox, "question", lambda *a: asked.append(a) or answer[0])
+    monkeypatch.setattr(help_links.QDesktopServices, "openUrl", lambda url: opened.append(url.toString()))
+    answer = [help_links.QMessageBox.StandardButton.No]
+    monkeypatch.setattr(help_links.QMessageBox, "question", lambda *a: asked.append(a) or answer[0])
     monkeypatch.setattr("gui.components.capability_gate.open_ai_setup", lambda ctx, target, parent: setup.append(target))
     for address in ("file:///etc/passwd", "javascript:alert(1)", "ftp://example.com", "run:rm"):
         _click(window, address)
     assert not (opened or asked or setup or window.sent)
     _click(window, "https://example.com/page")
     assert asked and not opened
-    answer[0] = help_page.QMessageBox.StandardButton.Yes
+    answer[0] = help_links.QMessageBox.StandardButton.Yes
     _click(window, "https://example.com/page")
     assert opened == ["https://example.com/page"]
     _click(window, "settings:backend:ollama")
@@ -148,15 +148,17 @@ def test_it_fits_a_small_screen(window):
 
 
 def test_tutorials_of_hidden_features_are_not_offered(window, monkeypatch):
+    from core.registries.release_availability import RELEASE
+    monkeypatch.setitem(RELEASE, "demo_feature", "hidden")
     window._ctx.help_service.walkthroughs.register_data({
-        "id": "demo.agent", "title": "Research Agent", "release": "research_agent",
+        "id": "demo.agent", "title": "Demo of a hidden feature", "release": "demo_feature",
         "steps": [{"id": "a", "title": "A", "text": "x"}]})
     names = lambda: [window._tutorials_list.item(i).text() for i in range(window._tutorials_list.count())]
     window.show_tutorials_tab()
-    assert names() and not any("Research Agent" in name for name in names())
-    monkeypatch.setenv("PAPYRUS_FEATURES", "research_agent=on")
+    assert names() and not any("Demo of" in name for name in names())
+    monkeypatch.setenv("PAPYRUS_FEATURES", "demo_feature=on")
     window.show_tutorials_tab()
-    assert any("Research Agent" in name for name in names())
+    assert any("Demo of" in name for name in names())
 
 
 def test_every_built_in_dock_has_a_page(window):

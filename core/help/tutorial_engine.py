@@ -50,6 +50,7 @@ class TutorialEngine(QObject, _ManagedSignalMixin):
     # Signals consumed by TutorialOverlay / HelpGUICoordinator
     state_changed = Signal(object)           # TutorialState
     step_ready = Signal(object, object)      # TutorialStep, QWidget (target)
+    last_step_done = Signal()                # done by the user; its text stays until they press Finish
     tutorial_completed = Signal(str)         # tutorial_id
     tutorial_cancelled = Signal(str)         # tutorial_id
     tutorial_failed = Signal(str, str)       # tutorial_id, reason
@@ -234,7 +235,21 @@ class TutorialEngine(QObject, _ManagedSignalMixin):
         return None
 
     def _on_step_done_by_user(self) -> None:
-        self.advance()
+        """Go on by itself, except from the last text: only the user closes that one."""
+        if self.on_last_step:
+            self.last_step_done.emit()
+        else:
+            self.advance()
+
+    @property
+    def on_last_step(self) -> bool:
+        return self._state == TutorialState.WAITING_FOR_INTERACTION and self._current_step_index == self.step_count - 1
+
+    def note_done(self) -> None:
+        """The walkthrough noticed that its step is done. A guide still on the way there goes on."""
+        if self.on_last_step:
+            self._watcher.disarm()
+            self.last_step_done.emit()
 
     def _start_poll(self) -> None:
         self._poll_elapsed_ms = 0

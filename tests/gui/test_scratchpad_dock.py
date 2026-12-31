@@ -107,3 +107,28 @@ def test_app_appends_arrive_live_without_moving_the_cursor_or_losing_typing(app)
     assert "Doe (2001)" in service.get_pad(added["pad_id"])["text"]
     widget.shutdown()
     window.close()
+
+
+def test_closing_the_dock_keeps_what_was_typed_last(app):
+    """The autosave waits a moment; a dock closed before that still saves."""
+    from gui.managers.dock_manager import DockDefinition, DockManager
+    pm, bus = Project(), Bus()
+    service = ScratchpadService(pm, bus)
+    ctx = SimpleNamespace(scratchpad_service=service, bus=bus)
+
+    def make(window):
+        dock = QDockWidget("Scratchpad", window)
+        dock.setWidget(ScratchpadWidget(ctx, dock))
+        return dock
+
+    window = QMainWindow()
+    window.show()
+    manager = DockManager(window)
+    manager.register(DockDefinition("scratchpads", "ScratchDock", "Scratchpad", Qt.DockWidgetArea.RightDockWidgetArea, False, make))
+    dock = manager.spawn("scratchpads")
+    dock.widget().autosave.setInterval(60_000)
+    dock.widget().editor.setPlainText("typed just before closing")
+    dock.close()
+    QApplication.processEvents()
+    assert "typed just before closing" in str(service.pad_for_dock("ScratchDock_1"))
+    window.close()

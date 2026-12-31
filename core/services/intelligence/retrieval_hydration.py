@@ -83,7 +83,10 @@ def _canonical_results(
 
 
 def _canonical_metadata(db, source_ids, plan, item, metadata):
-    """Retain relation explanations only when their current edge validates."""
+    """Retain the matched part of a long item, and relation explanations only when their current edge validates."""
+    matched = (item.metadata or {}).get("matched_range")
+    if matched:
+        metadata = {**metadata, "matched_range": matched}
     path = (item.metadata or {}).get("relation_path") or {}
     edge_id, origin_id = path.get("edge_id"), path.get("from_artifact_id")
     if not edge_id or not origin_id:

@@ -43,6 +43,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 AUTO_HINT = "Papyrus moves on as soon as you do this."
+DONE_NOTE = "Done. Press Finish when you have read this."
 _DIM_ALPHA = 140
 _SPOTLIGHT_PADDING = 8
 _CARD_MIN_W = 360
@@ -136,8 +137,10 @@ class TutorialCard(QFrame):
         html = html.replace("\n\n", "<br><br>").replace("\n", "<br>")
         html = re.sub(r"(?m)^- (.+)(?:<br>|$)", r"• \1<br>", html)
         html = re.sub(r"(?m)^## (.+?)(?:<br>|$)", r"<b style='font-size:14px'>\1</b><br>", html)
+        self._html = html
         waits = normalized_advance(step.advance_condition) != ADVANCE_NEXT
-        if waits:                     # the step continues by itself once the user does it
+        last = index >= total - 1
+        if waits and not last:        # the step continues by itself once the user does it
             html += f"<br><br><i>{AUTO_HINT}</i>"
         self._step_label.setText(html)
         if single_step:
@@ -145,16 +148,23 @@ class TutorialCard(QFrame):
             self._back_btn.hide()
             self._skip_btn.hide()
             self._exit_btn.hide()
-            self._next_btn.setText("Skip" if waits else "Got it")
+            self._next_btn.setText("Finish")
         else:
             self._counter_label.show()
             self._back_btn.show()
-            self._skip_btn.show()
+            self._skip_btn.setVisible(not last)
             self._exit_btn.show()
             self._counter_label.setText(f"Step {index + 1} of {total}")
             self._back_btn.setEnabled(index > 0)
-            self._next_btn.setText("Skip →" if waits else "Finish" if index == total - 1 else "Next →")
+            self._next_btn.setText("Finish" if last else "Skip →" if waits else "Next →")
         self._scroll.verticalScrollBar().setValue(0)
+
+    def mark_done(self) -> None:
+        """The last step was done: say so, and wait for the user."""
+        self._step_label.setText(self._html + f"<br><br><b>{DONE_NOTE}</b>")
+        self._next_btn.setText("Finish")
+        self._skip_btn.hide()
+        self._exit_btn.hide()
 
     def keyPressEvent(self, event) -> None:
         if event.key() == Qt.Key.Key_Escape:
@@ -239,8 +249,9 @@ class TutorialOverlay(QWidget):
 
         # Wire engine signals
         engine.step_ready.connect(self._on_step_ready)
-        engine.tutorial_completed.connect(lambda _: self._hide_overlay())
-        engine.tutorial_cancelled.connect(lambda _: self._hide_overlay())
+        engine.last_step_done.connect(self._on_last_step_done)
+        engine.tutorial_completed.connect(self._on_tutorial_ended)
+        engine.tutorial_cancelled.connect(self._on_tutorial_ended)
         engine.tutorial_failed.connect(self._on_tutorial_failed)
 
         # Transparent to mouse so the underlying docks/viewer are still usable
@@ -275,8 +286,16 @@ class TutorialOverlay(QWidget):
         self._card.show()
         self._card.raise_()
 
+    def _on_last_step_done(self) -> None:
+        """Lift the shade so the result can be seen; the text stays until the user presses Finish."""
+        self.hide()
+        self._card.mark_done()
+
     def _on_tutorial_failed(self, tutorial_id: str, reason: str) -> None:
         self._hide_overlay()          # HelpGUICoordinator reports the reason (one toast)
+
+    def _on_tutorial_ended(self, _tutorial_id) -> None:
+        self._hide_overlay()
 
     def _hide_overlay(self) -> None:
         self.hide()

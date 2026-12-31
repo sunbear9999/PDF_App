@@ -11,7 +11,7 @@
 #define Source "https://github.com/sunbear9999/PDF_App"
 
 [Setup]
-; Never change AppId: Windows uses it to recognise an upgrade.
+; Never change AppId: Windows uses it to recognize an upgrade.
 AppId={{7E0B7B0E-5C1B-4E0C-9B63-0A6B1B9C5D21}
 AppName={#AppName}
 AppVersion={#AppVersion}
@@ -38,6 +38,7 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
+ChangesAssociations=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -55,6 +56,14 @@ Source: "..\..\dist\Papyrus\*"; DestDir: "{app}"; Flags: recursesubdirs createal
 [Icons]
 Name: "{autoprograms}\Papyrus"; Filename: "{app}\Papyrus.exe"; AppUserModelID: "Papyrus.ResearchAssistant"
 Name: "{autodesktop}\Papyrus"; Filename: "{app}\Papyrus.exe"; Tasks: desktopicon; AppUserModelID: "Papyrus.ResearchAssistant"
+
+[Registry]
+; Double-clicking a project opens it in Papyrus (project_to_open in main.py). HKA is this user, or everyone when installed for all.
+Root: HKA; Subkey: "Software\Classes\.pdfproj"; ValueType: string; ValueData: "Papyrus.Project"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.pdfproj\OpenWithProgids"; ValueType: string; ValueName: "Papyrus.Project"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Papyrus.Project"; ValueType: string; ValueData: "Papyrus project"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Papyrus.Project\DefaultIcon"; ValueType: string; ValueData: "{app}\Papyrus.exe,0"
+Root: HKA; Subkey: "Software\Classes\Papyrus.Project\shell\open\command"; ValueType: string; ValueData: """{app}\Papyrus.exe"" ""%1"""
 
 [Run]
 Filename: "{app}\Papyrus.exe"; Description: "{cm:LaunchProgram,Papyrus}"; Flags: nowait postinstall skipifsilent

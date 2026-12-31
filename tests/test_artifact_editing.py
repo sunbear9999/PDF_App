@@ -284,8 +284,8 @@ def test_manual_citation_assignment_survives_full_extraction_rebuild():
     cite = pm.db_intelligence.list_artifacts(source_id="s1", artifact_type="in_text_citation")[0]
     assert cite["exact_text"] == "[1]"
     assert cite["metadata"]["context_text"] == blocks[0].exact_text
-    assert cite["extractor_version"] == "2.1"
-    assert cite["metadata"]["producer"]["producer_version"] == "2.1"
+    assert cite["extractor_version"] == "2.2"
+    assert cite["metadata"]["producer"]["producer_version"] == "2.2"
     entries = pm.db_intelligence.list_artifacts(source_id="s1", artifact_type="citation_entry")
     alternative = next(entry for entry in entries if (entry.get("metadata") or {}).get("reference_number") == "2")
     service.assign_citation(cite["artifact_id"], alternative["artifact_id"])
@@ -293,30 +293,6 @@ def test_manual_citation_assignment_survives_full_extraction_rebuild():
     assert service.citation_assignments("s1")[cite["artifact_id"]] == alternative["artifact_id"]
     assert pm.db_intelligence.get_artifact(cite["artifact_id"])["review_state"] == "corrected"
     assert len(pm.db_intelligence.list_artifacts(source_id="s1", artifact_type="in_text_citation", status="complete")) == 1
-
-
-def test_reviewed_relation_promotes_matching_graph_candidate():
-    from core.services.intelligence.grounded_argument_graph_service import (
-        GroundedArgumentGraphService,
-    )
-
-    rows = [
-        {"artifact_id": "claim", "artifact_type": "argument_unit", "source_id": "s1",
-         "exact_text": "The proposed policy significantly improves voter turnout across local elections.",
-         "metadata": {"argument_role": "claim"}},
-        {"artifact_id": "reason", "artifact_type": "argument_unit", "source_id": "s1",
-         "exact_text": "Because ballot rankings retain lower preferences, more voters can express meaningful choices.",
-         "metadata": {"argument_role": "reasoning"}},
-    ]
-    graph = GroundedArgumentGraphService().build(
-        rows, [{"source_artifact_id": "reason", "target_artifact_id": "claim",
-                "edge_type": "reasons", "evidence_ids": ["reason"], "verified": True}],
-        mode_id="argument_map", contract={},
-    )
-    assert any(relation["grounding"] == "reviewed_assertion"
-               and relation["suggested"] is False
-               for relation in graph["relations"])
-    assert graph["quality"]["reviewed_relation_count"] >= 1
 
 
 def test_corrected_date_updates_fast_timeline_projection():

@@ -86,7 +86,7 @@ class ReadingPagePanel(QWidget):
         bus = getattr(ctx, "bus", None)
         self._connections = []
         for name, slot in (("gui_action_requested", self._on_gui), ("source_switched", self._on_switched),
-                           ("intelligence_state_changed", lambda *_: self.change_timer.start()),
+                           ("intelligence_state_changed", self._on_intelligence_changed),
                            ("project_clearing_started", self.clear)):
             signal = getattr(bus, name, None)
             if signal is not None:
@@ -164,6 +164,9 @@ class ReadingPagePanel(QWidget):
             self.rows = []
             self.where.setText("")
             self._show_empty(EMPTY_NOT_PDF)
+
+    def _on_intelligence_changed(self, _event, _payload) -> None:
+        self.change_timer.start()
 
     def set_expanded(self, expanded: bool) -> None:
         self.toggle.setChecked(expanded)

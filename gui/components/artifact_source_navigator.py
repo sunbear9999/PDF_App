@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Callable, List
 
+from shiboken6 import isValid
 from PySide6.QtCore import QObject, QThread, Signal
 from PySide6.QtWidgets import QApplication, QLabel
 
@@ -103,7 +104,7 @@ class ArtifactSourceNavigator(QObject):
         self._generation += 1
 
     def _current(self, worker) -> bool:
-        return not self._closing and (worker is None or worker.generation == self._generation)
+        return isValid(self) and not self._closing and (worker is None or worker.generation == self._generation)
 
     def _navigate_resolved(self, target: dict, worker=None, fallback=None) -> None:
         if not self._current(worker):

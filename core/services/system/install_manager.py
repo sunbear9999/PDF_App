@@ -119,11 +119,11 @@ class InstallManager(QObject):
             return
         job.stop.set()
         if job is self._running:
-            job.state, job.message, job.percent = InstallState.CANCELLING, "Cancelling…", -1
+            job.state, job.message, job.percent = InstallState.CANCELLING, "Canceling…", -1
             self.changed.emit(key)
         else:
             self._waiting.remove(job)
-            self._finish(job, InstallState.CANCELLED, "Cancelled")
+            self._finish(job, InstallState.CANCELLED, "Canceled")
             self._describe_waiting()
 
     def dismiss(self, key: str) -> None:
@@ -185,7 +185,7 @@ class InstallManager(QObject):
 
     def _report(self, job: InstallJob) -> None:
         if job.state is InstallState.CANCELLING:
-            job.message, job.percent = "Cancelling: finishing the current step…", -1
+            job.message, job.percent = "Canceling: finishing the current step…", -1
         self._progressed.emit(job.key)
 
     def _ended(self) -> None:
@@ -198,7 +198,7 @@ class InstallManager(QObject):
         if outcome.get("ok"):
             self._finish(job, InstallState.DONE, "")
         elif outcome.get("cancelled") or job.stop.is_set():
-            self._finish(job, InstallState.CANCELLED, str(outcome.get("error") or "Cancelled"))
+            self._finish(job, InstallState.CANCELLED, str(outcome.get("error") or "Canceled"))
         else:
             self._finish(job, InstallState.FAILED, str(outcome.get("error") or "The installation failed."))
         self._start_next()

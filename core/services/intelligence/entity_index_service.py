@@ -23,7 +23,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from core.models.entity_categories import type_label
 from core.models.intelligence_models import ArtifactQuery, ModelRole
 from core.registries.embedding_profile_registry import profile_for
-from core.services.intelligence.embedding_identity import embedding_input_hash, validate_vectors
+from core.services.intelligence.embedding_identity import embedding_input_hash, same_model, validate_vectors
 from core.services.intelligence.vector_similarity import query_embedding, stored_vector
 
 PROJECT_SCOPE = "__project__"
@@ -36,13 +36,17 @@ SYNC_AFTER_STAGES = {"entities", "entity_linking"}
 SYNC_AFTER_EVENTS = {"knowledge_reviewed", "artifact_reviewed", "research_focus_changed"}
 
 Item = Tuple[str, Dict[str, Any]]          # (vector text, metadata)
+# The words indexed for a type. They are part of what stored vectors were made from, so they stay as
+# they are when the label people see changes; otherwise every such name would be indexed again.
+INDEXED_TYPE_WORDS = {"ORG": "organisation"}
 
 
 def entity_text(row: Dict[str, Any]) -> str:
     meta = row.get("metadata") or {}
     name = str(row.get("exact_text") or "").strip()
     aliases = [a for a in (meta.get("aliases") or []) if str(a).strip() and a != name][:MAX_ALIASES]
-    text = f"{name} ({type_label(meta.get('entity_type')).lower()})"
+    kind = meta.get("entity_type")
+    text = f"{name} ({INDEXED_TYPE_WORDS.get(str(kind or '').upper()) or type_label(kind).lower()})"
     return f"{text}; also {', '.join(aliases)}" if aliases else text
 
 
@@ -122,7 +126,8 @@ class EntityIndexService:
                   if row.get("embedding_ref_type") == REF_TYPE}
         hashes = {identity: self._hash(model, identity, item) for identity, item in items.items()}
         pending = [i for i in items if not (ledger.get(i, {}).get("status") == "complete"
-                   and ledger[i].get("input_hash") == hashes[i] and ledger[i].get("model_name") == model)]
+                   and same_model(ledger[i].get("model_name"), model)
+                   and ledger[i].get("input_hash") in (hashes[i], self._hash(ledger[i]["model_name"], i, items[i])))]
         if self._vectors_missing(collection, ledger, items):
             pending = list(items)
         embedded = 0

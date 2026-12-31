@@ -56,11 +56,12 @@ def _sources(nodes, relations, index):
     for node in nodes:
         if node["entity_type"] not in CLAIM_TYPES:
             continue
-        count = _metrics(node).get(C.METRIC_SOURCES) or 0
+        metrics = _metrics(node)  # a source that only criticises does not back the claim
+        count = metrics.get(C.METRIC_SUPPORTING_SOURCES, metrics.get(C.METRIC_SOURCES)) or 0
         contributors = (_metrics(node).get(C.METRIC_CONTRIBUTORS) or {})
         evidence = set(contributors.get("for", ())) | set(contributors.get("against", ()))
         if count == 0:
-            rows.append(issue("sources", node, "No source behind this claim yet.", focus=evidence,
+            rows.append(issue("sources", node, "No source backs this claim yet.", focus=evidence,
                               todo_verb="Find a source for", todo_steps=("Find a source that agrees",
                                                                          "Add the quote and connect it")))
         elif count == 1:

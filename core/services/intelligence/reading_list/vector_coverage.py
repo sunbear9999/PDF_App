@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Dict, Iterable, Optional
 
+from core.services.intelligence.embedding_identity import model_spellings
+
 # Same types the Embeddings stage indexes (``artifact_embedding_service._EMBED_TYPES``).
 EMBEDDED_TYPES = ("block", "sentence", "transcript_segment", "argument_unit", "summary", "table_row")
 MIN_MISSING = 10                 # small differences come from rows the stage deliberately skips
@@ -31,7 +33,7 @@ def missing_vectors(db, source_ids: Optional[Iterable[str]], model_name: str) ->
             EMBEDDED_TYPES).fetchall())
         embedded = dict(conn.execute(
             "SELECT source_id, COUNT(*) FROM intelligence_artifact_embeddings WHERE embedding_ref_type='chroma' "
-            "AND status='complete' AND model_name=? GROUP BY source_id", (model_name,)).fetchall())
+            "AND status='complete' AND model_name IN (?,?) GROUP BY source_id", model_spellings(model_name)).fetchall())
     except Exception:
         return {}
     result = {}

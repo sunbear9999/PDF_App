@@ -2,8 +2,8 @@
 # Check your changes: pytest -q tests/services/help
 
 - id: core.papyrus.overview
-  title: What Papyrus is
-  summary: Papyrus keeps your sources, notes, evidence and writing for one research project together on your computer.
+  title: What is Papyrus?
+  summary: Papyrus is an all-in-one Research Workspace that allows you to take notes, read sources, manage citations, and write papers all in one app. It includes a variety of locally-running Machine Learning (ML) and Generative AI tools to make finding new sources, searching existing ones, and organizing notes easier.
   category: Getting Started
   subcategory: Basics
   level: beginner
@@ -11,11 +11,9 @@
   related_topics: [core.setup.kinds_of_processing, core.project.create_open, core.documents.import, core.limits]
   tutorial_ids: [core.walkthrough.find_your_way]
   body: |
-    Papyrus is a research workspace. You collect sources in a project, read and annotate them, find evidence, connect it into arguments, and write.
-
     **Most of it works without any AI model:** reading, highlighting, notes, tags, searching by words, citations, timelines, the workspace and essays.
 
-    You can add more, one piece at a time: search by meaning, better recognition of names, text from scans, text from recordings, or a chat model that runs on your computer. [What each kind does](topic:core.setup.kinds_of_processing)
+    You can add more features based on your needs: search by meaning, better recognition of names, text from scans, text from recordings, or a chat model that runs on your computer. [What each kind does](topic:core.setup.kinds_of_processing)
 
     ## Where things are
 
@@ -30,11 +28,11 @@
 
     ## What stays yours
 
-    Papyrus shows where results come from, so you can check them. It does not decide what is true: a found passage, a suggested link or a generated answer is something to read and judge.
+    Papyrus shows where results come from, so you can always check against the source. It does not decide what is true: a found passage, a suggested link or a generated answer is somewhere to start, not an answer.
 
 - id: core.setup.kinds_of_processing
   title: Rules, embeddings, small models and chat models
-  summary: Four different kinds of processing. You can use any of them without the others.
+  summary: Four different kinds of processing. You can install and use any of them without the others.
   category: Getting Started
   subcategory: Basics
   level: beginner
@@ -47,11 +45,11 @@
     | Kind | What it does | Writes text? | Needs |
     |---|---|---|---|
     | **Rules** | Finds citations, dates, headings, names and argument words by fixed rules | No | Nothing |
-    | **Embeddings** | Finds passages that mean the same in other words | No | An embedding model and the program that runs it |
+    | **Embeddings** | Finds passages that mean the same in other words | No | An embedding model and the program that runs it (Ollama or llama.cpp) |
     | **Small models** | One task each: names, languages, scans, recordings | No | Each is a separate install |
-    | **Generative (chat) model** | Answers, brainstorms, drafts | **Yes** | Ollama and a chat model |
+    | **Generative (chat) model** | Answers, brainstorms, drafts | **Yes, but won't draw conclusions or write papers for you** | Ollama or llama.cpp and a chat model |
 
-    **You do not need a chat model for the first three.** Search by meaning and chat can both use Ollama. Installing Ollama for search does not install a chat model.
+    **You do not need a chat model for the first three.** Search by meaning and chat both use Ollama. Installing Ollama for search does not install a chat model.
 
     Everything in this table runs on your computer.
 
@@ -60,10 +58,10 @@
     <!-- more -->
     ## Which results can be wrong, and how
 
-    - **Rules** miss things that are worded unusually, and can mistake a heading for a name. They give the same result every time.
-    - **Embeddings** rank passages by similarity. A similar passage may disagree with you, or be about something else.
-    - **Small models** guess a type or a relation. Each result keeps its source, so you can check and correct it.
-    - **Generative models** can state false things fluently. Check the passages they cite.
+    - **Rules** miss things that are worded unusually, and can mistake a heading for a name. They may also fail on unique citation styles, or incorrectly recognize numbers as dates. They give the same result every time.
+    - **Embeddings** rank passages by similarity. Similarity in meaning doesn't mean similarity in interpretation, a passage disagreeing with another may be marked as similar. Embedding models aren't perfect, so some unrelated passages may also appear.
+    - **Small models** guess a type or a relation. They may misidentify names, suggest incorrect relations, or mark irrelevant things as concepts. Each result keeps its source, so you can check and correct it.
+    - **Generative models** can state false things confidently, or take passages out of context. Always check the source documents they cite.
 
 - id: core.help.whats_this
   title: Getting help while you work
@@ -76,7 +74,7 @@
   body: |
     - **F1** opens help for the panel you last clicked.
     - **Shift+F1**, then click any control. **Escape** cancels.
-    - {icon:help} **Help** → {ui:Help Center} has all pages. Search understands everyday words, for example "read aloud" or "scan".
+    - {icon:help} **Help** → {ui:Help Center} has all pages. Search to find pages related to what you're looking for.
     - {icon:help} **Help** → {ui:All Guided Walkthroughs} shows features step by step.
 
     Pages list what a feature needs and whether it is ready on this computer.
@@ -97,11 +95,11 @@
     1. Click {icon:folder} **Project** at the left of the toolbar.
     2. Choose {ui:New Project...} or {ui:Open Project...}.
 
-    Papyrus opens your last project when it starts.
+    Papyrus opens your last project when it starts. Double-click a `.pdfproj` file in your file manager to start with that project instead.
 
     ## Save
 
-    Most changes are kept as you make them, and Papyrus saves everything every five minutes. {icon:save} **Save Project** does it now. Saving also writes your highlights into the PDF files themselves.
+    Most changes are kept as you make them, and Papyrus saves everything every five minutes. {icon:save} **Save Project** does it now. Saving also writes your highlights into the PDF files themselves (opening the PDF in a different app will retain the highlights and notes).
 
     {ui:Save Project As...} makes a full copy under a new name and continues in the copy.
 
@@ -116,7 +114,7 @@
     <!-- more -->
     ## One window per project
 
-    A project can be open in one Papyrus window at a time. While it is open there is a small `.lock` file beside it. If Papyrus closed unexpectedly, the lock is ignored the next time; you do not have to delete it.
+    A project can be open in one Papyrus window at a time.
 
 - id: core.project.backup
   title: Back up, move or hand over a project
@@ -139,7 +137,7 @@
 
     1. Copy the project files, and the folder with your documents.
     2. Open the project there.
-    3. If documents are not found, choose {ui:Locate Missing Files...}. Papyrus recognises files by their contents.
+    3. If documents are not found, choose {ui:Locate Missing Files...}. Papyrus recognizes files by their contents.
 
     Installed models do not travel with a project. Saved results stay readable without them.
 
@@ -181,7 +179,7 @@
   tutorial_ids: [core.walkthrough.find_your_way, core.walkthrough.first_project]
   body: |
     1. **Make a project:** {icon:folder} **Project** → {ui:New Project...}.
-    2. **Add a source** you know well: {ui:Add PDF} in the source list, or drop files on it. Keep the suggested steps and start.
+    2. **Add a source** you know well: {ui:Add PDF} in the source list, or drop files on it. Keep the suggested ingestion steps and start.
     3. **Read and mark** three passages that matter: select text, right-click, {ui:Highlight...}.
     4. **Look at what was found:** {ui:Intelligence}. Open one item and jump to where it is in the text.
     5. **Write down one claim** in the {ui:Workspace} and use {ui:Find Evidence} on it.
@@ -214,7 +212,7 @@
   related_topics: [core.help.welcome, core.setup.kinds_of_processing, core.setup.embeddings]
   capabilities: [search.meaning, ai.chat]
   body: |
-    A version of Papyrus can come with an example project: research that is already under way. If yours has one, it is in {icon:help} **Help** → {ui:Welcome Center}.
+    Papyrus comes with an example project: research that is already under way. Open it from {icon:help} **Help** → {ui:Welcome Center}.
 
     ## Your own copy
 
@@ -222,6 +220,9 @@
 
     - {ui:Make another copy} adds a fresh one beside it.
     - {ui:Start over…} opens a fresh one and keeps your earlier copy under another name. Papyrus tells you where.
+    - {ui:Go to another copy} appears when you have more than one, and lists them all.
+
+    Each copy keeps its own notes, map and place in the tutorial. {ui:Reset} in the tutorial clears only your place, not your work.
 
     ## What was prepared, and what your computer can do
 
@@ -235,25 +236,25 @@
     | Search by meaning | Needs the embedding model the example was made with | Needs an embedding model, and indexing |
     | Chat and brainstorming | Needs a chat model | Needs a chat model |
 
-    The stored index is not enough to search by meaning: your question has to be turned into numbers too, by the same model. With another model, Papyrus finds nothing by meaning instead of showing wrong matches. You can then run the **Embeddings** step again with yours.
+    The example project comes with a pre-built index, but you still need an embedding model and compatible backend to search it. It's recommended to install the same embedding model the example project was built with, otherwise you'll need to rebuild the index on your own computer which may take a bit.
 
 - id: core.help.research_walkthrough
   title: Guided walkthroughs
-  summary: Step-by-step guides that show where things are while you work in your own project.
+  summary: Step-by-step guides that show where things live in the UI.
   category: Getting Started
   subcategory: First steps
   level: beginner
-  keywords: [walkthrough, tutorial, guide, research workflow, contradictions, reading list, search terms, show me where, progress, yaml]
+  keywords: [walkthrough, tutorial, guide, research workflow, contradictions, reading list, search terms, show me where, progress]
   synonyms: [lesson, course, learn, training, how to use]
   related_topics: [core.papyrus.overview, core.intelligence.reading_list, core.help.whats_this]
   body: |
-    Choose {icon:help} **Help** → {ui:All Guided Walkthroughs}. Each one says what you will have done at the end, about how long it takes and what it needs. If something is not installed, the walkthrough says so and links to it.
+    Choose {icon:help} **Help** → {ui:All Guided Walkthroughs}. Each walkthrough gives an estimate on how long it will take to complete, and what you'll need installed to complete it.
 
-    - {ui:Show me where} dims the window and highlights the control to use. Papyrus never opens panels or changes tabs for you: it shows what to click and moves on when you do. **Escape** closes the highlight.
-    - Some steps notice that you did them and say {ui:Step done}. For others, click {ui:I did this} when you are ready. This means the step was carried out. It does not judge your research.
-    - You can skip steps, go back or jump to any step.
-    - Close the panel whenever you like. It opens again where you left off, also after a restart.
-    - {ui:Reset} clears your progress in that walkthrough. Your research is not touched.
+    - {ui:Show me where} dims the window and highlights the control to use. **Escape** closes the highlight.
+    - Some steps notice that you did them and say {ui:Step done}. For others, click {ui:I did this} when you are ready. This means the step was carried out.
+    - You can skip steps, go back to old steps, and complete the walkthrough in whatever order you want.
+    - Close the panel whenever you like. It opens again where you left off, including after a restart.
+    - {ui:Reset} clears your progress in that walkthrough. The work you've done is not affected.
 
     ## The research walkthrough
 
@@ -264,11 +265,7 @@
     <!-- more -->
     ## Walkthroughs from plugins
 
-    A plugin can add its own. They are marked *From plugin*, and disappear when the plugin is switched off. If one has a mistake in it, it is left out, and the list says why.
-
-    ## Changing or writing one
-
-    Every walkthrough is one text file in `core/help/content/walkthroughs`; the wording can be changed in any plain text editor. The file `research_walkthrough.yaml` explains the format at the top. Check a file with `python -m tools.walkthroughs check` and its name.
+    A plugin can add its own. They are marked *From plugin*, and disappear when the plugin is switched off.
 
 - id: core.todo
   title: To-do lists for research
@@ -280,28 +277,26 @@
   synonyms: [task, checklist, plan, reminder]
   related_topics: [core.intelligence.reading_list, core.notifications]
   body: |
-    Open **{icon:todo_done} To-do** from *Other Tools* in the toolbar. Every project starts with one list, **Research**; make more from the **{icon:more}** menu (one per chapter, say). Lists, groups and items are saved with the project.
+    Open **{icon:todo_done} To-do** from *Other Tools* in the toolbar. Every project starts with one list, **Research**; make more from the **{icon:more}** menu. Lists, groups and items are saved with the project.
 
     ## Adding
 
     - Type in **Add a to-do** and press Enter. The new item goes after the selected one, or into the selected group. Paste several lines to make several items.
-    - **{icon:todo} Add to To-do** elsewhere in Papyrus adds the thing under its usual group. The toast says where it went: **Show** opens the list and highlights it, **Undo** takes it back.
+    - **{icon:todo} Add to To-do** elsewhere in Papyrus adds the thing under its usual group. The notification shows where it went: **Show** opens the list and highlights it, **Undo** takes it back.
       - **Reading List**: a recommended source (*Sources to find*), a reading range (*Passages to read*), or the whole list with **{icon:todo} List to To-do** (*Reading lists to read*, its ranges and sources as steps).
       - **Intelligence**: select entities and press **{icon:todo} To-do** (*Entities to investigate*). In a merge review, **{icon:todo} Decide later** puts the pair under *Reviews to decide*; it is ticked when you decide either way.
       - **Reader**: right-click selected text → **{icon:todo} Add passage to To-do** (*Passages to follow up*), or **Investigate … later** when the selection is an entity.
       - **Workspace**: right-click a claim → **{icon:todo} Add to To-do** and pick *Find agreeing sources*, *Find disagreeing sources*, *Find counter-evidence*… (*Evidence to find*, with matching steps).
       - **Search-term cards** in the Research Assistant: **{icon:todo} To-do** keeps the card, buttons and all, under *Searches to try*.
-      - **Citations**: after an analysis, **{icon:todo} Cited works to To-do** adds every work the document cites that is not yet in your project (*Sources to find*).
       - **Notes**: right-click a note → **{icon:todo} Develop this note later**. **Essays**: **{icon:todo} To-do** next to Export adds the essay, or the selected text, under *Writing to do*.
       - **Chat**: right-click a selected claim in an answer → **{icon:todo} Verify this later** (*Claims to verify*).
       - **Reading List**: **{icon:todo}** beside a concept box adds the concept with a **{icon:play} Run Reading List** button.
       - **Housekeeping**: the *not indexed yet* toast and the OCR prompt offer **Later (To-do)**; the item carries the **{icon:play} Index now** / **{icon:play} Run OCR…** button and ticks itself when the job finishes.
       - **Add Selection to To-do** (set a key in Keyboard Shortcuts) adds whatever is selected in the panel you are in.
-    - Some items carry a live card in the detail pane: the quote, the entity, the merge with **Merge…** / **Keep separate…**, the search card with its search buttons. Running a saved search marks it *{icon:check} looks done*; you tick it.
     - **Shift+click** any {icon:todo} button to choose the list, group or parent item, write a note (“find more disagreements”) and add sub-steps first.
-    - The same thing is never added twice: adding it again says where it already is and adds your new note to it. A whole Reading List added again offers **Add n new** for ranges or sources it gained since.
 
-    ## Organising
+
+    ## Organizing
 
     - **Tab** puts an item under the one above it; **Shift+Tab** moves it out again. Drag items onto a group or another item. **Alt+↑/↓** reorders.
     - **Split into steps…** (right-click) breaks a big item into sub-steps, one per line. A parent shows its progress (3/7).
@@ -312,7 +307,14 @@
 
     ## “Looks done”
 
-    Papyrus notices some things you did elsewhere and marks the matching item **{icon:check} looks done**; you tick it (or dismiss the hint, and that hint is not shown again). It notices when a source you were looking for is imported (same DOI or title), when you have read a passage to its last page, when you ran a saved search, and when a claim you meant to verify gets a new connection in the Workspace. Index and OCR jobs you postponed tick themselves when they finish.
+    Papyrus notices some things you did elsewhere and marks the matching item **{icon:check} looks done**. Tick it, or dismiss the hint. It notices when:
+
+    - a source you were looking for is added (same DOI or title)
+    - you have read a passage to its last page
+    - you ran a saved search
+    - a claim you meant to verify gets a new connection in the Workspace
+
+    Index and OCR jobs you postponed tick themselves when they finish.
 
     ## Research plans and templates
 
@@ -320,8 +322,8 @@
 
     - **Research walkthrough** turns each walkthrough step into an item with its checklist as sub-steps. Steps keep their **{icon:eye} Show me** buttons, which point at the right place in Papyrus.
     - **Question → sources → argument** is a shorter plan whose steps have **{icon:play}** buttons that open the tool to use.
-    - **Save selected as template…** ({icon:more} menu or right-click) keeps your own structure for the next project. The preview says what is left out: links to this project's sources, entities and passages do not travel, only titles, notes, steps, groups and buttons.
-    - Templates are stored outside projects, so every project can use them, and travel in `.ppack` packs under *To-do Templates*. Plugins can add templates too.
+    - **Save selected as template…** ({icon:more} menu or right-click) keeps your own structure for the next project. Links to this project's sources, entities and passages are left out.
+    - Every project can use your templates. To share them, export a `.ppack` pack.
 
     ## Views
 
@@ -332,6 +334,6 @@
 
     Filter by text, status, tag or due date with the row under the views.
 
-    ## Undo, export, the old To find pad
+    ## Undo and export
 
-    Every change can be undone: **Ctrl+Z** in the dock, the **Undo** button on toasts, or {icon:more} → *Undo last change*. {icon:more} → *Copy list as Markdown* copies the list as checkboxes. Works you sent to the old “To find” scratchpad can be imported once under *Sources to find*; the scratchpad itself is kept.
+    Every change can be undone: **Ctrl+Z** in the dock, the **Undo** button on toasts, or {icon:more} → *Undo last change*. {icon:more} → *Copy list as Markdown* copies the list as checkboxes.

@@ -11,10 +11,7 @@ from typing import Dict, List
 
 CATEGORY_ORDER = [
     "themes",
-    "blueprints",
     "prompts",
-    "steps",
-    "analysis_templates",
     "shortcuts",
     "layouts",
     "todo_templates",
@@ -26,10 +23,7 @@ CATEGORY_ORDER = [
 
 CATEGORY_DISPLAY_NAMES = {
     "themes": "Themes",
-    "blueprints": "Blueprints",
     "prompts": "Prompts",
-    "steps": "Workflow Steps",
-    "analysis_templates": "Analysis Templates",
     "shortcuts": "Keyboard Shortcuts",
     "layouts": "Layouts",
     "todo_templates": "To-do Templates",

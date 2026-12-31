@@ -4,7 +4,8 @@ core/help/walkthrough_registry.py
 Every guided walkthrough: the built-in files, those of plugins, and tutorials registered the
 older way through ``TutorialRegistry``. Drafts and features this version leaves out are never
 returned, so no list, link or menu can reach them. Developers see drafts with
-``PAPYRUS_WALKTHROUGH_DRAFTS=1``.
+``PAPYRUS_WALKTHROUGH_DRAFTS=1``; those about the example project also whenever Papyrus runs from its
+source folder, marked "(draft)", so that the author can review them.
 """
 from __future__ import annotations
 
@@ -14,17 +15,16 @@ import re
 from dataclasses import replace
 from typing import Any, Callable, NamedTuple, Optional
 
+from core.help.categories import WALKTHROUGH_CATEGORIES as CATEGORIES
 from core.help.models import TutorialDefinition
 from core.help.walkthrough_loader import load_walkthrough_file, parse_walkthrough
-from core.help.walkthrough_models import DRAFT, EXAMPLE_PROJECT, WalkthroughSpec, WalkthroughStep
+from core.help.walkthrough_models import DRAFT, EXAMPLE_PROJECT, READY, WalkthroughSpec, WalkthroughStep
 from core.help.walkthrough_validation import validate_walkthrough_data
 from core.registries import release_availability
 
 log = logging.getLogger(__name__)
 
 DRAFTS_ENV = "PAPYRUS_WALKTHROUGH_DRAFTS"
-CATEGORIES = ("Getting started", "Reading and sources", "Finding and connecting evidence", "Methods and AI",
-              "Writing and sharing", "Advanced")
 PLUGINS = "From plugins"
 
 
@@ -74,6 +74,7 @@ class WalkthroughRegistry:
         self.capability_hidden: Callable[[str], bool] = lambda _capability_id: False
         self.capability_known: Callable[[str], bool] = lambda _capability_id: True
         self.example_included: Callable[[], bool] = lambda: False
+        self.example_drafts = False         # True in the author's source folder, never in a packaged program
 
     # ------------------------------------------------------------- filling
 
@@ -95,7 +96,8 @@ class WalkthroughRegistry:
             errors = [f"Its id must start with '{plugin_id}.'."]
         spec = None if errors else parse_walkthrough(data)
         if spec is not None:
-            named = [*spec.requires, *(step.without.capability for step in spec.steps if step.without is not None)]
+            named = [*spec.requires, *(step.without.capability for step in spec.steps if step.without is not None),
+                     *(item for step in spec.steps for item in step.needs or [])]
             errors = [f"It needs the unknown capability '{item}'." for item in named if not self.capability_known(item)]
         if errors:
             self._report(name, plugin_id, errors)
@@ -143,6 +145,8 @@ class WalkthroughRegistry:
         if spec is None and self._tutorials is not None:
             tutorial = self._tutorials.get(walkthrough_id)
             spec = from_tutorial(tutorial) if tutorial is not None else None
+        if spec is not None and spec.status == DRAFT and spec.context == EXAMPLE_PROJECT and self.example_drafts:
+            spec = replace(spec, status=READY, title=f"{spec.title} (draft)")
         spec = published(spec) if spec is not None else None
         if spec is None or any(self.capability_hidden(item) for item in spec.requires):
             return None

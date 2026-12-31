@@ -15,11 +15,11 @@ from core.db.workspace_db import WorkspaceDB
 from core.db.annotation_db import AnnotationDB
 from core.db.tag_db import TagDB
 from core.db.ai_db import AIDB
+from core.registries import local_features
 from core.db.document_db import DocumentDB
 from core.db.graph_db import GraphDB
 from core.db.data_dock_db import DataDockDB
 from core.db.media_asset_db import MediaAssetDB
-from core.db.evidence_db import EvidenceDB
 from core.db.extraction_db import ExtractionDB
 from core.db.intelligence_db import IntelligenceDB
 from core.db import source_paths, source_records
@@ -55,8 +55,6 @@ class ProjectManager:
         self._halt_viewer_callback = None
         self.last_error = ""          # why the last create or open failed, for the user
 
-        self.templates_path = app_paths.analysis_templates_path()
-
         # Initialize the DB subsystems
         self.db_schema = DatabaseSchema(self)
         self.db_workspaces = WorkspaceDB(self)
@@ -67,11 +65,10 @@ class ProjectManager:
         self.db_graph = GraphDB(self)
         self.db_data_dock = DataDockDB(self)
         self.db_media_assets = MediaAssetDB(self)
-        self.db_evidence = EvidenceDB(self)
         self.db_extraction = ExtractionDB(self)
         self.db_intelligence = IntelligenceDB(self)
 
-        self.db_docs.ensure_default_templates()
+        local_features.call("project_manager_ready", self)
 
         # --- NEW: Subscribe to Global Events ---
         self.bus = EventBus.get_instance()
@@ -849,25 +846,3 @@ class ProjectManager:
     def upsert_citation(self, citation_data): return self.db_docs.upsert_citation(citation_data)
     def get_citation(self, doc_id): return self.db_docs.get_citation(doc_id)
     def delete_citation(self, doc_id): return self.db_docs.delete_citation(doc_id)
-    def get_analysis_templates(self):
-        base = self.db_docs.get_analysis_templates()
-        plugin_templates = getattr(self, "_plugin_analysis_templates", [])
-        if not plugin_templates:
-            return base
-        base_ids = {t.get("id") for t in base}
-        merged = list(base)
-        for t in plugin_templates:
-            if t.get("id") not in base_ids:
-                merged.append(t)
-        return merged
-    def save_analysis_templates(self, templates_list): return self.db_docs.save_analysis_templates(templates_list)
-    def save_document_analysis(self, doc_path, template_id, chunk_index, json_data): return self.db_docs.save_document_analysis(doc_path, template_id, chunk_index, json_data)
-    def get_document_analyses(self, doc_path, template_id): return self.db_docs.get_document_analyses(doc_path, template_id)
-    def has_document_analyses(self): return self.db_docs.has_document_analyses()
-    def clear_document_analyses(self, doc_path, template_id): return self.db_docs.clear_document_analyses(doc_path, template_id)
-
-    # Evidence quote storage (hierarchical analysis pipeline)
-    def save_evidence_quote(self, quote): return self.db_evidence.save_quote(quote)
-    def get_evidence_quote(self, quote_id): return self.db_evidence.get_quote(quote_id)
-    def get_evidence_quotes_for_run(self, run_id): return self.db_evidence.get_quotes_for_run(run_id)
-    def get_evidence_quotes_for_chunk(self, run_id, chunk_id): return self.db_evidence.get_quotes_for_chunk(run_id, chunk_id)

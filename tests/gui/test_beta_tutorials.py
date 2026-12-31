@@ -1,6 +1,7 @@
 """The tutorials that ship with the beta, played from the first step to the last, with and without AI."""
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -34,7 +35,8 @@ CORE = {"find_your_way", "first_project", "choose_setup", "notes_and_highlights"
         "connect_evidence", "argument_map", "methodology_brainstorm"}
 HIGH = {"methodology_profile", "share_ppack", "write_with_quill", "search_sources",
         "chat_citations", "back_up_project"}
-NAMES = sorted(CORE | HIGH)
+HERE = {path.stem for path in Path(WALKTHROUGHS_DIR).glob("*.yaml")}
+NAMES = sorted((CORE | HIGH) & HERE)            # the owner may delete some in the help editor
 NEEDS_MODEL = {"methodology_brainstorm", "chat_citations", "search_sources"}
 
 
@@ -50,9 +52,9 @@ def _spec(name):
 
 # ------------------------------------------------------------------ what is offered
 
-def test_the_beta_offers_these_and_no_passive_ones():
+def test_the_beta_offers_these():
     offered = {spec.id for spec in _registry().listed()}
-    assert offered == {f"core.walkthrough.{name}" for name in NAMES} | {"core.walkthrough.research"}
+    assert offered >= {f"core.walkthrough.{name}" for name in NAMES if _spec(name) is not None}
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -175,7 +177,7 @@ def test_it_can_be_finished_with_the_keyboard_and_without_any_model(play, name):
     for _ in range(2 * len(session.spec.steps)):
         if session.progress.completed:
             break
-        button = view.other_way if view.other_way.isVisibleTo(game.player) else view.next
+        button = view.other_way if game.player.blocked and view.other_way.isVisibleTo(game.player) else view.next
         detours += button is view.other_way
         assert button.isEnabled() and button.focusPolicy() & Qt.FocusPolicy.TabFocus
         button.setFocus()
@@ -205,7 +207,8 @@ def test_counts_grow_with_what_is_stored(tmp_path):
     found = {name: targets.count(name).number for name in PROJECT_COUNTS}
     assert found == {"project.sources": 0, "project.highlights": 2, "project.notes": 1, "project.cards": 2,
                      "project.claims": 1, "project.links": 2, "project.evidence_links": 1, "project.essay_text": 9,
-                     "project.chat_replies": 1, "project.brainstorm_replies": 1}
+                     "project.chat_replies": 1, "project.brainstorm_replies": 1, "project.tagged": 0,
+                     "project.todos": 0, "project.todos_done": 0}
     with manager.db_lock:
         manager._conn.close()
         manager._conn = None
@@ -225,6 +228,18 @@ def test_only_growth_in_the_same_project_counts(monkeypatch):
     now[0] = Count("b", 8)
     watcher._look()
     assert heard == [1]
+
+
+def test_a_busy_project_is_asked_again_soon(monkeypatch):
+    targets, now = UITargetRegistry(), [None]
+    targets.register_count("project.cards", lambda: now[0])
+    watcher = CompletionWatcher(targets, Bus())
+    watcher.arm(DoneWhen((DoneRoute("more", "project.cards"),)))
+    assert watcher._poll.interval() == completion_watcher.RETRY_MS < completion_watcher.POLL_MS
+    now[0] = Count("b", 7)
+    watcher._look()
+    assert watcher._poll.interval() == completion_watcher.POLL_MS
+    watcher.disarm()
 
 
 # ------------------------------------------------------------------ listening

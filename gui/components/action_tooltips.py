@@ -21,6 +21,7 @@ TIPS: Dict[str, str] = {
     "intelligence.help_focused": "Explain the field that has keyboard focus.",
     "intelligence.jump_to_source": "Open the source at this record's exact passage and highlight it.",
     "intelligence.expand_inspector": "Open the selected record in a larger, resizable window.",
+    "intelligence.open_doi": "Open the selected bibliography entry's DOI in your browser (needs the internet).",
     "intelligence.browse_occurrences": "List every mention of this entity, or every reference to this bibliography entry, page by page.",
     # Entities
     "intelligence.entity_review": "Review how this entity's mentions are grouped: merge, keep separate or split.",
@@ -42,7 +43,7 @@ TIPS: Dict[str, str] = {
     "intelligence.reading_list.load_focuses": "Fill the concept boxes with your research focuses (★).",
     "intelligence.reading_list.cancel": "Stop building the Reading list; nothing is saved.",
     "intelligence.reading_list.clear": "Clear the concept boxes and results. Saved Reading lists are kept.",
-    "intelligence.reading_list.add_to_find": "Append this work to the “To find” scratchpad (saved with the project). "
+    "intelligence.reading_list.add_to_find": "Add this work to your To-do list under Sources to find. "
                                              "A work already listed there is not added twice.",
     "notes.scratchpad_new": "Start a new, blank scratchpad here. Every scratchpad is saved with the project.",
     "notes.scratchpad_delete": "Delete the scratchpad shown here from the project (after you confirm).",

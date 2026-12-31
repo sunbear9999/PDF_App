@@ -7,36 +7,25 @@ import textwrap
 
 
 STARTUP_SCRIPT = textwrap.dedent('''
-        import os
         import sys
         from unittest.mock import patch
         from PySide6.QtWidgets import QApplication
-        from core.db.document_db import DocumentDB
         from core.papyrus_core import PapyrusCore
         from gui.app_context import AppContext
 
         app = QApplication([])
         observed = []
-        ensure_defaults = DocumentDB.ensure_default_templates
-
-        def isolated_templates(db):
-            db.manager.templates_path = os.path.join(sys.argv[1], "analysis_templates.json")
-            ensure_defaults(db)
-
         def check_services(core):
-            assert core.analysis_mode_service.prerequisites.source_intelligence_service is core.source_intelligence_service
             assert core.model_readiness_service.setup is core.ai_setup_service
             assert core.model_role_service.ai_setup_service is core.ai_setup_service
             observed.append(core)
 
         with patch('core.llm_manager.OllamaProvider._start_server'), \\
              patch('core.papyrus_core.AISetupService.startup_check'), \\
-             patch('core.papyrus_core.load_plugins', side_effect=check_services), \\
-             patch.object(DocumentDB, 'ensure_default_templates', isolated_templates):
+             patch('core.papyrus_core.load_plugins', side_effect=check_services):
             core = PapyrusCore(sys.argv[1])
             context = AppContext.from_core(core)
             assert observed == [core]
-            assert context.analysis_mode_service is core.analysis_mode_service
             assert context.source_intelligence_service is core.source_intelligence_service
             assert context.model_readiness_service is core.model_readiness_service
     ''')

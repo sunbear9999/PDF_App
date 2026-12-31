@@ -374,7 +374,7 @@ def parse_block_id(block_id: str) -> Optional[tuple]:
 
 
 def block_char_rects(
-    page: Any, block_index: int, char_start: int, char_end: int
+    page: Any, block_index: int, char_start: int, char_end: int, layout: Optional[Dict] = None
 ) -> Optional[tuple]:
     """Map a raw char range in a parser block to per-line rectangles.
 
@@ -382,7 +382,7 @@ def block_char_rects(
     the same rules as :meth:`PDFLayoutParser.parse`; callers must compare it
     with the stored block text before trusting the rectangles.
     """
-    found = block_char_boxes(page, block_index)
+    found = block_char_boxes(page, block_index, layout)
     if found is None:
         return None
     text, boxes = found

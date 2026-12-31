@@ -1,0 +1,94 @@
+{
+  "documents": [
+    {
+      "file": "sources/Brousse 2024 - Cool roofs in London.pdf",
+      "sha256": "b0bf1421d8071a667b12aeac6e3eea1dc8cc811b6cee4d9f04dfa25ceded5399",
+      "title": "Cool Roofs Could Be Most Effective at Reducing Outdoor Urban Temperatures in London (United Kingdom) Compared With Other Roof Top and Vegetation Interventions: A Mesoscale Urban Climate Modeling Study",
+      "authors": "O. Brousse; C. Simpson; A. Zonato; A. Martilli; J. Taylor; M. Davies; C. Heaviside",
+      "obtained_from": "https://doi.org/10.1029/2024gl109634",
+      "licence": "CC BY 4.0",
+      "permission": "Licence in the file (see licence_proof) allows sharing with credit; confirmed by the project owner on 2026-12-28. The file names no version; \"4.0\" is from https://discovery-pp.ucl.ac.uk/id/eprint/10195643.",
+      "may_be_redistributed": true,
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "licence_proof": {
+        "page": 1,
+        "text": "Creative Commons Attribution License, which permits use, distribution and reproduction in any medium, provided the original work is prop"
+      }
+    },
+    {
+      "file": "sources/Gobatti 2025 - Soil moisture and urban tree cooling.pdf",
+      "sha256": "b8b1032c9731d913f4466d8cf83fabb391f24171ec2775674118e0eb7540164c",
+      "title": "Impact of soil moisture content on urban tree evaporative cooling and human thermal comfort",
+      "authors": "L. Gobatti; P. M. Bach; M. Maurer; J. P. Leitão",
+      "obtained_from": "https://doi.org/10.1038/s42949-025-00220-0",
+      "licence": "CC BY 4.0",
+      "permission": "Licence in the file (see licence_proof) allows sharing with credit; confirmed by the project owner on 2026-12-28.",
+      "may_be_redistributed": true,
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "licence_proof": {
+        "page": 1,
+        "text": "Creative Commons Attribution 4.0 International Originally published in: npj Urban Sustainability 5(1), https://doi.org/10.1038/s42949-02"
+      }
+    },
+    {
+      "file": "sources/Hoffman 2020 - Historical housing policies and urban heat.pdf",
+      "sha256": "ba3533495cbb926ec5b7b8a1b5b872ca70ca03597b1da7ed9101a9bbc3a1e218",
+      "title": "The Effects of Historical Housing Policies on Resident Exposure to Intra-Urban Heat: A Study of 108 US Urban Areas",
+      "authors": "Jeremy S. Hoffman; Vivek Shandas; Nicholas Pendleton",
+      "obtained_from": "https://doi.org/10.3390/cli8010012",
+      "licence": "CC BY 4.0",
+      "permission": "Licence in the file (see licence_proof) allows sharing with credit; confirmed by the project owner on 2026-12-28.",
+      "may_be_redistributed": true,
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "licence_proof": {
+        "page": 16,
+        "text": "Creative Commons Attribution (CC BY) license (http://creativecommons.org/licenses/by/4.0/)"
+      }
+    },
+    {
+      "file": "sources/Li 2024 - Cooling efficacy of trees across cities.pdf",
+      "sha256": "f987cbd94e166401628c9f88e8069aaaabc2169818862460b02457e0e990da49",
+      "title": "Cooling efficacy of trees across cities is determined by background climate, urban morphology, and tree trait",
+      "authors": "Haiwei Li; Yongling Zhao; Chenghao Wang; Diana Ürge-Vorsatz; Jan Carmeliet; Ronita Bardhan",
+      "obtained_from": "https://doi.org/10.1038/s43247-024-01908-4",
+      "licence": "CC BY 4.0",
+      "permission": "Licence in the file (see licence_proof) allows sharing with credit; confirmed by the project owner on 2026-12-28.",
+      "may_be_redistributed": true,
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "licence_proof": {
+        "page": 1,
+        "text": "Creative Commons Attribution 4.0 International Originally published in: Communications Earth & Environment 5(1), https://doi.org/10.1038"
+      }
+    },
+    {
+      "file": "sources/McDonald 2021 - Tree cover, heat and income in US cities.pdf",
+      "sha256": "dd30a36e213a64a997d2363848f189ce3eb135713f22d1853e14be01c429d0c5",
+      "title": "The tree cover and temperature disparity in US urbanized areas: Quantifying the association with income across 5,723 communities",
+      "authors": "Robert I. McDonald; Tanushree Biswas; Cedilla Sachar; Ian Housman; Timothy M. Boucher; Deborah Balk; David Nowak; Erica Spotswood; Charlotte K. Stanley; Stefan Leyk",
+      "obtained_from": "https://doi.org/10.1371/journal.pone.0249715",
+      "licence": "CC0 1.0",
+      "permission": "Public domain dedication in the file (see licence_proof); confirmed by the project owner on 2026-12-28.",
+      "may_be_redistributed": true,
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "licence_proof": {
+        "page": 1,
+        "text": "Creative Commons CC0 public domain dedication"
+      }
+    },
+    {
+      "file": "sources/Schwaab 2021 - Urban trees in European cities.pdf",
+      "sha256": "cfd32c4ee5d966f4be248c37d9c0258f81ebc9b2afe8f420f261a7ebd0656a7d",
+      "title": "The role of urban trees in reducing land surface temperatures in European cities",
+      "authors": "Jonas Schwaab; Ronny Meier; Gianluca Mussetti; Sonia Seneviratne; Christine Bürgi; Edouard L. Davin",
+      "obtained_from": "https://doi.org/10.1038/s41467-021-26768-w",
+      "licence": "CC BY 4.0",
+      "permission": "Licence in the file (see licence_proof) allows sharing with credit; confirmed by the project owner on 2026-12-28.",
+      "may_be_redistributed": true,
+      "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+      "licence_proof": {
+        "page": 1,
+        "text": "Creative Commons Attribution 4.0 International Originally published in: Nature Communications 12(1), https://doi.org/10.1038/s41467-021-"
+      }
+    }
+  ]
+}

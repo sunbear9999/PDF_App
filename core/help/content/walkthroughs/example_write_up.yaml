@@ -1,0 +1,74 @@
+# The example project, part 4 of 4.
+# Short on purpose: the general walkthroughs explain writing, backups and new projects.
+id: core.walkthrough.example_write_up
+version: "1"
+title: "Example project 4: write it up and make it yours"
+subtitle: One honest paragraph, then your own project
+category: Getting started
+order: 7
+minutes: 15
+level: beginner
+context: example_project
+prerequisites: [core.walkthrough.example_project]
+outcome: You wrote a paragraph with a checked citation, and you are ready for your own sources.
+help: [core.essay.overview, core.citations.overview, core.project.backup]
+steps:
+- id: claim
+  title: Only Say What You Can Show
+  needs: []
+  text: |
+    Read the claim about trees and everything connected to it. Is the sentence accurate?
+
+    You can change it: select the card and edit its text. Ask of every word whether a passage on the board supports it.
+  object: main-claim
+  target: dock.workspace
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  hints:
+  - Does the claim say where, when, and compared with what?
+  - Do the critiques belong in the sentence, or beside it?
+  help: core.workspace.argument_map
+- id: paragraph
+  title: Write one paragraph
+  needs: []
+  text: |
+    Click {ui:Writing} and write three or four sentences: the claim, the evidence for it, what speaks against it, and what you do not know yet.
+
+    A strong text names its strengths and weaknesses.
+  target: dock.essays
+  before_actions: [{type: open_dock, dock_id: essays}]
+  done_when: {more: project.essay_text}
+  tip: '"Write an essay with citations" in this list explains the essay writer step by step.'
+  help: core.essay.overview
+- id: cite
+  title: Cite What You Read
+  needs: []
+  text: |
+    1. In the paper or workspace, select the passage you rely on.
+    2. Right-click → {ui:Copy In-Text Citation} and paste it into your paragraph.
+    3. Go back to the page once more. Does it say what your sentence says?
+
+    Cite the paper you read. If it only repeats somebody else's result, find that one.
+  target: dock.source_viewer
+  help: core.citations.overview
+- id: keep
+  title: Export It
+  needs: []
+  text: |
+    {ui:Export PDF} in the essay writer makes a file you can hand in.
+
+    A project is a file on your disk and Papyrus makes no backups by itself. [Back up and move a project](tutorial:core.walkthrough.back_up_project) takes four minutes and matters more for your own work than for this example.
+  target: dock.essays
+  before_actions: [{type: open_dock, dock_id: essays}]
+  help: core.project.backup
+- id: own
+  title: Your Own Project
+  needs: []
+  text: |
+    Start small: one question and three sources you know well. That way you will see what Papyrus finds, and what it misses.
+
+    - [Create a project and add a source](tutorial:core.walkthrough.first_project)
+    - [Choose what to install](tutorial:core.walkthrough.choose_setup), if you want search by meaning or a chat model
+    - [Share templates and settings](tutorial:core.walkthrough.share_ppack), if you work with others
+
+    The example stays in {ui:Welcome Center}, with everything you did in it.
+  help: core.first_steps

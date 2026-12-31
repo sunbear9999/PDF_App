@@ -115,28 +115,3 @@ def test_stage_table_shows_a_stage_without_its_model_as_off(app):
     assert choice.checkState() == Qt.CheckState.Unchecked
     assert not choice.flags() & Qt.ItemFlag.ItemIsUserCheckable
     assert table.item(0, 3).text() == "needs setup" and "Ollama" in table.item(0, 3).toolTip()
-
-
-@pytest.mark.parametrize("saved", [False, True])
-def test_hidden_features_leave_the_sidebar_but_saved_analyses_stay_readable(app, monkeypatch, saved):
-    from PySide6.QtWidgets import QButtonGroup, QStackedWidget
-    from core.registries import release_availability
-    from gui.docks.unified_research.unified_dock import (TAB_AGENT, TAB_ANALYSIS, TAB_EDITOR, TAB_TOOLS,
-                                                         UnifiedResearchDock)
-    monkeypatch.delenv(release_availability.ENV, raising=False)
-    window = QWidget()
-    dock = SimpleNamespace(nav_group=QButtonGroup(window), stacked_widget=QStackedWidget(window),
-                           btn_bias=QPushButton("Bias Lab", window), tab_analysis=SimpleNamespace(has_saved_results=lambda: saved))
-    dock.select_tab = lambda index: UnifiedResearchDock.select_tab(dock, index)
-    for index in range(7):
-        button = QPushButton(str(index), window)
-        button.setCheckable(True)
-        dock.nav_group.addButton(button, index)
-        dock.stacked_widget.addWidget(QWidget())
-    dock.stacked_widget.setCurrentIndex(TAB_AGENT)
-    UnifiedResearchDock._apply_release(dock)
-    assert dock.nav_group.button(TAB_AGENT).isHidden() and dock.stacked_widget.currentIndex() == 0
-    assert dock.nav_group.button(TAB_ANALYSIS).isHidden() is not saved
-    assert dock.nav_group.button(TAB_TOOLS).isHidden() and dock.nav_group.button(TAB_EDITOR).isHidden()
-    assert dock.btn_bias.isHidden()
-    window.close()

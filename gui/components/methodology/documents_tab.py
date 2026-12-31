@@ -17,8 +17,8 @@ STATUS = {"ready": "Ready", "indexing": "Waiting to be indexed", "needs_ocr": "S
           "failed": "Could not be read", "missing": "File missing"}
 ROLE = Qt.ItemDataRole.UserRole
 EDIT_FIELDS = (("title", "Title"), ("authors", "Authors (separate with ;)"), ("publisher", "Publisher"),
-               ("published", "Date or edition"), ("source_url", "Web address"), ("licence", "Licence"),
-               ("licence_url", "Licence address"), ("attribution", "Attribution"))
+               ("published", "Date or edition"), ("source_url", "Web address"), ("licence", "License"),
+               ("licence_url", "License address"), ("attribution", "Attribution"))
 
 
 def file_filter(extensions: List[str]) -> str:
@@ -100,10 +100,10 @@ class DocumentsTab(QWidget):
         self.buttons: Dict[str, QPushButton] = {}
         for index, (key, text, tip, slot) in enumerate((
                 ("read", "Read", "Open this document in the reader.", self._read),
-                ("edit", "Edit details…", "Change title, authors and licence.", self._edit),
+                ("edit", "Edit details…", "Change title, authors and license.", self._edit),
                 ("replace", "Replace file…", "Use another file. Earlier citations keep opening the old one.", self._replace),
                 ("reindex", "Index again", "Read the document again and rebuild its search index.", self._reindex),
-                ("ocr", "Recognise text (OCR)", "Make a scanned PDF searchable. The library's copy is used; your original "
+                ("ocr", "Recognize text (OCR)", "Make a scanned PDF searchable. The library's copy is used; your original "
                                                 "file is not changed.", self._ocr),
                 ("remove", "Remove…", "Take this document out of the library and every profile.", self._remove))):
             button = QPushButton(text, page)
@@ -166,7 +166,7 @@ class DocumentsTab(QWidget):
         for button in self.buttons.values():
             button.setEnabled(document is not None)
         if document is None:
-            self.info.setText("Select a document to see its details and licence.")
+            self.info.setText("Select a document to see its details and license.")
             return
         has_file = document["status"] != "missing"
         self.info.setText(_describe(document, self._profiles))
@@ -288,8 +288,8 @@ def _describe(document: Dict[str, Any], profiles: List[Dict[str, Any]]) -> str:
             ("Status", STATUS.get(document["status"], "") + (f". {document['error']}" if document.get("error") else "")),
             ("Passages", str(document["passage_count"]) if document.get("passage_count") else ""),
             ("Used in", ", ".join(used) or "no profile"),
-            ("Licence", details.get("licence") or details.get("stated_rights") or "not recorded"),
-            ("Licence address", details.get("licence_url")), ("Attribution", details.get("attribution")),
+            ("License", details.get("licence") or details.get("stated_rights") or "not recorded"),
+            ("License address", details.get("licence_url")), ("Attribution", details.get("attribution")),
             ("Changes made", details.get("modifications")), ("Source", details.get("source_url")),
             ("Original file", details.get("original_name")),
             ("Origin", "Included with Papyrus" if document["origin"] == "bundled" else "Added by you or a pack")]

@@ -12,6 +12,7 @@ from core.models.capability_models import (
     INSTALLING, MODEL_MISSING, NOT_INSTALLED, NOT_RUNNING, SWITCHED_OFF, WRONG_MODEL,
     CapabilitySpec, Missing, ModelFact, RequirementSpec, RequirementState, SetupFacts,
 )
+from core.registries import local_features
 from core.registries import release_availability as release
 from core.registries.capability_registry import DEPENDENCY_PREFIX, CapabilityRegistry
 
@@ -62,7 +63,7 @@ def _language_model(kind: str, facts: SetupFacts) -> RequirementState:
                  configured=model is not None and (kind != CHAT or not chosen or _same(chosen, model.id)),
                  enabled=not facts.switched_off, running=facts.running and model is not None)
     model_id, model_name = facts.suggested.get(_TAG[kind], ("", ""))
-    model_text = f"{_KIND[kind]} such as {model_name}" if model_name else _KIND[kind]
+    model_text = _model_words(kind, facts, model_name)
     model_target = f"model:{model_id}"
     missing = []
     if facts.switched_off:
@@ -80,7 +81,26 @@ def _language_model(kind: str, facts: SetupFacts) -> RequirementState:
         others = kind == VISION and any("chat" in item.tags for item in facts.models)
         missing.append(_or_installing(facts, f"model:{facts.backend_id}:{model_id}", Missing(
             WRONG_MODEL if others else MODEL_MISSING, model_text, model_target)))
-    return RequirementState(missing=tuple(missing), **state)
+    return RequirementState(missing=tuple(missing), detail=_by_name(kind, facts, model), **state)
+
+
+def _model_words(kind: str, facts: SetupFacts, name: str) -> str:
+    """Ollama embeds with one fixed model, so that one is named; elsewhere a model is an example."""
+    if not name:
+        return _KIND[kind]
+    fixed = kind == EMBEDDING and (facts.backend_id or "ollama") == "ollama"
+    return f"the embedding model {name}" if fixed else f"{_KIND[kind]} such as {name}"
+
+
+def _by_name(kind: str, facts: SetupFacts, model: Optional[ModelFact]) -> str:
+    """The program and the model: the ones in use, or the ones to install. Sizes only matter for a download."""
+    program = facts.backend_names.get(facts.backend_id) or _first_backend(facts)
+    model_id, model_name = facts.suggested.get(_TAG[kind], ("", ""))
+    model_name = model_name.rsplit(" (", 1)[0]
+    if model is None:
+        return f"{program} with {_model_words(kind, facts, model_name)}"
+    name = model_name if model_name and _same(model.id, model_id) else model.id.removesuffix(":latest")
+    return f"{program} with the {_KIND[kind].split(' ', 1)[1]} {name}"
 
 
 def model_for(kind: str, facts: SetupFacts) -> Optional[ModelFact]:
@@ -160,14 +180,10 @@ def _capabilities() -> List[CapabilitySpec]:
     return [
         ai("chat", "Chat", *sources, topic="core.chat.overview", fallback=WORDS_ONLY),
         ai("brainstorm", "Brainstorm", *sources, fallback=WORDS_ONLY),
-        ai("research_agent", "The Research Agent", *sources, feature=release.RESEARCH_AGENT, fallback=WORDS_ONLY),
-        ai("analysis", "Analysis", *sources, feature=release.ANALYSIS_MODE, fallback=WORDS_ONLY),
         ai("search_terms", "Suggesting search terms"),
-        ai("custom_tools", "This tool", feature=release.BLUEPRINT_TOOLS),
         ai("workspace_tools", "This AI tool", feature=release.BOARD_AI),
-        ai("blueprint_assistant", "The blueprint assistant", feature=release.BLUEPRINT_TOOLS),
-        ai("bias_check", "The bias check", feature=release.BIAS_LAB),
         ai("selection_tools", "This AI tool"),
+        *local_features.call("capabilities", ai, default=()),
         CapabilitySpec("ai.image_questions", "Asking about an image", (VISION,)),
         CapabilitySpec("search.meaning", "Search by meaning", (EMBEDDING,), (RERANKER,),
                        help_topic="core.search.overview"),

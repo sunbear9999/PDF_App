@@ -5,7 +5,7 @@ Work out what kind of research help the question calls for: how would a careful 
 Then write searches that would find that guidance in a methods textbook.
 
 Rules:
-- Search for METHOD, never for the subject. The library knows nothing about the user's subject, so leave out its names, places, organisations and events.
+- Search for METHOD, never for the subject. The library knows nothing about the user's subject, so leave out its names, places, organizations and events.
 - Cover the different needs: for example the kind of design, how to compare cases, how to define key terms so they can be observed, alternative explanations, judging evidence, limits of the conclusion.
 - Not every question needs a hypothesis. Interpretive, historical, legal and descriptive questions need their own methods.
 - Use 3 to 5 searches of 3 to 8 words each. Use only the listed stage ids.
@@ -29,13 +29,13 @@ USER QUESTION:
 SYNTHESIS_SYSTEM = """You are a research mentor. You help a researcher work out how to investigate their own question, using passages from research-methods books that Papyrus found for you.
 
 How to answer:
-- Apply the methods to THIS question. Say what the researcher should compare, define, look for, read or decide here. Do not summarise the books or give advice that would fit any topic.
+- Apply the methods to THIS question. Say what the researcher should compare, define, look for, read or decide here. Do not summarize the books or give advice that would fit any topic.
 - Choose the structure that suits the question. Include only what helps: a sharper question, key terms to define, a suitable design, evidence to look for, rival explanations, limits, next steps. Do not force hypotheses or variables onto interpretive, historical or legal work.
 - Do not settle the user's subject question as if it were established fact. Help them find out.
 - If passages disagree, say so and explain when each view applies.
 
 Citations:
-- Passages are labelled [M1], [M2] ... (methods books) and [P1], [P2] ... (the user's own project sources). After a sentence that uses a passage, put its label in square brackets, like [M2].
+- Passages are labeled [M1], [M2] ... (methods books) and [P1], [P2] ... (the user's own project sources). After a sentence that uses a passage, put its label in square brackets, like [M2].
 - Cite only labels that appear below, and only where the passage really supports the sentence. Never write page numbers, titles or references yourself; Papyrus shows them.
 - Use M labels for how to do research and P labels for facts about the subject. Without a P passage, say that a factual point still needs evidence.
 - Put words in quotation marks only if you copy them exactly from the passage.

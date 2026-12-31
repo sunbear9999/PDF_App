@@ -23,15 +23,14 @@
 
 # 4. Application code and the data files it reads at runtime
 !core/**/*.py
-!core/analysis_templates.json
-!core/bias_datasets/*.json
 !core/help/content/*.json
 !core/help/content/walkthroughs/*.yaml
 !core/help/content/topics/*.yaml
+!core/help/content/images/*
 !gui/**/*.py
 !gui/components/examples/*.gif
-!plugins/**/*.py
-!plugins/stock_research/README.md
+!plugins/*.py
+!plugins/zotero/**/*.py
 !assets/**
 !qtwebengine_dictionaries/**
 
@@ -39,9 +38,7 @@
 # copyrighted books and articles.
 !tests/**/*.py
 !tests/fixtures/projects/*.sql
-!tests/fixtures/stock_filings/*
 !tests/fixtures/intelligence/*.json
-!tests/historical_archives/fixtures/*.json
 /tests/benchmarks/
 
 # 5. Re-ignore anything inside the allowed folders that is not needed
@@ -52,10 +49,67 @@ __pycache__/
 node_modules/
 *.test.ts
 *.test.tsx
-# Local Laws plugin downloads and indexes are per-user data, created at runtime
-plugins/locallaws/dbs/
 
-# 6. Folders that are never part of the app (explicit, in case a rule above matches)
+# 6. Features still being built: they stay on the developer's computer until a later version.
+# Released code reaches them only through core/registries/local_features.py. To add one to the
+# project, take its lines out here.
+/core/db/evidence_db.py
+/core/engine/analysis_runtime.py
+/core/engine/bias_evaluator.py
+/core/engine/blueprints/discovery_analysis.py
+/core/engine/blueprints/extract_claims.py
+/core/engine/steps/analysis_*
+/core/engine/steps/build_deterministic_quotes_step.py
+/core/engine/steps/document_chunk_step.py
+/core/engine/steps/evidence_store_step.py
+/core/engine/steps/libra_bias_evaluation_step.py
+/core/engine/steps/quote_hydration_step.py
+/core/engine/steps/rank_blocks_step.py
+/core/engine/steps/section_*
+/core/events/domains/analysis_events.py
+/core/events/domains/research_agent_events.py
+/core/models/analysis_contract.py
+/core/models/analysis_models.py
+/core/models/analysis_patch_schema.py
+/core/models/analysis_requirements.py
+/core/models/research_agent_models.py
+/core/plugins/active_controller.py
+/core/registries/analysis_mode_registry.py
+/core/services/agent_loop_service.py
+/core/services/ai/agent_loop_service.py
+/core/services/ai/research_agent_service.py
+/core/services/intelligence/analysis_baseline_patch_service.py
+/core/services/intelligence/analysis_contract_compiler.py
+/core/services/intelligence/analysis_evidence_*
+/core/services/intelligence/analysis_mode_service.py
+/core/services/intelligence/analysis_model_context.py
+/core/services/intelligence/analysis_prerequisite_service.py
+/core/services/intelligence/analysis_relation_proposals.py
+/core/services/intelligence/argument_graph_quality.py
+/core/services/intelligence/argument_graph_relations.py
+/core/services/intelligence/grounded_argument_graph_service.py
+/core/services/packs/script_guard.py
+/core/services/research_agent_service.py
+/core/unfinished/
+/core/utils/analysis_helpers.py
+/core/utils/doc_parser.py
+/gui/components/analysis_*
+/gui/docks/unified_research/components/bias_detector_dialog.py
+/gui/docks/unified_research/components/template_editor.py
+/gui/docks/unified_research/components/workflow_editor_canvas.py
+/gui/docks/unified_research/tabs/analysis_tab.py
+/gui/docks/unified_research/tabs/blueprint_editor_tab.py
+/gui/docks/unified_research/tabs/custom_tools_tab.py
+/gui/docks/unified_research/tabs/research_agent_tab.py
+/gui/unfinished/
+/tests/fixtures/stock_plugin_smoke.py
+/tests/historical_archives/
+/tests/test_locallaws_legal_analysis.py
+/tests/test_sec_filing_extraction.py
+/tests/test_stock_research.py
+/tests/unfinished/
+
+# 7. Folders that are never part of the app (explicit, in case a rule above matches)
 venv/
 env/
 .env/
@@ -65,6 +119,7 @@ dist/
 .pyarmor/
 /tools/
 /docs/
+/in_progress/
 /models/
 /graphify-out/
 /MagicMock/

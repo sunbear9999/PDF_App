@@ -37,7 +37,6 @@ from core.services.workspace.workspace_service import WorkspaceService
 from core.services.workspace.workspace_graph_service import WorkspaceGraphService
 from core.services.workspace.workspace_layout_service import WorkspaceLayoutService
 from core.services.ai.workflow_runner_service import WorkflowRunnerService
-from core.services.ai.research_agent_service import ResearchAgentService
 from core.services.ai.prompt_app_service import PromptAppService
 from core.services.ai.llm_settings_service import LLMSettingsService
 from core.services.ai.tts_app_service import TTSAppService
@@ -58,6 +57,7 @@ from core.services.document.source_evaluation_service import SourceEvaluationSer
 from core.services.ai.ai_setup_service import AISetupService
 from core.services.project.media_asset_service import MediaAssetService
 from core.services.data.pdf_data_selection_service import PdfDataSelectionService
+from core.registries import local_features
 from core.registries.ai_widget_registry import AIWidgetRegistry
 from core.registries.ai_widget_definitions import register_builtin_widgets
 from core.registries.pattern_detector_registry import PatternDetectorRegistry
@@ -343,11 +343,6 @@ class PapyrusCore:
             self.citation_extraction_service
         )
 
-        # Plugin-contributed analysis templates (in-memory, not written to project file).
-        # Plugins call api.contribute_analysis_template(template_dict) in on_load().
-        # ProjectManager.get_analysis_templates() merges this list into its output.
-        self._plugin_analysis_templates: list = []
-        self.project_manager._plugin_analysis_templates = self._plugin_analysis_templates
 
         # LLM backend registry — plugins can extend this via api.llm_backends.register()
         self.llm_backend_registry = LLMBackendRegistry()
@@ -578,17 +573,6 @@ class PapyrusCore:
         for _view_spec in builtin_intelligence_views():
             self.intelligence_view_registry.register(_view_spec)
 
-        # Analysis modes: pluggable registry of blueprint-backed modes. Modes are
-        # discovered at runtime and run via WorkflowRunnerService (never direct
-        # LLM calls). Plugins add modes via api.intelligence.register_analysis_mode.
-        from core.registries.analysis_mode_registry import AnalysisModeRegistry, builtin_analysis_modes
-        from core.services.intelligence.analysis_contract_compiler import AnalysisContractCompiler
-        self.analysis_mode_registry = AnalysisModeRegistry(
-            compiler=AnalysisContractCompiler(self.ontology_registry, self.workspace_node_type_registry),
-            stage_registry=self.intelligence_stage_registry)
-        for _spec in builtin_analysis_modes():
-            self.analysis_mode_registry.register(_spec)
-
         self.media_asset_service = MediaAssetService(self.project_manager)
         self.pdf_data_selection_service = PdfDataSelectionService(
             self.data_dock_service, self.data_provider_registry, self.pdf_grid_extraction_service,
@@ -723,18 +707,6 @@ class PapyrusCore:
         self.research_focus_service.user_entities = self.user_entity_service
         from core.services.intelligence.review_summary import ReviewSummaryService
         self.review_summary_service = ReviewSummaryService(self.artifact_service)
-        # Analysis readiness depends on the fully constructed source-processing facade.
-        from core.services.intelligence.analysis_mode_service import AnalysisModeService
-        self.analysis_mode_service = AnalysisModeService(
-            mode_registry=self.analysis_mode_registry,
-            blueprint_registry=self.blueprint_registry,
-            project_manager=self.project_manager,
-            bus=self.bus,
-            artifact_service=self.artifact_service,
-            prompt_manager=self.prompt_manager,
-            source_intelligence_service=self.source_intelligence_service,
-        )
-
         self.document_ingestion_service.set_intelligence_scheduler(
             self.intelligence_scheduler
         )
@@ -763,13 +735,7 @@ class PapyrusCore:
             methodology_service=self.methodology_service,
             event_bus=self.bus,
         )
-        self.research_agent_service = ResearchAgentService(
-            self.project_manager,
-            self.prompt_manager,
-            self.blueprint_registry,
-            workflow_executor=self.workflow_runner_service.prepare_runner,
-            runner_starter=self.workflow_runner_service.start_runner,
-        )
+        local_features.call("services", self)
 
         # 4.5 Help & Tutorial subsystem
         from core.services.help_service import HelpService
@@ -825,7 +791,7 @@ class PapyrusCore:
 
         # 5. Plugin extension registry (GUI extension points for plugins)
         self.plugin_extension_registry = PluginExtensionRegistry()
-        self._register_builtin_dock_actions()
+        local_features.call("dock_actions", self)
         # plugin_dock_specs consumed by MainWindow
         self.plugin_dock_specs = []
         # Storage for plugin instances + their API objects (populated by loader)
@@ -863,6 +829,7 @@ class PapyrusCore:
 
     def _connect_walkthroughs(self) -> None:
         """Walkthrough steps can wait for facts about the project and about what is installed."""
+        from core.help.project_progress import ProjectProgress
         from core.help.walkthrough_conditions import install_core_conditions
         from core.help.walkthrough_counts import install_counts
         example = self.example_project_service
@@ -870,7 +837,9 @@ class PapyrusCore:
         install_core_conditions(self.help_service.ui_target_registry, self.project_manager, self.capability_service, example)
         install_counts(self.help_service.ui_target_registry, self.project_manager,
                        lambda: getattr(self, "methodology_service", None))
+        self.help_service.progress_store.in_project = ProjectProgress(self.project_manager, example.is_open)
         self.help_service.walkthroughs.example_included = lambda: example.available
+        self.help_service.walkthroughs.example_drafts = not app_paths.is_frozen()
 
         def hidden(capability_id: str) -> bool:
             try:
@@ -879,34 +848,6 @@ class PapyrusCore:
                 return True
         self.help_service.walkthroughs.capability_hidden = hidden
         self.help_service.walkthroughs.capability_known = lambda item: self.capability_registry.get(item) is not None
-
-    def _register_builtin_dock_actions(self) -> None:
-        """Register core built-in DockActionSpecs (not from plugins)."""
-        from core.registries import release_availability as release
-        if not release.is_available(release.BLUEPRINT_TOOLS):
-            return
-        try:
-            from core.engine.dock_mounts import SOURCE_VIEWER_TEXT_SELECTION
-            from core.plugins.extension_registry import DockActionSpec, DockActionContext
-            from core.engine.blueprints.extract_claims import get_extract_claims_blueprint
-
-            def _extract_claims_state(ctx: DockActionContext) -> dict:
-                return {
-                    "selected_text": ctx.selection or "",
-                    "source_path": ctx.source_path or "",
-                }
-
-            self.plugin_extension_registry.add_dock_action(DockActionSpec(
-                action_id="core.extract_claims",
-                label="Extract Claims",
-                tooltip="Use AI to extract structured claims from the selected text and save them as workspace nodes.",
-                mounts=[SOURCE_VIEWER_TEXT_SELECTION],
-                blueprint_factory=lambda ctx: get_extract_claims_blueprint(),
-                initial_state_builder=_extract_claims_state,
-                position=30,
-            ))
-        except Exception as exc:
-            print(f"[PapyrusCore] Failed to register builtin dock actions: {exc}")
 
     def register_plugin(self, plugin, api=None) -> None:
         """Register a plugin's contributions (blueprints, tools, ontology, dock, GUI)."""

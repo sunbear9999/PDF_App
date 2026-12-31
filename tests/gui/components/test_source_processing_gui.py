@@ -77,7 +77,7 @@ def test_draft_preview_save_discard_live_sources_and_help_cleanup(context):
     try:
         assert dialog.table.rows["source_registered"]["reason"].startswith("required by")
         target = context.help_service.ui_target_registry.resolve_nearest_ancestor(dialog.preset)
-        assert context.help_service.ui_target_registry.get_topic_id(target) == "core.intelligence.processing"
+        assert context.help_service.ui_target_registry.get_topic_id(target) == "core.intelligence.processing_methods"
         dialog.table.item(1, 0).setCheckState(Qt.CheckState.Unchecked)
         until(lambda: dialog._dirty and not dialog.table.rows["sections"]["selected"])
         assert not dialog.buttons["run_missing"].isEnabled()
@@ -155,7 +155,7 @@ def test_installation_runs_off_thread_and_survives_a_closed_card(context):
         while not kwargs["cancel_check"]():
             time.sleep(.002)
         ended.set()
-        return {"ok": False, "error": "Cancelled"}
+        return {"ok": False, "error": "Canceled"}
     _install_services(context, operation)
     card = ModelDependencyCard(context)
     card.set_dependency({"id": "test", "kind": "onnx_hf", "label": "Example", "installable": True})
@@ -172,7 +172,7 @@ def test_installation_runs_off_thread_and_survives_a_closed_card(context):
     assert again.install_button.text() == "Cancel"
     again.install()
     until(lambda: ended.is_set() and not context.install_manager.busy())
-    assert again.status.text() == "Cancelled" and again.install_button.text() == "Install / repair"
+    assert again.status.text() == "Canceled" and again.install_button.text() == "Install / repair"
     changes.assert_not_called()
     again.shutdown()
     again.deleteLater()

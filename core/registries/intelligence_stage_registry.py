@@ -184,7 +184,8 @@ def builtin_stage_specs() -> List[StageSpec]:
             id=ProcessingStage.PARSED_BLOCKS.value,
             dependencies=[ProcessingStage.SOURCE_REGISTERED.value],
             source_categories=_DOCUMENT, output_artifact_types=["block"],
-            handler_id="parsed_blocks", producer_version="3.6", label="Parse / segment",
+            # 3.7: long journal footers and download stamps are furniture.
+            handler_id="parsed_blocks", producer_version="3.7", label="Parse / segment",
             description="Canonical text blocks with page positions.", cost_hint="Local · fast",
         ),
         StageSpec(
@@ -193,7 +194,8 @@ def builtin_stage_specs() -> List[StageSpec]:
             source_categories=_DOCUMENT, output_artifact_types=["sentence", "section", "toc_entry"],
             # 4.3: endnote text is segmented like footnotes.
             # 4.4: sentences no longer copy their block's line geometry (memory on long documents).
-            handler_id="sections", producer_version="4.4", label="Sentences & sections",
+            # 4.5: with blocks 3.7, footers no longer become sentences.
+            handler_id="sections", producer_version="4.5", label="Sentences & sections",
             description="Jumpable sentence artifacts and the heading outline.",
             cost_hint="Local · fast",
         ),
@@ -311,7 +313,9 @@ def builtin_stage_specs() -> List[StageSpec]:
             #      citations; citations record their authority key and the document's self-citation.
             # 3.3: style-specific candidate generation records accepted, ambiguous and unmatched decisions.
             # 3.4: raster marker crops reuse page geometry and handle rotated pages.
-            producer_version="3.4", label="Citations", model_dependencies=["tesseract_ocr"],
+            # 3.5: references carry a checked DOI or none; page footers, affiliations, powers and
+            #      figure numbers are no longer notes or citations.
+            producer_version="3.5", label="Citations", model_dependencies=["tesseract_ocr"],
             description="Bibliography entries, in-text references and their matches.",
             cost_hint="Local · medium",
         ),
@@ -360,7 +364,8 @@ def builtin_stage_specs() -> List[StageSpec]:
             resource_class=StageResourceClass.ONNX.value,
             output_artifact_types=["artifact_embedding"], handler_id="embeddings",
             # 2.0: model task prefixes (EmbeddingProfileRegistry) and bibliography titles.
-            producer_version="2.0",
+            # 2.1: long texts are embedded in parts, never shortened; only they are made again.
+            producer_version="2.1",
             label="Embeddings", description="Semantic (meaning-based) retrieval.",
             cost_hint="Configured embedding model", method_kind="learned",
             model_role="embedding_model",

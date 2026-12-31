@@ -182,9 +182,9 @@ class BaseDock(QWidget):
         """Called before the project is cleared. Override to reset state."""
 
     def shutdown(self) -> None:
-        """Called once before the application quits.
+        """Called when the dock closes and before the application quits.
 
-        Override to stop background workers. Qt destroys dock widgets without
+        Override to save what is unsaved and stop background workers. Qt destroys dock widgets without
         sending ``closeEvent`` to their inner widget, so a dock that owns a
         ``QThread`` must release it here or the thread is destroyed while
         running and aborts the process.

@@ -51,6 +51,16 @@ def test_a_reachable_draft_or_hidden_feature_stops_the_release(monkeypatch):
         selfcheck_learning.learning_check()
 
 
+def test_a_published_lesson_may_not_lead_to_an_unfinished_one():
+    pages, tutorials, capabilities = selfcheck_learning._load()
+    lesson = tutorials.get("core.walkthrough.find_your_way")
+    unfinished = replace(lesson, id="core.walkthrough.unfinished", status="draft")
+    step = replace(lesson.steps[-1], tip="Next: [more](tutorial:core.walkthrough.unfinished), [page](topic:no.page)")
+    tutorials._specs.update({lesson.id: replace(lesson, steps=[*lesson.steps[:-1], step]), unfinished.id: unfinished})
+    told = "; ".join(selfcheck_learning.learning_problems(pages, tutorials, capabilities))
+    assert "leads to 'core.walkthrough.unfinished'" in told and "missing page 'no.page'" in told
+
+
 def test_missing_links_are_named():
     pages, tutorials, capabilities = selfcheck_learning._load()
     page = pages.get("core.papyrus.overview")

@@ -22,7 +22,7 @@ class CitationFormatter:
         if not raw_authors or raw_authors.lower() in {"unknown", "n/a"}:
             return []
 
-        raw_list = [a.strip() for a in re.split(r";| and ", raw_authors) if a.strip()]
+        raw_list = [name for part in re.split(r";| and ", raw_authors) for name in self._names(part.strip()) if name]
         parsed = []
         for author in raw_list:
             if "," in author:
@@ -35,6 +35,17 @@ class CitationFormatter:
                 else:
                     parsed.append((parts[0], ""))
         return parsed
+
+    @staticmethod
+    def _names(part: str) -> List[str]:
+        """"Ada Lovelace, Alan Turing, Grace Hopper" is three names; "Lovelace, Ada" and "Lovelace, Ada, Jr." are one.
+
+        Only a list when every piece is a full name and there are at least three, or more follow after ", and"."""
+        names = [name.strip() for name in part.split(",") if name.strip()]
+        full = all(len(name.split()) > 1 for name in names)
+        if full and (len(names) > 2 or (len(names) == 2 and part.endswith(","))):
+            return names
+        return [part.rstrip(", ")]
 
     def format_in_text(self, record: Dict[str, Any], page_num=None) -> str:
         if not record:

@@ -162,11 +162,15 @@ def _rrf_fuse(signal_lists: List[List[RetrievalResult]]) -> List[RetrievalResult
                 agg[key] = {"item": item, "score": rrf, "breakdown": dict(item.score_breakdown)}
             else:
                 entry["score"] += rrf
+            if (item.metadata or {}).get("matched_range"):
+                agg[key]["matched"] = item.metadata["matched_range"]
             for sig_name, sig_score in (item.score_breakdown or {}).items():
                 agg[key]["breakdown"][sig_name] = sig_score
     fused = []
     for entry in agg.values():
         item = entry["item"]
+        if entry.get("matched"):
+            item.metadata["matched_range"] = entry["matched"]
         fused.append(_with_score(item, entry["score"], {**entry["breakdown"], "rrf": entry["score"]}))
     return fused
 

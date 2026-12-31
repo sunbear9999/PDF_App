@@ -261,7 +261,7 @@ class DefaultsSection:
             AISetupPayload(data=settings),
         )
         # Refresh models section to show updated saved values
-        QTimer.singleShot(200, self._refresh_models_section)
+        QTimer.singleShot(200, self, self._refresh_models_section)
 
     def _on_reset_model_role(self, role: str) -> None:
         from core.events.domains.ai_setup_events import AISetupIntent, AISetupPayload
@@ -269,7 +269,7 @@ class DefaultsSection:
             AISetupIntent.RESET_MODEL_ROLE,
             AISetupPayload(data={"role": role}),
         )
-        QTimer.singleShot(0, self._refresh_models_section)
+        QTimer.singleShot(0, self, self._refresh_models_section)
 
     def _on_download_role_model(self, role: str) -> None:
         from core.events.domains.ai_setup_events import AISetupIntent, AISetupPayload

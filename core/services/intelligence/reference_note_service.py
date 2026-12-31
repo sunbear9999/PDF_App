@@ -198,7 +198,8 @@ class ReferenceNoteService:
                 raise ValueError("This linked note is no longer current.")
             return {**identity, "revision": annotation["revision"], "note_revision": note["revision"],
                     "project_identity": self.project_identity, "color": highlight.get("color"),
-                    "content": note.get("exact_text") or "", "artifact_ref": ArtifactRef(
+                    "content": note.get("exact_text") or "", "subject": highlight.get("text_content") or "",
+                    "page_num": highlight.get("page_num"), "pdf_path": anchor["source_path"], "artifact_ref": ArtifactRef(
                         annotation["artifact_id"], annotation["exact_text"], annotation["revision"],
                         annotation["source_id"], anchor["source_path"], annotation.get("locator") or {}).to_dict()}
 

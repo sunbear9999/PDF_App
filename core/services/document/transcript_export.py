@@ -18,7 +18,7 @@ ERROR_TAIL_BYTES = 4000
 
 def _check_cancelled(cancel_check):
     if cancel_check():
-        raise RuntimeError("Export cancelled.")
+        raise RuntimeError("Export canceled.")
 
 
 def _timestamp(seconds, separator):

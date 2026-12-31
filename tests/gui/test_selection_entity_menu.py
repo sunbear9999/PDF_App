@@ -11,8 +11,8 @@ from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
 from gui.components.selection_entity_actions import CHECKING, SelectionEntityActions
 
-TYPES = [{"id": "ORG", "label": "Organisation"}, {"id": "UNKNOWN", "label": "Untyped name"}]
-CROW = {"artifact_id": "entity:crow", "name": "Crow Tribe", "entity_type": "ORG", "type_label": "Organisation",
+TYPES = [{"id": "ORG", "label": "Organization"}, {"id": "UNKNOWN", "label": "Untyped name"}]
+CROW = {"artifact_id": "entity:crow", "name": "Crow Tribe", "entity_type": "ORG", "type_label": "Organization",
         "mentions": 12, "sources": 3, "aliases": []}
 
 
@@ -41,7 +41,7 @@ class FakeService:
 
     def declare_entity(self, name, entity_type, path=""):
         self.declared.append((name, entity_type, path))
-        return {"name": name, "type_label": "Organisation", "sources": 2, "queued": 2}
+        return {"name": name, "type_label": "Organization", "sources": 2, "queued": 2}
 
 
 def _wait(predicate, timeout=3.0):
@@ -70,7 +70,7 @@ def test_an_open_menu_fills_in_the_entity_and_opens_it_in_intelligence(app):
     actions.add_to_menu(menu)
     assert CHECKING in [a.text() for a in menu.actions()]
     menu.popup(QPoint(0, 0))
-    assert _wait(lambda: any("Crow Tribe (Organisation)" in a.text() for a in menu.actions()))
+    assert _wait(lambda: any("Crow Tribe (Organization)" in a.text() for a in menu.actions()))
     assert CHECKING not in [a.text() for a in menu.actions()]
     next(a for a in menu.actions() if "open in Intelligence" in a.text()).trigger()
     assert revealed == [("entity:crow", "Crow Tribe")]

@@ -1,0 +1,161 @@
+# The example project, part 3 of 4.
+# The fields are explained in example_project.yaml and research_walkthrough.yaml.
+# Nothing here may depend on a website showing a certain result: any suitable paper finishes the steps.
+# The two citation steps have no `done_when`: their "Show …" button already jumps to a source.
+id: core.walkthrough.example_new_literature
+version: "1"
+title: "Example project 3: find new literature"
+subtitle: From a citation to a paper of your own
+category: Getting started
+order: 6
+minutes: 25
+level: intermediate
+context: example_project
+prerequisites: [core.walkthrough.example_project]
+outcome: You added a paper to the project, or know why you left it out.
+help: [core.reading.smart_links, core.search.terms, core.documents.import]
+steps:
+- id: gap
+  title: Find What the Sources Miss
+  needs: []
+  text: |
+    Look at the board and your {ui:To-do}. What do the six papers not answer?
+
+    Choose one gap and write down three or four search words for it in the {ui:Scratchpad}. Include a word somebody would use who disagrees with you.
+  target: scratchpad.editor
+  before_actions: [{type: open_dock, dock_id: scratchpads}]
+  done_when: {changed: scratchpad.text}
+  hints:
+  - The claims without evidence are a good place to look.
+  - 'Think of other names for the same thing: "canopy", "tree cover", "urban forest".'
+- id: inside
+  title: Papers that Cite Each Other
+  needs: []
+  text: |
+    Press the button below to jump to a highlight in the tree cover paper that cites **[93–95]**.
+
+    Hover over the number: a small window shows the actual bibliographic entry of the in-text citation. Choose 93, then press {ui:Go to} to see it in the list of references.
+
+    You have that paper already: it is the one about housing policies. Two of your papers are connected, so do not count them as strangers to each other.
+  object: cites-housing-paper
+  target: dock.source_viewer
+  tip: Alt+Left takes you back to where you were reading.
+  help: core.reading.smart_links
+- id: outside
+  title: Check out a Lead
+  needs: []
+  text: |
+    The cool roofs paper names **Salmond et al., 2016** on its first pages. Go there with the button, hover over the name, and press {ui:Go to}.
+
+    The title in the list says more than the name in the text: it is about street trees and *health*. Is that part of your question?
+
+    Return to the page you came from with **Alt+Left**.
+  object: cites-street-trees
+  target: dock.source_viewer
+  tip: Iungman et al., 2023, in the same sentence, is another good one to follow.
+  help: core.reading.smart_links
+- id: lookup
+  title: Look it up
+  needs: []
+  internet: true
+  text: |
+    Hover over the citation again and press {ui:Open DOI}. The publisher's page opens in your browser. Read the summary there before you download anything.
+
+    A DOI is a permanent address for a publication. Papyrus only opens it when you click.
+
+    **Offline?** Add the paper to {ui:To-do} and look it up later.
+  object: cites-street-trees
+  target: dock.source_viewer
+  tip: You can stop here and come back. Papyrus keeps your place in this copy of the project.
+  help: core.reading.smart_links
+- id: search
+  title: Broaden Your Search
+  needs: []
+  internet: true
+  text: |
+    A list of references only leads to older work, and to what its authors chose to cite.
+
+    Open {ui:Research Assistant} → {ui:Search}, type your words in **Write Your Own Search Terms** and click **Scholar** or **JSTOR**. The search opens in your browser. Papyrus does not see the results.
+
+    > ("street trees" OR "tree canopy") AND "air temperature"
+  target: search.manual_input
+  before_actions: [{type: open_dock, dock_id: research}, {type: select_tab, dock_id: research, tab_index: 3}]
+  done_when: {type: search.manual_input}
+  help: core.search.terms
+- id: suggested
+  title: Get Suggested Keywords
+  needs: [ai.search_terms]
+  text: |
+    On the same tab, describe your gap under *Optional AI Query Generator* and generate search terms. This returns a list of possible search terms, in case you're having trouble thinking of good keywords. 
+
+    The model suggests words. It does not know which papers exist, some suggested searches may return nothing, or results not relevant.
+  target: search.input_goal
+  before_actions: [{type: open_dock, dock_id: research}, {type: select_tab, dock_id: research, tab_index: 3}]
+  without:
+    capability: ai.search_terms
+    text: This needs a generative model, and you can leave it out. The button at the top of this step takes you to AI Setup. The titles you found so far are a good source of other words.
+    go_to: decide
+    label: Go on without it
+  help: core.search.terms
+- id: decide
+  title: Is it Worth Adding?
+  needs: []
+  text: |
+    Take one paper you found and tick what you checked. You do not need a yes to all of them, but you should know the answers. Never download new sources before reading the abstract and determining if it's worth adding.
+  checklist:
+  - {id: relevant, label: "It is about my question, not only about trees"}
+  - {id: reviewed, label: "I know whether it was peer reviewed, and where it was published"}
+  - {id: date, label: "It is recent enough, or old for a good reason"}
+  - {id: measure, label: "I know what it measured, and where"}
+  - {id: allowed, label: "I may download it and use it"}
+  help: core.sources.evaluation
+- id: add
+  title: Add it to the Project
+  needs: []
+  text: |
+    1. Download the Source.
+    2. Click {ui:Add PDF} below the list of sources and choose the file.
+    3. Choose what Papyrus should do with it. The next step explains that.
+    4. Give it a tag: right-click it → {ui:Manage Tags for This Document}.
+    5. Open {ui:Other Tools} → {ui:Citations} and check author, title and year.
+
+    **Found nothing you can download?** Any PDF you have about cities, heat or trees will do.
+  target: explorer.add_btn
+  done_when: {more: project.sources}
+  help: core.documents.import
+- id: process
+  title: What Happens to a New Source
+  needs: []
+  text: |
+    For the six papers this was done in advance. For yours, Papyrus automatically can extract the following, on your computer:
+
+    | | Needs |
+    |---|---|
+    | Text, sections, citations, dates | Nothing |
+    | Names, and what a passage does | Works by rules; better with extraction models |
+    | Search by meaning | An embedding model, and a compatible backend like Ollama |
+    | Scanned pages | Text recognition (OCR) |
+
+    When you add a source, Papyrus asks what you want it to extract. By default, it will try to extract text, sections, citations, dates, names, what a passage does, and index the source for meaning search. Once you choose what you want done to the source, it will begin running the extractions, which may take a few minutes depending on hardware. 
+    - [Install an embedding model](settings:model:nomic-embed-text)
+    - [See the extraction models and what each one does](topic:core.setup.small_models)
+
+    What is missing can be added later. After installing something, right-click the source → {ui:Intelligence} → {ui:Run missing passes}.
+  help: core.documents.processing_choices
+- id: use
+  title: Use the Source
+  needs: []
+  text: |
+    Read the part that made you choose it. Highlight one passage and note what it does for your question. Then bring it onto the board and connect it.
+
+    **It does not help?** Write one line about why, in a note or in the {ui:Scratchpad}. In a few months you will not remember, and you would read it again.
+  target: dock.source_viewer
+  done_when: {any: [{more: project.notes}, {more: project.evidence_links}, {changed: scratchpad.text}]}
+  help: core.workspace.nodes_edges
+- id: end
+  title: Seven Papers
+  needs: []
+  text: |
+    You followed a citation, searched beyond it, and found a new source for the project.
+
+    Next: [Example project 4: write it up](tutorial:core.walkthrough.example_write_up).

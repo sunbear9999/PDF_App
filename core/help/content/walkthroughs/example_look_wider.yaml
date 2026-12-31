@@ -1,0 +1,156 @@
+# The example project, part 2 of 4.
+# The fields are explained in example_project.yaml and research_walkthrough.yaml.
+# The search words in "by_hand" were tried in the included books on 2026-12-28; try them again when the books change.
+id: core.walkthrough.example_look_wider
+version: "1"
+title: "Example project 2: look wider"
+subtitle: Concepts and Reading Lists
+category: Getting started
+order: 5
+minutes: 20
+level: beginner
+context: example_project
+prerequisites: [core.walkthrough.example_project]
+outcome: Learn how to use Intelligence Dock to discover new concepts, and discover where they appear in the text
+help: [core.intelligence.browsing, core.intelligence.reading_list, core.methodology.overview]
+steps:
+- id: concept
+  title: Using Intelligence Dock
+  needs: []
+  text: |
+    Click {ui:Intelligence}, choose the whole project at the top, and open {ui:People & Places}.
+
+    These names and concepts were found in the papers. Pick one that the board does not mention and see which papers it occurs in.
+
+    These lists were made by rules and small models, so aren't perfect. Every concept and person links back directly to all mentions in the sources, so it's easy to check and verify. 
+  object: concept-uhi
+  target: dock.intelligence
+  before_actions: [{type: open_dock, dock_id: intelligence}, {type: select_tab, dock_id: intelligence, view_id: entities}]
+  done_when: {condition: intel_view.entities}
+  hints:
+  - Look for an abbreviation that more than one paper uses.
+  - UHI stands for "urban heat island". It occurs in three of the six papers.
+  help: core.intelligence.browsing
+- id: follow
+  title: Reading the Source
+  needs: []
+  text: |
+    Select what you picked and press {ui:Jump to source} on one of its mentions. Then do the same for its occurrence in **another** paper.
+
+    Do both papers use it in the same way? If you're unsure, it might be a good question for Workspace. {ui:Workspace} → {ui:New card} → **Question**.
+  target: dock.intelligence
+  before_actions: [{type: open_dock, dock_id: intelligence}, {type: select_tab, dock_id: intelligence, view_id: entities}]
+  done_when: {more: reader.jumps}
+  help: core.intelligence.source_navigation
+- id: reading_list
+  title: Building the Reading List
+  needs: []
+  text: |
+    Open **Reading list** in {ui:Intelligence}. Type one concept in each box and press {ui:Build list}.
+
+    By default, Reading List looks for already extracted concepts that match what you type in the box. If you have an **embedding model** installed, this means concepts that match the *meaning* of what you typed. If you're looking for an idea that might not match an already extracted concept, you can either star the concept to save it as a Research Focus, or check general, which will do a basic keyword search without an embedding model, and a deeper meaning search with one. 
+
+    - {ui:Reading ranges} are the pages in your papers that cover your concepts.
+    - {ui:Sources to find} are works that your papers cite and you do not have.
+
+    Keep one with its to-do button.
+
+    You have six papers in the library. That does not mean you have evaluated six papers: so far, the map used one or two.
+  target: reading_list.concepts
+  before_actions: [{type: open_dock, dock_id: intelligence}, {type: select_tab, dock_id: intelligence, view_id: reading_list}]
+  done_when: {more: project.todos}
+  hints: [Try "urban heat island" in one box and "street trees" in another., A concept not in Intelligence Dock finds nothing unless general is checked.]
+  without:
+    capability: search.meaning
+    text: |
+      **Better with an embedding model:** the list then also contains pages that say the same in other words. The button at the top of this step takes you to it in AI Setup. You can go on without it.
+  help: core.intelligence.reading_list
+- id: meaning
+  title: Search by Meaning
+  needs: [search.meaning]
+  text: |
+    Open {ui:Research Assistant} → {ui:Search}. Type a sentence in **Write Your Own Search Terms** and click **RAG Search**, which means: search my sources by meaning.
+
+    > Trees cool less when the soil is dry
+
+    Then search the open paper for the same words with **Ctrl+F**. What does each of them find that the other does not?
+
+    RAG search only works when the project is indexed. This one came with an index, but in your own project you'll need to index them, either when adding the source or later. This turns the papers into a mathematical representation, which can then be searched by meaning instead of basic keyword match. All of this runs on your computer, depending on your hardware indexing may take some time.
+  target: search.manual_input
+  before_actions: [{type: open_dock, dock_id: research}, {type: select_tab, dock_id: research, tab_index: 3}]
+  without:
+    capability: search.meaning
+    text: This needs an embedding model; the button at the top of this step takes you to it in AI Setup. Without one, "Find in document" (Ctrl+F) and Find Evidence look for words. You can come back to this step later.
+    go_to: planning
+    label: Go on without it
+  help: core.setup.embeddings
+- id: planning
+  title: Create Questions About Method
+  needs: []
+  text: |
+    Papyrus includes three books about how to do research. They can tell you *how* to study something. They cannot tell you *what is true* about a given topic. 
+
+    Choose one question, or write your own:
+
+    - Is one paper enough to rely on?
+    - What do I do with papers that disagree?
+    - How do I decide whether a new paper is worth reading?
+
+    In the next step you look it up in the books yourself, without any model. After that you can also ask a model and compare, if you like.
+  help: core.methodology.overview
+- id: by_hand
+  title: Answer the Questions Using the Books
+  needs: []
+  text: |
+    This needs no model. The three books are part of Papyrus.
+
+    1. Click {ui:Research Assistant} in the toolbar, then {ui:Brainstorm} on its left edge.
+    2. Click {ui:Library} at the top, then {ui:Open Methodology Library…}
+    3. In {ui:Documents}, type a word from the hints in {ui:Search inside the library} and open a passage. Or select a book and press {ui:Read} to go through it from the start.
+    4. Read the page around the passage. Note the book, chapter, and any relevant advice you find.
+
+    If the words you search find nothing, try new words, or search through the books manually.
+  target: brainstorm.library
+  before_actions: [{type: open_dock, dock_id: research}, {type: select_tab, dock_id: research, tab_index: 2}]
+  done_when: {condition: window_open.methodology_library}
+  hints:
+  - 'Is one paper enough? Try "triangulation" or "validity".'
+  - 'Papers that disagree? Try "conflicting", "contradictory" or "synthesis".'
+  - 'Is a new paper worth reading? Try "relevance", "credibility" or "peer review".'
+  help: core.methodology.documents
+- id: ask
+  title: Ask a Model and Compare the Results
+  needs: [ai.brainstorm]
+  text: |
+    In {ui:Research Assistant} → {ui:Brainstorm}, ask the same question and say what you have: six papers, and a claim that rests on one of them. (For example, say you only have one source that supports your claim regarding trees, and ask if that's enough) Make sure **Methods Guidance** is checked, to get answers directly from the books.
+
+    When the answer comes, it will cite the books directly with markers like **[M1]**. Press {ui:Read in Papyrus} to see the section of the book the answer is relying on. Does the book say what the answer says it does? Is it the advice you found yourself?
+
+    Without a graphics card, an answer can take a few minutes. This step uses a Generative Model, so if you prefer not to use Generative AI, this step can be skipped. The model runs solely on your device, your query and sources are never sent to a cloud model. 
+  target: brainstorm.input
+  before_actions: [{type: open_dock, dock_id: research}, {type: select_tab, dock_id: research, tab_index: 2}]
+  done_when: {more: project.brainstorm_replies}
+  without:
+    capability: ai.brainstorm
+    text: You can leave this out. You have the advice from the books already.
+    go_to: task
+    label: Go on without a model
+  help: core.methodology.citations
+- id: task
+  title: Turn the Advice into a To-Do
+  needs: []
+  text: |
+    Based on the advice given, either from the Generative Model or your manual methodology search, add **one** thing to {ui:To-do}: a comparison to make, a term to define, a kind of paper to look for.
+
+    Write in the note where the advice comes from.
+  target: todo.quick
+  before_actions: [{type: open_dock, dock_id: todo}]
+  done_when: {more: project.todos}
+  help: core.todo
+- id: end
+  title: Conclusion
+  needs: []
+  text: |
+    You now know what your papers share, where to read, and what is missing.
+
+    Next: [Example project 3: find new literature](tutorial:core.walkthrough.example_new_literature).

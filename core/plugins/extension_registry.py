@@ -266,7 +266,7 @@ class DockActionSpec:
 @dataclass
 class RagSourceFilterSpec:
     """A plugin-contributed entry shown in the Global AI Settings filter dialog."""
-    source_id: str          # qualified id, e.g. "locallaws:laws"
+    source_id: str          # qualified id, e.g. "my_plugin:laws"
     label: str              # display label, e.g. "⚖️ Laws & Precedent"
     description: str = ""   # tooltip / subtitle
     plugin_id: str = ""

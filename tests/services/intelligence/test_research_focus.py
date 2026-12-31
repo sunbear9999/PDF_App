@@ -105,7 +105,7 @@ def test_pack_round_trip_rebinds_by_key_and_falls_back_to_a_concept(tmp_path):
     service.set_concept_focus("voter turnout", threshold=0.7)
     pack = ResearchFocusPack(service)
     items = pack.get_exportable_items()
-    assert {i.display_name for i in items} == {"Crow Tribe (Organisation)", "voter turnout (Concept)"}
+    assert {i.display_name for i in items} == {"Crow Tribe (Organization)", "voter turnout (Concept)"}
     data = json.loads(json.dumps(pack.export_items([i.item_id for i in items])))
 
     other = Project()

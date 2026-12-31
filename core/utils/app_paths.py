@@ -91,13 +91,6 @@ def plugin_data_dir(plugin_id: str, base: str = "") -> str:
     return _made("plugin_data", plugin_id, base=base)
 
 
-def analysis_templates_path(base: str = "") -> str:
-    """The user's editable analysis templates, started from the bundled ones."""
-    path = os.path.join(base or user_data_dir(), "analysis_templates.json")
-    copy_once(core_resource("analysis_templates.json"), path)
-    return path
-
-
 def copy_once(old: str, new: str) -> bool:
     """Copy data from an earlier location unless the new one exists. The original is kept.
 

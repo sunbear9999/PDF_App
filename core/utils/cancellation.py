@@ -24,7 +24,7 @@ _current: ContextVar[Optional[CancelCheck]] = ContextVar("papyrus_cancel_check",
 class OperationCancelled(RuntimeError):
     """The user stopped this operation."""
 
-    def __init__(self, message: str = "Cancelled") -> None:
+    def __init__(self, message: str = "Canceled") -> None:
         super().__init__(message)
 
 

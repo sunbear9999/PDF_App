@@ -33,11 +33,16 @@ class FakeCollection:
     def count(self):
         return len(self.rows)
 
-    def get(self, ids=None, include=()):
-        found = [i for i in (ids or []) if i in self.rows]
+    def get(self, ids=None, where=None, include=(), limit=None, offset=0):
+        found = [i for i in (self.rows if ids is None else ids) if i in self.rows
+                 and (not where or _matches(self.rows[i]["metadata"], where))][offset:None if limit is None else offset + limit]
         out = {"ids": found}
         if "embeddings" in include:
             out["embeddings"] = [self.rows[i]["vector"] for i in found]
+        if "documents" in include:
+            out["documents"] = [self.rows[i]["document"] for i in found]
+        if "metadatas" in include:
+            out["metadatas"] = [dict(self.rows[i]["metadata"]) for i in found]
         return out
 
     def query(self, query_embeddings, n_results, where=None, include=()):
@@ -60,6 +65,9 @@ def _matches(meta, where):
     for field, condition in where.items():
         if isinstance(condition, dict) and "$in" in condition:
             if meta.get(field) not in condition["$in"]:
+                return False
+        elif isinstance(condition, dict) and "$gt" in condition:
+            if not (meta.get(field) or 0) > condition["$gt"]:
                 return False
         elif meta.get(field) != condition:
             return False

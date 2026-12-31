@@ -88,8 +88,18 @@ class CapabilityNotice(QWidget):
             self.setAccessibleName(state.improvement_message)
         self.setVisible((blocked or better) and self.parentWidget() is not None)
 
+    def show_ready(self, text: str) -> None:
+        """Nothing is missing, and the reader should know so: ``text``, and the way to change the models."""
+        self._state = None
+        self.text.setText(text)
+        self.setAccessibleName(text)
+        self.link.setText("Open AI Setup")
+        self.link.setVisible(True)
+        self.setVisible(self.parentWidget() is not None)
+
     def _follow(self) -> None:
         if self._state is None:
+            open_ai_setup(self._ctx, "", self.window())
             return
         if self._state.available:
             open_ai_setup(self._ctx, self._state.improvement_target, self.window())

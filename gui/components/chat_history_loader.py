@@ -42,7 +42,7 @@ class ChatHistoryLoader(QObject):
 
     def _ready(self, operation):
         if getattr(self.tab, '_active_stream_widget', None) is not None:
-            self._failed('History load cancelled because a live response started.')
+            self._failed('History load canceled because a live response started.')
             return
         snapshot, self.runner.result = self.runner.result or {}, None
         self.tab.clear_rendered_chat()

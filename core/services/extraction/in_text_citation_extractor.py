@@ -7,7 +7,7 @@ from typing import List, Set, Tuple
 
 from core.models.extraction_models import DocumentBlock, ExtractionProvenance, InTextCitation, SourceLocation
 from core.services.extraction.author_year_citations import author_year_mentions
-from core.services.extraction.block_roles import content_text
+from core.services.extraction.block_roles import content_text, first_content_page
 from core.services.extraction.legal_citation_resolution import SHORT_REFERENCE_RE
 from core.services.extraction.legal_citation_patterns import (
     LEGAL_REPORTER_RE as _LEGAL_REPORTER_RE, STATUTE_RE as _STATUTE_RE,
@@ -16,7 +16,8 @@ from core.services.extraction.legal_citation_patterns import (
 from core.services.extraction.markers import superscript_search_text
 from core.services.extraction.neutral_citations import cues_from, known_courts, neutral_citations, paragraph_label_spans
 
-_EXTRACTOR_VERSION = "2.1"   # 2.1: neutral citations; judgments' paragraph numbers are not citations
+_EXTRACTOR_VERSION = "2.2"   # 2.2: R², "Fig. ³" and title-page marks are not citations; "¹⁴–¹⁶" is a range
+# 2.1: neutral citations; judgments' paragraph numbers are not citations
 _CONTEXT_RADIUS = 200
 _MAX_NUMERIC_RANGE = 200
 
@@ -46,9 +47,11 @@ _NUM_BRACKET_RE = re.compile(
 # Superscript Unicode digits inserted by PDFLayoutParser (¹²³⁴⁵⁶⁷⁸⁹⁰)
 # Ranges arrive as "¹⁻³" (the parser maps a small "1-3" span to superscript).
 _SUPERSCRIPT_DIGIT_RE = re.compile(
-    r"[⁰¹²³⁴⁵⁶⁷⁸⁹](?:[,⁻\s]?[⁰¹²³⁴⁵⁶⁷⁸⁹])*"
+    r"[⁰¹²³⁴⁵⁶⁷⁸⁹](?:[,⁻–\s]?[⁰¹²³⁴⁵⁶⁷⁸⁹])*"
 )
 _SUPERSCRIPT_MAP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
+# "R²", "x³": a power of a one-letter quantity. "R⁸⁴" is reference 84 after the software R.
+_POWER_PREFIX_RE = re.compile(r"(?:^|[^\w.'’])[^\W\d_]$")
 
 _YEAR_RE = re.compile(r"\b(1[5-9]\d{2}|20[0-2]\d)\b")
 
@@ -65,16 +68,23 @@ _EXPONENT_UNITS = (
 _EXPONENT_PREFIX_RE = re.compile(
     r"(?:\d\s?|(?:^|[^\w])(?:"
     + "|".join(sorted(_EXPONENT_UNITS, key=len, reverse=True))
-    + r"))$",
+    + r")[-−⁻–]?)$",      # "W m−²": the minus may be an ordinary character
     re.I,
 )
 
 # Words that indicate a number is NOT a citation (unit/figure/equation context)
 _NON_CITATION_CONTEXT = re.compile(
-    r"\b(?:figure|fig\.|table|eq\.|equation|section|§|chapter|p\.|pp\.|"
+    r"\b(?:figure|table|equation|section|§|chapter|"
     r"patient|subject|sample|group|item|step|grade|score)\b",
     re.I,
 )
+# "Fig. ³", "pp. 12 and ¹⁴": the abbreviation has to stand right before the number.
+_NUMBERED_LABEL = re.compile(
+    r"\b(?:figs?|tabs?|eqs?|secs?|nos?|pp?)\.\s*(?:[\d⁰¹²³⁴⁵⁶⁷⁸⁹]+[a-z]?\s*(?:[,&–-]|and\b)\s*)*$", re.I)
+
+
+def _is_labelled(before: str) -> bool:
+    return bool(_NON_CITATION_CONTEXT.search(before) or _NUMBERED_LABEL.search(before))
 
 
 class InTextCitationExtractor:
@@ -86,6 +96,7 @@ class InTextCitationExtractor:
     ) -> List[InTextCitation]:
         """Extract all in-text citations from body (non-bibliography) blocks."""
         citations: List[InTextCitation] = []
+        title_page = first_content_page(body_blocks)
         # "[6]" opening each paragraph of a judgment labels the paragraph; marking the spans
         # seen keeps them from being read as numbered citations.
         labels = paragraph_label_spans(body_blocks)
@@ -108,7 +119,7 @@ class InTextCitationExtractor:
                 citations.extend(self._extract_numeric(text, block, doc_id, seen_spans))
             # A superscript in a first-page heading marks an author's
             # affiliation ("Lorenzo Belenguer¹"), not a citation.
-            if not (block.page_num == 0 and block.block_type == "heading"):
+            if not (block.page_num == title_page and block.block_type == "heading"):
                 citations.extend(self._extract_superscript(text, block, doc_id, seen_spans))
             citations.extend(self._extract_legal(text, block, doc_id, seen_spans))
             citations.extend(self._extract_neutral(text, block, doc_id, seen_spans, courts, cues))
@@ -138,7 +149,7 @@ class InTextCitationExtractor:
 
             # Reject a number introduced as a figure/table/section reference.
             ctx = text[max(0, start - 30): start]
-            if _NON_CITATION_CONTEXT.search(ctx):
+            if _is_labelled(ctx):
                 continue
 
             inner = m.group(1)
@@ -185,12 +196,14 @@ class InTextCitationExtractor:
                 continue
             if _EXPONENT_PREFIX_RE.search(text[max(0, start - 5):start]):
                 continue
+            if m.group(0) in "⁰²³" and _POWER_PREFIX_RE.search(text[max(0, start - 3):start]):
+                continue
             line_start = text.rfind("\n", 0, start) + 1
             if not text[line_start:start].strip() and end < len(text) and text[end] in " \t\u2002\n":
                 continue   # a footnote's own label ("¹ For a complementary…"), not a citation
             # "Table 3", "Fig. 2", "p. 14" disqualify the number they *precede*;
             # a following "Table A summarizes…" says nothing about this mark.
-            if _NON_CITATION_CONTEXT.search(text[max(0, start - 30):start]):
+            if _is_labelled(text[max(0, start - 30):start]):
                 continue
             raw = text[start:end]
             digits = m.group(0).translate(_SUPERSCRIPT_MAP).replace(" ", "")

@@ -10,11 +10,17 @@ from __future__ import annotations
 import math
 from typing import Dict, Iterable, List, Optional, Sequence
 
+from core.services.intelligence.vector_fit import require_fit
+from core.services.intelligence.vector_parts import item_id
+
 BATCH = 64
 
 
 def query_embedding(manager, text: str):
-    """Embed a search query with the active model's query prefix, when the manager offers it."""
+    """Embed a search query with the active model's query prefix, when the manager offers it.
+
+    Raises ``IndexDoesNotFit`` when the project's stored vectors were made by another model."""
+    require_fit(manager)
     method = getattr(manager, "get_query_embedding", None)
     if callable(method):
         vector = method(text)
@@ -51,9 +57,12 @@ def stored_vectors(collection, ids: Iterable[str]) -> Dict[str, List[float]]:
 
 
 def cosine_for_ids(collection, query_vector: Sequence[float], ids: Iterable[str]) -> Dict[str, float]:
-    """Cosine of the query against each stored vector, by id."""
-    return {identity: cosine(query_vector, vector)
-            for identity, vector in stored_vectors(collection, ids).items()}
+    """Cosine of the query against each stored vector, by item; a long item counts by its best part."""
+    scores: Dict[str, float] = {}
+    for identity, vector in stored_vectors(collection, ids).items():
+        item = item_id(identity)
+        scores[item] = max(scores.get(item, -1.0), cosine(query_vector, vector))
+    return scores
 
 
 def stored_vector(collection, identity: str) -> Optional[List[float]]:

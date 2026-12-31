@@ -3,14 +3,15 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import QDateTime, QLocale, QSettings, Qt
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea, QVBoxLayout,
+    QApplication, QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QMenu, QMessageBox, QPushButton, QScrollArea, QVBoxLayout,
     QWidget,
 )
 
 from core.events.domains.help_events import HelpIntent, HelpPayload
 from core.help.walkthrough_loader import EXAMPLE_ID, RESEARCH_ID
+from core.services.example_project.working_copy import last_used
 from core.version import RELEASE_STAGE
 from gui.base.core import UnifiedThemedMixin
 from gui.components.capability_gate import open_ai_setup
@@ -20,6 +21,7 @@ from gui.icons import with_icon
 STARTUP_KEY, OLD_KEY = "show_welcome_on_startup", "show_help_on_startup"
 KEY = "welcome_center"
 LIMITS = "core.limits"
+MOST_COPIES = 20
 
 
 def shows_at_startup() -> bool:
@@ -103,6 +105,7 @@ class WelcomeCenter(QDialog, UnifiedThemedMixin):
         self.explore = self._button(row, "Explore the example project", "eye", self._explore)
         self.tutorial = self._button(row, "Start its guided tutorial", "graduation", self._start_tutorial)
         self.fresh = self._button(row, "Make another copy", "copy", lambda: self._leave(self._example.open_new))
+        self.others = self._button(row, "Go to another copy", "folder_open", self._choose_copy)
         self.start_over = self._button(row, "Start over…", "reset", self._start_over)
 
     def _build_research(self, cards: QVBoxLayout, page: QWidget) -> None:
@@ -161,7 +164,7 @@ class WelcomeCenter(QDialog, UnifiedThemedMixin):
         registry = getattr(getattr(self._ctx, "help_service", None), "walkthroughs", None)
         tutorial = available and registry is not None and registry.get(EXAMPLE_ID) is not None
         for button, shown in ((self.explore, available), (self.tutorial, tutorial), (self.fresh, copied),
-                              (self.start_over, copied)):
+                              (self.others, available and len(service.copies()) > 1), (self.start_over, copied)):
             button.setVisible(shown)
             button.setEnabled(available and not service.busy)
         self.explore.setText("Continue in the example project" if copied else "Explore the example project")
@@ -193,6 +196,17 @@ class WelcomeCenter(QDialog, UnifiedThemedMixin):
 
     def _start_tutorial(self) -> None:
         self._leave(lambda: self._example.open(lambda: self._ask(HelpIntent.START_TUTORIAL, tutorial_id=EXAMPLE_ID)))
+
+    def _choose_copy(self) -> None:
+        """Every copy keeps its own changes and its own place in the tutorial."""
+        menu, opened = QMenu(self), self._example.open_copy()
+        for path in self._example.copies()[:MOST_COPIES]:
+            when = QLocale().toString(QDateTime.fromSecsSinceEpoch(int(last_used(path))), QLocale.FormatType.ShortFormat)
+            action = menu.addAction(f"{path.parent.name.replace('&', '&&')}, last used {when}")
+            action.setEnabled(path != opened)
+            action.triggered.connect(lambda _checked=False, chosen=path: self._leave(lambda: self._example.open_this(chosen)))
+        menu.popup(self.others.mapToGlobal(self.others.rect().bottomLeft()))
+        self.copies_menu = menu
 
     def _start_over(self) -> None:
         answer = QMessageBox.question(

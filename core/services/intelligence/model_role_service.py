@@ -5,6 +5,7 @@ import json
 from typing import Any, Dict, Optional
 
 from core.models.intelligence_models import ModelRole
+from core.services.intelligence.embedding_identity import same_model
 from core.services.intelligence.model_role_defaults import (
     BALANCED_HARDWARE_RECOMMENDATIONS,
     HIGH_HARDWARE_RECOMMENDATIONS,
@@ -147,7 +148,7 @@ class ModelRoleService:
                 pass
         if role == ModelRole.EMBEDDING.value:
             new_embedding = self.resolve_role(role)
-            if new_embedding != old_embedding:
+            if not same_model(new_embedding, old_embedding):
                 self.mark_embedding_dependents_stale()
 
     def reset_role(self, role: str) -> None:

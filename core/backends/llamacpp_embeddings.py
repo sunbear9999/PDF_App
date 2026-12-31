@@ -12,6 +12,7 @@ from typing import Callable, List, Optional
 
 import requests
 
+from core.backends.embedding_errors import EmbeddingServerUnavailable, refused
 from core.utils import subprocess_utils as subprocess
 from core.utils.local_services import LOOPBACK, free_port
 
@@ -19,7 +20,6 @@ START_PORT = 8180
 START_SECONDS = 60
 CONTEXT_TOKENS = 2048           # what nomic-embed-text was trained with
 BATCH = 16
-SHORTEST_TEXT = 200
 
 
 class EmbeddingServer:
@@ -56,16 +56,10 @@ class EmbeddingServer:
             response = requests.post(f"{self._url}/v1/embeddings", json={"model": "default", "input": texts},
                                      timeout=(10, 300))
         except requests.RequestException as exc:
-            raise RuntimeError(f"Embedding failed: {exc}") from exc
+            raise EmbeddingServerUnavailable(f"Embedding failed: {exc}") from exc
         if response.status_code == 200:
             return [row["embedding"] for row in sorted(response.json()["data"], key=lambda row: row["index"])]
-        if len(texts) > 1:                      # find the one the server refuses
-            return [self._request([text])[0] for text in texts]
-        if "too large" in response.text or "exceed" in response.text:
-            shorter = texts[0][:len(texts[0]) * 3 // 4]
-            if len(shorter) >= SHORTEST_TEXT:   # Ollama shortens too-long text by itself
-                return self._request([shorter])
-        raise RuntimeError(f"Embedding failed: the llama.cpp server answered {response.status_code}: {response.text[:200]}")
+        raise refused(response.status_code, response.text, "the llama.cpp server")      # callers find and split it
 
     def _ensure_running(self) -> None:
         if self._process is not None and self._process.poll() is None:

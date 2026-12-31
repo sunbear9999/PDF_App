@@ -81,14 +81,6 @@ def test_several_features_are_answered_in_one_sentence():
     assert state.message.count("Ollama") == 1
 
 
-def test_release_switch(monkeypatch):
-    service = capability_service(setups.EVERYTHING)
-    assert service.state("ai.analysis").hidden and service.state("ai.research_agent").hidden
-    assert all(service.state(f"ai.{name}").hidden for name in ("custom_tools", "blueprint_assistant", "bias_check"))
-    monkeypatch.setenv(release.ENV, "analysis_mode=beta")
-    assert service.available("ai.analysis") and not service.available("ai.research_agent")
-
-
 def test_blueprints_need_what_their_steps_need():
     service = capability_service()
     assert not service.for_blueprint(DefaultBlueprints.get_reword_blueprint("x")).available

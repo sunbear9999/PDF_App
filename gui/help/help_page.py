@@ -3,12 +3,13 @@ from __future__ import annotations
 
 from typing import List, Optional
 
-from PySide6.QtCore import QUrl, Signal
-from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton, QTextBrowser, QVBoxLayout, QWidget
+from PySide6.QtCore import QTimer, QUrl, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QTextBrowser, QVBoxLayout, QWidget
 
 from core.help import markup
 from core.help.models import HelpTopic
+from gui.help.help_images import add_images
+from gui.help.help_links import ask_before_browser
 from gui.icons import set_help_markdown, with_icon
 
 MORE_LINK = "more"
@@ -24,6 +25,7 @@ class HelpPage(QWidget):
         self.topic: Optional[HelpTopic] = None
         self._open = False
         self._history: List[HelpTopic] = []
+        self._drawn_width = 0
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 0, 0, 0)
         layout.setSpacing(6)
@@ -69,8 +71,26 @@ class HelpPage(QWidget):
         if self.topic is None:
             return
         position = self.body.verticalScrollBar().value()
-        set_help_markdown(self.body, self._text(self.topic))
+        text = self._text(self.topic)
+        self._drawn_width = self.body.viewport().width()
+        set_help_markdown(self.body, text)
+        add_images(self.body, text)
         self.body.verticalScrollBar().setValue(position)
+
+    def replace(self, topic: HelpTopic) -> None:
+        """The same page with other words (the help editor's preview): place and folding stay."""
+        self.topic = topic
+        self.title.setText(topic.title)
+        self.refresh()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        QTimer.singleShot(0, self, self._fit_images)
+
+    def _fit_images(self) -> None:
+        """Pictures are drawn for the width of the page."""
+        if self.topic is not None and markup.IMAGE.search(self.topic.body) and self.body.viewport().width() != self._drawn_width:
+            self.refresh()
 
     # ------------------------------------------------------------- text
 
@@ -124,14 +144,9 @@ class HelpPage(QWidget):
             self._open = not self._open
             self.refresh()
         elif kind in ("http", "https"):
-            self._ask_before_browser(url)
+            ask_before_browser(url, self)
         elif kind in markup.SCHEMES:
             self.link_followed.emit(kind, target)
-
-    def _ask_before_browser(self, url: QUrl) -> None:
-        text = f"Open this address in your web browser?\n\n{url.toString()}"
-        if QMessageBox.question(self, "Open web page", text) == QMessageBox.StandardButton.Yes:
-            QDesktopServices.openUrl(url)
 
 
 def _lower_first(text: str) -> str:

@@ -100,7 +100,7 @@ def _builtin_views() -> List[IntelligenceViewSpec]:
             renderer_id="intelligence.entities",
             actions=["verify", "correct", "reject", "merge", "split", "promote"],
             empty_state="Run the Entities stage to extract typed entities.",
-            description="People, places, organisations, groups and other names, most mentioned first. Sort, filter by type, or search; select two or more to merge spellings of the same name.",
+            description="People, places, organizations, groups and other names, most mentioned first. Sort, filter by type, or search; select two or more to merge spellings of the same name.",
             sorts=ENTITY_SORTS, filters=["entity_type", "review_state", "research_focus", *TAG_FILTERS], default_sort="mentions_desc", hide_measures=True,
         ),
         IntelligenceViewSpec(

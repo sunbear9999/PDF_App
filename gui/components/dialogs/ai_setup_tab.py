@@ -54,7 +54,7 @@ class AISetupSettingsTab(ModelsSection, VoicesSection, OptionalModelsSection, De
         self._build_ui()
         self._connect_signals()
 
-        QTimer.singleShot(0, self._refresh_all)
+        QTimer.singleShot(0, self, self._refresh_all)
 
     def _build_ui(self) -> None:
         t = self._theme
@@ -355,7 +355,7 @@ class AISetupSettingsTab(ModelsSection, VoicesSection, OptionalModelsSection, De
         self._catalog_rows.clear()
         self._voice_catalog_rows.clear()
         self._build_ui()
-        QTimer.singleShot(0, self._refresh_all)
+        QTimer.singleShot(0, self, self._refresh_all)
 
     @staticmethod
     def _clear_layout(layout) -> None:

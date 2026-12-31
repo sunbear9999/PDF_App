@@ -48,6 +48,9 @@ class NoteHitController(QObject):
         scene = page_item.mapToScene(box).boundingRect()
         return self.viewer.mapFromScene(scene).boundingRect()
 
+    def is_over(self, scene_pos):
+        return bool(self._hits(scene_pos)[0])
+
     def press(self, scene_pos):
         hits, _page, page_item = self._hits(scene_pos)
         if not hits:

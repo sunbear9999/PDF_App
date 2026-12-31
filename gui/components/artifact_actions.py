@@ -39,7 +39,8 @@ def _register_shared(registry, owner, identity, label, callback, mount):
     owner.destroyed.connect(cleanup)
 
 
-def bind_artifact_action(ctx, owner, identity, label, callback, mount="toolbar:intelligence:inspector", widget=None):
+def bind_artifact_action(ctx, owner, identity, label, callback, mount="toolbar:intelligence:inspector", widget=None,
+                         context=Qt.ShortcutContext.WidgetWithChildrenShortcut):
     """Register the command and its shortcut; returns the hover description, which is
     also applied to ``widget`` (a button or QAction) when given."""
     reference = weakref.WeakMethod(callback)
@@ -52,7 +53,7 @@ def bind_artifact_action(ctx, owner, identity, label, callback, mount="toolbar:i
         _register_shared(registry, owner, identity, label, callback, mount)
     keys = getattr(ctx, "keybinding_registry", None)
     if keys is not None:
-        keys.bind(identity, invoke, owner, Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        keys.bind(identity, invoke, owner, context)
     from gui.components.action_tooltips import tooltip
     text = tooltip(ctx, identity, label)
     if widget is not None:

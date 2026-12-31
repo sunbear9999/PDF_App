@@ -59,7 +59,7 @@ class ProducerContext:
 
     def raise_if_cancelled(self) -> None:
         if self.cancelled():
-            raise ProducerCancelled("Cancelled")
+            raise ProducerCancelled("Canceled")
 
 
 @dataclass

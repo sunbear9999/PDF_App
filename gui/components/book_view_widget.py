@@ -1,5 +1,5 @@
 """Book presentation reuses the verified, paged block reader and its selection map."""
-from core.events.domains.document_events import SourceEvent
+from core.events.domains.document_events import SourceEvent, opens_at_place
 from core.models.display_settings import SourceViewerDisplaySettings
 from gui.components.reflowable_text_viewer import ReflowableTextViewer
 
@@ -11,7 +11,7 @@ class BookViewWidget(ReflowableTextViewer):
         super().__init__(app_context, parent)
 
     def _on_source_opened(self, event, payload):
-        if (getattr(payload, 'context', None) or {}).get('source_anchor'):
+        if opens_at_place(payload):
             return
         service = getattr(self._ctx, 'source_viewer_settings_service', None)
         settings = service.get_settings() if service else SourceViewerDisplaySettings()

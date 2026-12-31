@@ -66,7 +66,7 @@ def execute(service, artifact_id, command, *, payload=None, expected_token=None,
     with db._write_lock:
         with lock if lock is not None else nullcontext():
             if expected_project is not None and tuple(expected_project) != (id(service.db), id(db._conn)):
-                raise ValueError('Project changed; the decision was cancelled.')
+                raise ValueError('Project changed; the decision was canceled.')
             with journal.transaction(db):
                 if command == 'undo':
                     return undo(service, artifact_id, receipt)

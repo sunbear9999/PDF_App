@@ -52,7 +52,7 @@ def _citation_resolution_metadata(rows, entry_artifact_ids):
 EXTRACTION_IDENTITIES = {
     ProcessingStage.PARSED_BLOCKS.value: deterministic("pdf_layout_parser", "1.0"),
     ProcessingStage.SECTIONS.value: deterministic("sentence_segmentation", "3.4"),
-    ProcessingStage.CITATIONS.value: deterministic("citation_extraction", "3.4"),
+    ProcessingStage.CITATIONS.value: deterministic("citation_extraction", "3.5"),
     ProcessingStage.DATES.value: deterministic("date_extraction", "1.4"),
     ProcessingStage.TABLES.value: deterministic("table_extraction", "1.0"),
 }

@@ -67,6 +67,10 @@ class WalkthroughDock(QWidget):
         self._stack.setCurrentWidget(self.browser)
         self._store.set_last_walkthrough("")
 
+    def shutdown(self) -> None:
+        """The panel is being closed (gui/managers/dock_manager.py)."""
+        self._close_player()
+
     def _close_player(self) -> None:
         player, self.player = self.player, None
         if player is not None:

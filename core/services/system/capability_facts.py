@@ -40,7 +40,7 @@ class FactReader:
             switched_off=_safe(self.setup.is_ai_disabled_by_user, False),
             models=tuple(ModelFact(model.id, frozenset(model.tags or ())) for model in models),
             chosen={role: _safe(lambda r=role: self.roles.resolve_role(r), "") for role in ROLES},
-            embedding_model=self._embedding_model(active), suggested=_suggested(specs.get(active or SUGGEST_FROM)),
+            embedding_model=self._embedding_model(active), suggested=suggested_models(specs.get(active or SUGGEST_FROM)),
             dependencies={row["id"]: row["status"] for row in catalog},
             dependency_labels={row["id"]: row["label"] for row in catalog},
             dependency_settings={row["id"]: row["setting_key"] for row in catalog if row.get("setting_key")},
@@ -80,7 +80,7 @@ def whisper_in_shared_cache(size: str = "small") -> bool:
     return isinstance(path, str) and os.path.isfile(path)
 
 
-def _suggested(spec) -> Dict[str, Tuple[str, str]]:
+def suggested_models(spec) -> Dict[str, Tuple[str, str]]:
     """The model to name for each purpose: Gemma 4 E2B for chat, else the backend's recommendation."""
     catalog = list(getattr(spec, "catalog", None) or [])
     found = {}

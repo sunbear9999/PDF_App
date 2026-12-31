@@ -60,6 +60,14 @@ class ExampleProjectService(QObject):
         found = working_copy.copies(self.root, self._open_file())
         return found[0] if found else None
 
+    def open_copy(self) -> Optional[Path]:
+        """The copy that is open now."""
+        return self._open_file() if self.is_open() else None
+
+    def copies(self) -> list[Path]:
+        """Every copy, kept ones included, the last used first."""
+        return working_copy.copies(self.root, self._open_file())
+
     def _open_file(self) -> Optional[Path]:
         return Path(self._pm.project_filepath) if self._pm.project_filepath else None
 
@@ -87,6 +95,11 @@ class ExampleProjectService(QObject):
             self._load(last, then)
         else:
             self.open_new(then)
+
+    def open_this(self, copy: Path) -> None:
+        """Return to one particular copy."""
+        if self.open_copy() != copy:
+            self._load(copy, None)
 
     def open_new(self, then: Optional[Callable[[], None]] = None) -> None:
         """Another fresh copy; earlier ones stay."""

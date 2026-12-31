@@ -17,6 +17,8 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, List, Optional
 
+from core.registries import local_features
+
 if TYPE_CHECKING:
     from core.registries.ai_widget_registry import AIWidgetRegistry
     from core.prompt_manager import PromptManager
@@ -132,13 +134,6 @@ def _parse_search_terms(result_str: str, *, step=None, trace_id: Optional[str] =
     return [{"type": "search_terms", "items": items if success else result_str, "success": success}]
 
 
-def _parse_bias_metrics(result_str: str, *, step=None, trace_id: Optional[str] = None, title: Optional[str] = None) -> List[dict]:
-    from core.utils.json_utils import extract_and_heal_json
-
-    success, parsed_data = extract_and_heal_json(result_str)
-    return [{"type": "bias_metrics", "metrics": parsed_data if success else {}}]
-
-
 # ---------------------------------------------------------------------------
 # Default prompt text for new keys that don't already exist in PromptManager
 # ---------------------------------------------------------------------------
@@ -165,12 +160,6 @@ _NEW_DEFAULT_PROMPTS = {
         "is specified) in the 'search_terms' array. Each object must have 'term' (the search "
         "query string), 'angle' (a short label such as 'Main focus' or 'Opposing view'), and "
         "'reason' (one sentence explaining why it helps)."
-    ),
-    "Format Enforcer - Bias Metrics": (
-        "CRITICAL: Your output must be a JSON object with bias metric keys. "
-        "Each key is a bias dimension (e.g. 'political_lean', 'emotional_tone', 'source_diversity') "
-        "and its value is an object with 'score' (0.0–1.0), 'direction' (string), "
-        "and 'explanation' (one sentence). Output ONLY the JSON object."
     ),
 }
 
@@ -265,18 +254,6 @@ def register_builtin_widgets(registry: "AIWidgetRegistry", prompt_manager: Optio
         payload_parser=_parse_nested_outline,
     ))
 
-    # --- Analysis category --------------------------------------------------
-    registry.register(AIWidgetDefinition(
-        widget_id="bias_metrics",
-        label="Bias Metrics",
-        description="The LLM scores the text on bias dimensions (e.g. political lean, emotional tone) and results are shown as scored metric bars.",
-        category="Analysis",
-        icon="balance",
-        prompt_key="Format Enforcer - Bias Metrics",
-        default_prompt=_NEW_DEFAULT_PROMPTS["Format Enforcer - Bias Metrics"],
-        payload_parser=_parse_bias_metrics,
-    ))
-
     # --- System category ----------------------------------------------------
     registry.register(AIWidgetDefinition(
         widget_id="silent",
@@ -287,3 +264,4 @@ def register_builtin_widgets(registry: "AIWidgetRegistry", prompt_manager: Optio
         prompt_key="",
         payload_parser=None,
     ))
+    local_features.call("widgets", registry)

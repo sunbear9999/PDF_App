@@ -164,7 +164,7 @@ class VideoTranscriptionService(QObject):
         """Read the selected source's saved transcript and export it from a worker."""
         with self.pm.db_lock:
             if cancel_check():
-                raise RuntimeError("Export cancelled.")
+                raise RuntimeError("Export canceled.")
             current_path = self.pm.get_source_path(source_id)
             if not current_path or os.path.realpath(current_path) != os.path.realpath(path):
                 raise ValueError("This source changed or was removed. Select it again before exporting.")

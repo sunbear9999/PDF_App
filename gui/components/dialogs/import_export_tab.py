@@ -370,7 +370,7 @@ class _ExportDepDialog(QDialog):
 
 class _SecurityWarningDialog(QDialog):
     """
-    Shown before importing from UNSAFE_CATEGORIES (plugins, blueprints, steps).
+    Shown before importing from UNSAFE_CATEGORIES (plugins).
     User must confirm they trust the source.
     """
 
@@ -410,8 +410,7 @@ class _SecurityWarningDialog(QDialog):
             CATEGORY_DISPLAY_NAMES.get(c, c) for c in unsafe_cats
         )
         body = QLabel(
-            f"Plugins are programs and run with your rights. Blueprints and steps can change your "
-            f"projects; those that contain program code are left out. This pack has:\n\n"
+            f"Plugins are programs and run with your rights. This pack has:\n\n"
             f"  {cat_names}\n\n"
             f"Only import packs from sources you trust. Malicious packs could "
             f"compromise your system or data."
@@ -1123,7 +1122,12 @@ class _ImportPanel(QWidget, UnifiedThemedMixin):
             parts.append(f"App v{manifest.app_version}")
         if manifest.created_at:
             parts.append(manifest.created_at[:10])
+        skipped = self._pack_service.unavailable_categories(manifest)
+        if skipped:
+            names = ", ".join(name.replace("_", " ") for name in skipped)
+            parts.append(f"Not in this version of Papyrus, so not shown: {names}")
         self._info_meta.setText("  ·  ".join(parts))
+        self._info_meta.setWordWrap(True)
         self._info_frame.setVisible(True)
 
         if categories:

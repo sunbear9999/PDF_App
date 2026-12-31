@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import uuid
 
+import shiboken6
 from PySide6.QtCore import QObject, QPointF
 
 from core.models.ontology_model import EntityType as E
@@ -158,6 +159,8 @@ class MentionExpansion(QObject):
 
         def done(_name, _type, references, node_id=entity.node_id):
             self._worker = None
+            if not shiboken6.isValid(self.view):
+                return
             node = self.view.nodes.get(node_id)
             if node is not None:
                 self._scans[node_id] = mentions_from_scan(references, pm)

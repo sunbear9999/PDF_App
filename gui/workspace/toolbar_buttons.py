@@ -40,9 +40,9 @@ DESCRIPTIONS: Dict[str, tuple] = {
     "btn_recenter": ("Fit board", "Zoom and scroll so every card on the board is in view."),
     "btn_find_evidence": ("Find evidence", "Select a claim or question, then list passages from your project that may "
                                            "support, undercut or answer it (search + reranker, no generation)."),
-    "btn_toggle_row2": ("More tools", "Show or hide the second row: filters, colours, tidy, export, Inbox, sources, "
+    "btn_toggle_row2": ("More tools", "Show or hide the second row: filters, colors, tidy, export, Inbox, sources, "
                                       "Connect, Health, Plan and ghost links."),
-    "btn_color_pdf": ("Colour by source", "Colour every card by the document it came from, so sources stand apart."),
+    "btn_color_pdf": ("Color by source", "Color every card by the document it came from, so sources stand apart."),
     "btn_declutter": ("Tidy", "Move overlapping cards apart. Undo puts them back."),
     "btn_export": ("Export image", "Save a picture of the current board."),
     "btn_unused_highlights": ("Inbox", "Notes, entities and discoveries from your project that are not on this board "

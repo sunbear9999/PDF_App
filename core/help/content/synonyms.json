@@ -15,7 +15,6 @@
   ["error", "failed", "problem", "crash", "bug"],
   ["add", "import", "upload"],
   ["delete", "remove", "uninstall"],
-  ["automation", "workflow", "blueprint", "custom tool"],
   ["person", "name", "entity", "people", "organisation"],
   ["timeline", "date", "chronology", "event"],
   ["tag", "label", "folder", "category"],

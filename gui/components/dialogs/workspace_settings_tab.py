@@ -21,7 +21,7 @@ class WorkspaceSettingsTab(QWidget):
                                            "strength, confidence and a description. Off: the defaults are used and "
                                            "you can edit them later from the connection's right-click menu.")
         self.more_tools = QCheckBox("Start with the second toolbar row open", self)
-        self.more_tools.setToolTip("Filters, colours, tidy, export, Inbox, sources, Connect, Health, Plan and ghost links.")
+        self.more_tools.setToolTip("Filters, colors, tidy, export, Inbox, sources, Connect, Health, Plan and ghost links.")
         layout.addWidget(self.connection_details)
         layout.addWidget(self.more_tools)
         form = QFormLayout()

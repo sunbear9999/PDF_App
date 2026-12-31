@@ -9,6 +9,7 @@ from typing import List, TYPE_CHECKING
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
+    QApplication,
     QDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QVBoxLayout,
 )
@@ -168,7 +169,7 @@ class CommandPalette(QDialog):
             return
         self.close()
         if cmd.callback:
-            QTimer.singleShot(50, cmd.callback)
+            QTimer.singleShot(50, QApplication.instance(), cmd.callback)
 
     def _run_selected(self) -> None:
         item = self._list.currentItem()

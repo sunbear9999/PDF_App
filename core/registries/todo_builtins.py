@@ -20,7 +20,7 @@ BUILTIN_GROUPS = (
     TodoGroupSpec("reading_lists", "Reading lists to read", "folder_open", 120,
                   description="Whole Reading Lists, one item per range and source."),
     TodoGroupSpec("entities_to_investigate", "Entities to investigate", "user", 200,
-                  description="People, places, organisations and concepts to look into."),
+                  description="People, places, organizations and concepts to look into."),
     TodoGroupSpec("concepts_to_explore", "Concepts to explore", "focus", 210,
                   description="Research-focus concepts to run through the Reading List."),
     TodoGroupSpec("evidence_to_find", "Evidence to find", "balance", 300,

@@ -18,13 +18,15 @@ from typing import Callable, Dict
 from core.utils import app_paths
 from core.version import __version__
 
+MODEL_ENV = "PAPYRUS_SELF_CHECK_MODEL"        # "1": Ollama runs here with the example's embedding model; test it too
+
 REQUIRED_FILES = (
     ("icon.png",), ("assets", "quill", "quill.js"), ("assets", "quill", "LICENSE.txt"),
     ("assets", "dictionary", "english.json"), ("assets", "dictionary", "LICENSE.txt"), ("assets", "journal_data", "README.txt"),
     ("assets", "fonts", "inter", "Inter-Regular.ttf"),
-    ("assets", "icons", "lucide", "LICENSE"), ("core", "analysis_templates.json"),
+    ("assets", "icons", "lucide", "LICENSE"),
     ("assets", "methodology", "manifest.json"), ("assets", "methodology", "meaning_index.npz"),
-    ("core", "help", "content", "topics", "1_getting_started.yaml"), ("core", "help", "content", "synonyms.json"),
+    ("core", "help", "content", "categories.json"), ("core", "help", "content", "synonyms.json"),
     ("core", "help", "content", "walkthroughs", "research_walkthrough.yaml"), ("assets", "example_project", "README.md"),
     ("plugins", "zotero", "plugin.py"),
 )
@@ -56,7 +58,7 @@ def _web_engine() -> str:
     view, loop, result = QWebEngineView(), QEventLoop(), []
     view.loadFinished.connect(lambda ok: (result.append(ok), loop.quit()))
     view.setHtml("<p>Papyrus</p>")
-    QTimer.singleShot(30000, loop.quit)
+    QTimer.singleShot(30000, loop, loop.quit)
     loop.exec()
     view.deleteLater()                    # the page must go before Qt shuts its web profile down
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
@@ -205,6 +207,15 @@ def _example_project(folder: str = "") -> str:
     return "; ".join([f"{bundle.title} {bundle.version}", *report.facts])
 
 
+def _example_questions(folder: str) -> str:
+    """New questions, asked with an embedding model that runs here, find what they found on the author's system."""
+    from pathlib import Path
+    from core.services.example_project import questions, working_copy
+    from core.services.example_project.bundle import read_bundle
+    bundle = read_bundle()
+    return questions.ask(bundle, working_copy.make_copy(bundle, Path(folder, "questions")))
+
+
 def _dictionary(folder: str) -> str:
     from core.dictionary_manager import DictionaryManager
     manager = DictionaryManager(os.path.join(folder, "words"))
@@ -265,6 +276,8 @@ def run_self_check(output_path: str = "", example_folder: str = "") -> int:
         }
         if example_folder:
             checks["given_example"] = lambda: _example_project(example_folder)
+        if os.environ.get(MODEL_ENV) == "1":
+            checks["example_questions"] = lambda: _example_questions(folder)
         for name, check in checks.items():
             started = time.monotonic()
             try:

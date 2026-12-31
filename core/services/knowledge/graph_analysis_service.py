@@ -63,10 +63,9 @@ class GraphAnalysisService:
         properties.setdefault("exact_text", getattr(node, "quote", "") or "")
         properties.setdefault("note_text", getattr(node, "note", "") or "")
         properties.setdefault("text", getattr(node, "note", "") or "")
-        if getattr(node, "source_id", None):
-            properties.setdefault("source_id", node.source_id)
-        if getattr(node, "pdf_path", None):
-            properties.setdefault("pdf_path", node.pdf_path)
+        for name in ("source_id", "pdf_path"):  # a blank default must not hide the card's own value
+            if getattr(node, name, None) and not properties.get(name):
+                properties[name] = getattr(node, name)
         return EntityModel(
             id=node.id,
             entity_type=getattr(node, "entity_type", "") or "entity.text",
@@ -90,7 +89,7 @@ class GraphAnalysisService:
 def _count_source_use(entities, facts) -> None:
     """'Used by n claims' on Source nodes: claims whose evidence comes from that document."""
     from core.ontology import rollup_contract as C
-    from core.ontology.rollups import source_key
+    from core.ontology.source_identity import document_id, path_key
     used = {}
     for entity_id, fact in facts.items():
         breakdown = (fact.metrics or {}).get(C.METRIC_BREAKDOWN) or {}
@@ -99,7 +98,6 @@ def _count_source_use(entities, facts) -> None:
                 used[key] = used.get(key, 0) + 1
     for entity_id, entity in entities.items():
         if entity.entity_type == "entity.source":
-            props = entity.properties or {}
-            keys = {source_key(entity), props.get("canonical_source_id") or None, entity.id}
+            keys = {document_id(entity), path_key(entity), (entity.properties or {}).get("source_id"), entity.id}
             facts[entity_id].metrics = dict(facts[entity_id].metrics or {})
             facts[entity_id].metrics[C.METRIC_USED_BY] = max((used.get(key, 0) for key in keys if key), default=0)

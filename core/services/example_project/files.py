@@ -51,6 +51,11 @@ def mark_of(path: Path) -> Optional[dict[str, Any]]:
         return None
 
 
+def source_places(conn: sqlite3.Connection) -> dict[str, str]:
+    """{document id: its path}"""
+    return dict(conn.execute("SELECT id, path FROM sources").fetchall())
+
+
 def move_sources(conn: sqlite3.Connection, new_path: Callable[[str], Optional[str]]) -> int:
     """Point documents at other files. ``new_path(old)`` returns None for one that stays."""
     graph, moved = GraphDB(SimpleNamespace(_conn=conn)), 0

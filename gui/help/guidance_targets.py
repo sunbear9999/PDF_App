@@ -22,7 +22,7 @@ from typing import Optional
 from PySide6.QtWidgets import QDockWidget, QTabBar
 
 from core.help.ui_target_registry import is_showing
-from core.registries import release_availability
+from core.registries import local_features, release_availability
 from gui.help.feature_targets import install_feature_targets
 from gui.icons import split_symbol
 
@@ -35,10 +35,10 @@ TOOLBAR_OPENERS = {        # dock id → (target id, button text)
 }
 OTHER_TOOLS = ("toolbar.other_tools_btn", "Other Tools")
 DOCK_ALIASES = {"workspace": "workspaces"}
-RESEARCH_TABS = {0: "Chat", 1: "Research Agent", 2: "Brainstorm", 3: "Search",
-                 4: "Analysis", 5: "Custom Tools", 6: "Blueprint Editor"}
-TAB_FEATURES = {1: release_availability.RESEARCH_AGENT, 4: release_availability.ANALYSIS_MODE,
-                5: release_availability.BLUEPRINT_TOOLS, 6: release_availability.BLUEPRINT_TOOLS}
+RESEARCH_TABS = {0: "Chat", 2: "Brainstorm", 3: "Search",
+                 **{index: label for index, _icon, label in
+                    local_features.call("research_nav", package=local_features.GUI, default=[])}}
+TAB_FEATURES = local_features.call("research_tab_features", package=local_features.GUI, default={})
 
 
 def install_guidance(registry, main_window, app_context) -> None:
@@ -80,8 +80,8 @@ def install_guidance(registry, main_window, app_context) -> None:
         return None
 
     def research_tab(index: int) -> bool:
-        stack = getattr(research(), "stacked_widget", None)
-        return bool(dock_open("research") and stack is not None and stack.currentIndex() == index)
+        group = getattr(research(), "nav_group", None)
+        return bool(dock_open("research") and group is not None and group.checkedId() == index)
 
     def intel_view(view_id: str) -> bool:
         tabs = getattr(inner("intelligence"), "tabs", None)
@@ -129,7 +129,7 @@ def install_guidance(registry, main_window, app_context) -> None:
             return _open_dock_guide(dock_id, menu_name(dock_id))
         if action.get("type") == "select_tab" and dock_id == "research":
             index = int(action.get("tab_index", 0) or 0)
-            if not release_availability.is_available(TAB_FEATURES.get(index, "")):
+            if index not in RESEARCH_TABS or not release_availability.is_available(TAB_FEATURES.get(index, "")):
                 return None                         # a tab this version leaves out has no button to show
             return {"target_id": f"research.tab_button.{index}", "done": f"research_tab.{index}",
                     "text": f"Click the **{RESEARCH_TABS.get(index, 'highlighted')}** tab on the left edge "

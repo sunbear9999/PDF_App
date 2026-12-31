@@ -53,9 +53,9 @@ class MethodologyLibraryDialog(QDialog):
         self.profiles = ProfilesTab(self)
         self.licences = QPlainTextEdit(self)
         self.licences.setReadOnly(True)
-        self.licences.setAccessibleName("Licences and attribution")
+        self.licences.setAccessibleName("Licenses and attribution")
         for widget, title in ((self.documents, "Documents"), (self.profiles, "Profiles"),
-                              (self.licences, "Licences && attribution")):
+                              (self.licences, "Licenses && attribution")):
             self.tabs.addTab(widget, title)
         layout.addWidget(self.tabs, 1)
         row = QHBoxLayout()
@@ -157,7 +157,7 @@ def _licence_text(overview: Dict[str, Any]) -> str:
     added = [d for d in overview.get("documents", []) if d["origin"] != "bundled"]
     if added:
         parts.append("DOCUMENTS YOU ADDED\n" + "\n".join(
-            f"{d['title']}: {d['metadata'].get('licence') or d['metadata'].get('stated_rights') or 'licence not recorded'}"
+            f"{d['title']}: {d['metadata'].get('licence') or d['metadata'].get('stated_rights') or 'license not recorded'}"
             for d in added))
     return "\n\n".join(parts)
 

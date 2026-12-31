@@ -1,0 +1,102 @@
+{
+  "paper-li": {
+    "kind": "document",
+    "id": "source:415a3d2c-0ec1-55c0-bc39-b89cd3425091",
+    "label": "the cooling efficacy paper"
+  },
+  "paper-gobatti": {
+    "kind": "document",
+    "id": "source:d686de3e-0587-50a1-9dc7-443ab3d005dc",
+    "label": "the soil moisture paper"
+  },
+  "paper-hoffman": {
+    "kind": "document",
+    "id": "source:14b93a6a-e827-5bf3-a90b-5690c4455de8",
+    "label": "the housing policies paper"
+  },
+  "paper-mcdonald": {
+    "kind": "document",
+    "id": "source:d572b065-bc1f-5832-bb21-d6d7213377f1",
+    "label": "the tree cover paper"
+  },
+  "paper-schwaab": {
+    "kind": "document",
+    "id": "source:e116916c-a377-5c1f-bc8f-3c79ead92df7",
+    "label": "the European cities paper"
+  },
+  "paper-brousse": {
+    "kind": "document",
+    "id": "source:5e15b684-dd48-533b-9d68-871c70f0cd8b",
+    "label": "the cool roofs paper"
+  },
+  "trees-lower-lst": {
+    "kind": "highlight",
+    "id": "LinkedNote|d66fb656-dabd-41f6-af36-af33f44476ca",
+    "label": "the highlight about lower temperatures"
+  },
+  "hot-extremes": {
+    "kind": "highlight",
+    "id": "LinkedNote|be82d627-011d-418b-b721-4831679ce465",
+    "label": "the highlight that is not on the board"
+  },
+  "question": {
+    "kind": "card",
+    "id": "custom_266d3924-2fec-4a56-8d44-13f781aeb1ce",
+    "label": "the research question"
+  },
+  "main-claim": {
+    "kind": "card",
+    "id": "custom_2ad68d17-1808-4e69-8b9d-c89108f953fd",
+    "label": "the main claim"
+  },
+  "claim-climate": {
+    "kind": "card",
+    "id": "custom_b0145751-7444-4e19-afa0-549e3b499ac8",
+    "label": "the claim about climate"
+  },
+  "claim-income": {
+    "kind": "card",
+    "id": "custom_2b9f3752-e1ff-4b84-b4c0-2d25c831a858",
+    "label": "the claim about income"
+  },
+  "claim-preferred": {
+    "kind": "card",
+    "id": "custom_d56ae931-7269-4ead-9fae-bdf4f939cc0d",
+    "label": "the claim about the preferred method"
+  },
+  "chart": {
+    "kind": "card",
+    "id": "chart_965c549e-4b12-46a8-b41d-82ee55207d34",
+    "label": "the chart"
+  },
+  "critique-hot": {
+    "kind": "card",
+    "id": "LinkedNote|3141db8d-da83-44f1-989c-2b9d544358ae",
+    "label": "a critique of the main claim"
+  },
+  "cites-housing-paper": {
+    "kind": "extracted",
+    "id": "artifact:70c321ca-7c62-540b-a835-38415463495d",
+    "label": "the citation [93–95]"
+  },
+  "housing-paper-entry": {
+    "kind": "extracted",
+    "id": "artifact:79805fdd-c117-54b1-b225-4a9eadd3ad72",
+    "label": "the housing paper in the reference list"
+  },
+  "cites-street-trees": {
+    "kind": "extracted",
+    "id": "artifact:3bedbf6e-872e-5ab5-8643-3b799b693b7c",
+    "label": "the citation of Salmond et al., 2016"
+  },
+  "street-trees-entry": {
+    "kind": "extracted",
+    "id": "artifact:66b49dfb-743e-5630-b223-4b783cc63de6",
+    "label": "Salmond et al. in the reference list"
+  },
+  "concept-uhi": {
+    "kind": "entity",
+    "id": "artifact:9602299c-fbbf-5339-be0e-0e1bf34a1a97",
+    "label": "the concept UHI"
+  }
+}

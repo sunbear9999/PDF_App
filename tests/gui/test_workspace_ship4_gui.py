@@ -171,8 +171,8 @@ def test_board_health_lists_each_kind_of_issue(app):
     _link(view, assumption, claim, "relation.scopes")
     view._refresh_graph_annotations()
     report = {group["key"]: group["issues"] for group in board_health_dialog.run_checks(view)}
-    # claim has docA directly and docB via the counterargument; counter has one source, critic none.
-    assert {row["node_id"] for row in report["sources"]} == {"counter", "critic"}
+    # claim is backed by docA only (docB argues against it); counter has one source, critic none.
+    assert {row["node_id"] for row in report["sources"]} == {"claim", "counter", "critic"}
     assert [row["node_id"] for row in report["critiques"]] == ["critic"]
     assert [row["node_id"] for row in report["assumptions"]] == ["assume"]
     assert [row["node_id"] for row in report["questions"]] == ["question"]

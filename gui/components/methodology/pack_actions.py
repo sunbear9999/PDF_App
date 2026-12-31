@@ -29,14 +29,14 @@ class RightsDialog(QDialog):
                              ("Shared as details only (no file here, or larger than 60 MB):", details_only)):
             if titles:
                 layout.addWidget(self._text(text + "\n" + "\n".join(f"• {t}" for t in titles)))
-        layout.addWidget(self._text("Your own documents are shared as details only: title, authors, licence and a fingerprint "
+        layout.addWidget(self._text("Your own documents are shared as details only: title, authors, license and a fingerprint "
                                     "of the file. Whoever imports the pack attaches their own copy.\n\nTick a document to "
                                     "put its file in the pack:"))
         self.list = QListWidget(self)
         self.list.setAccessibleName("Your documents")
         for document in plan:
             if document["state"] == "needs_rights":
-                licence = document["licence"] or "licence not recorded"
+                licence = document["licence"] or "license not recorded"
                 item = QListWidgetItem(f"{document['title']} ({licence}, {document['size'] / 1_048_576:.1f} MB)")
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
                 item.setCheckState(Qt.CheckState.Unchecked)
@@ -91,11 +91,11 @@ def confirm_documents(app_context: Any, profile_ids: List[str], parent: Optional
 def export_profiles(app_context: Any, profile_ids: List[str], name: str, parent: QWidget) -> str:
     """Export as a pack of its own. Returns a line for the status bar."""
     if not confirm_documents(app_context, profile_ids, parent):
-        return "Export cancelled."
+        return "Export canceled."
     safe = "".join(c if c.isalnum() or c in " -_" else "-" for c in name).strip() or "profile"
     path, _ = QFileDialog.getSaveFileName(parent, "Export methodology profile", f"{safe}.ppack", FILTER)
     if not path:
-        return "Export cancelled."
+        return "Export canceled."
     path = path if path.endswith(".ppack") else path + ".ppack"
     outcome = _Outcome(app_context.pack_service)
     app_context.pack_service.export_pack(path, {PACK_CATEGORY: list(profile_ids)}, name, "Methodology profile")
@@ -105,7 +105,7 @@ def export_profiles(app_context: Any, profile_ids: List[str], name: str, parent:
 def import_profiles(app_context: Any, parent: QWidget) -> str:
     path, _ = QFileDialog.getOpenFileName(parent, "Import methodology profiles", "", FILTER)
     if not path:
-        return "Import cancelled."
+        return "Import canceled."
     packs = app_context.pack_service
     outcome = _Outcome(packs)
     _manifest, categories = packs.preview_pack(path)
@@ -120,7 +120,7 @@ def import_profiles(app_context: Any, parent: QWidget) -> str:
         dialog = _ConflictDialog(conflicts, themes.get_theme() if themes else {}, parent)
         if exec_as_modal(dialog) != QDialog.DialogCode.Accepted:
             outcome.finish()
-            return "Import cancelled."
+            return "Import canceled."
         renames, skipped = dialog.get_resolution()
         selection[PACK_CATEGORY] = [i for i in selection[PACK_CATEGORY] if i not in skipped]
         if not selection[PACK_CATEGORY]:

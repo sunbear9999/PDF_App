@@ -238,7 +238,7 @@ class MethodologyLibrary:
     def update_metadata(self, source_id: str, values: Dict[str, Any]) -> Dict[str, Any]:
         source = self._require(source_id)
         if source["origin"] == "bundled":
-            raise ValueError("Details of the included books are fixed, because their licences require the attribution.")
+            raise ValueError("Details of the included books are fixed, because their licenses require the attribution.")
         changed = {key: values[key] for key in EDITABLE if key in values}
         if "title" in changed and not str(changed["title"]).strip():
             raise ValueError("A document needs a title.")

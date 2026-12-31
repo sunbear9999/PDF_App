@@ -1,14 +1,13 @@
 """Checks a built example before it is packaged. ``problems`` stop a release, ``warnings`` do not."""
 from __future__ import annotations
 
-import re
 import sqlite3
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
-from core.services.example_project import files, objects, vector_index, working_copy
+from core.services.example_project import files, objects, release_checks, vector_index, working_copy
 from core.services.example_project.builder import REMOVED, SOURCE_FIELDS, database_version, stage_versions
 from core.services.example_project.bundle import (
     ARCHIVE, ASSETS_SUFFIX, CHROMA_SUFFIX, NOTICE, OBJECTS, SOURCES, ExampleBundle, ExampleError, is_text, read_bundle,
@@ -17,8 +16,6 @@ from core.services.example_project.bundle import (
 from core.utils.file_hash import file_sha256
 
 MAX_ARCHIVE_BYTES = 95 * 1024 * 1024    # GitHub refuses files of 100 MB
-# A folder that names a person. "example.gov/home/page" in a text is not one.
-PERSONAL = re.compile(r"(?<![\w.])(?:/(?:home|Users|media|run/media)/|[A-Za-z]:(?:\\{1,2}|/)Users(?:\\{1,2}|/))[^/\\\s\"']+")
 
 
 @dataclass
@@ -46,6 +43,8 @@ def validate(folder: Path) -> Report:
         except ExampleError as exc:
             report.problems.append(str(exc))
             return report
+        release_checks.check_proofs(bundle, project, report)
+        release_checks.check_lengths(bundle, project, report)
         with files.closed_project(project) as conn:
             _check_project(bundle, project, conn, report)
         _check_index(bundle, project, report)
@@ -66,34 +65,21 @@ def _check_texts(bundle: ExampleBundle, report: Report) -> None:
         open_fields = [key for key in SOURCE_FIELDS if not is_text(entry.get(key))]
         if open_fields:
             report.problems.append(f"{SOURCES}: {document['file']} lacks {', '.join(open_fields)}.")
+        if entry.get("sha256") != document["sha256"]:
+            report.problems.append(f"{SOURCES}: {document['file']} is not the file its license was checked for. "
+                                   "Check the license in this file and enter its sha256.")
+        if not (entry.get("licence_proof") or {}).get("text"):
+            report.warnings.append(f"{SOURCES}: {document['file']} has no licence_proof (page and text) from the file itself.")
         if entry.get("may_be_redistributed") is not True:
             report.problems.append(f"{SOURCES}: {document['file']} is not marked as allowed to be redistributed.")
     report.warnings += [f"{SOURCES}: {name} is not in the project." for name in entries]
 
 
 def _check_project(bundle: ExampleBundle, project: Path, conn: sqlite3.Connection, report: Report) -> None:
-    for path, where, count in personal_paths(conn):
-        report.problems.append(f"The project contains a personal folder: {path} ({count}× in {where}). "
-                               "See “Before you import anything” in README.md.")
+    release_checks.check_personal(project, conn, report)
     _check_objects(bundle, conn, report)
     _check_versions(bundle, conn, report)
     _check_documents(bundle, project, conn, report)
-
-
-def personal_paths(conn: sqlite3.Connection) -> Iterator[tuple[str, str, int]]:
-    """(folder, table.column, rows) for each column that names somebody's folder."""
-    def found(value: Any) -> int:
-        text = value.decode("utf-8", "ignore") if isinstance(value, bytes) else value
-        return int(isinstance(text, str) and PERSONAL.search(text) is not None)
-    conn.create_function("names_a_person", 1, found, deterministic=True)
-    tables = [row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
-    for table in (name for name in tables if "_fts" not in name):
-        for (_number, column, *_rest) in conn.execute(f'PRAGMA table_info("{table}")').fetchall():
-            count, sample = conn.execute(f'SELECT COUNT(*), MIN("{column}") FROM "{table}" '
-                                         f'WHERE names_a_person("{column}")').fetchone()
-            if count:
-                text = sample.decode("utf-8", "ignore") if isinstance(sample, bytes) else sample
-                yield PERSONAL.search(text).group(0), f"{table}.{column}", count
 
 
 def _check_objects(bundle: ExampleBundle, conn: sqlite3.Connection, report: Report) -> None:
@@ -148,6 +134,7 @@ def _check_index(bundle: ExampleBundle, project: Path, report: Report) -> None:
         return
     try:
         found = vector_index.describe(index)
+        same = vector_index.agreement(index, recorded.get("searches") or [])
     except BaseException as exc:            # Chroma's Rust core raises panics outside Exception
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):
             raise
@@ -155,7 +142,20 @@ def _check_index(bundle: ExampleBundle, project: Path, report: Report) -> None:
         return
     if any(found[key] != recorded.get(key) for key in ("dimensions", "vectors")):
         report.problems.append("The search index is not the one the manifest describes.")
-    report.facts.append(f"Index: {found['vectors']} vectors of {found['dimensions']} numbers, {recorded['model']}")
+    if same < vector_index.SAME:
+        report.problems.append(f"Searching the index gives other results here than where it was built ({same:.0%} the same).")
+    if recorded.get("searches"):
+        report.facts.append(f"{len(recorded['searches'])} recorded searches give {same:.0%} the same results")
+    current = vector_index.recipe(recorded["model"])
+    if any(current[key] != recorded.get(key) for key in current if key != "digest"):
+        report.problems.append("The search index was made by other rules than this Papyrus searches by. Run the "
+                               "Embeddings stage again and rebuild.")
+    if not recorded.get("digest"):
+        report.warnings.append("The exact copy of the embedding model is not recorded. Build with Ollama running.")
+    elif current["digest"] not in ("", recorded["digest"]):
+        report.warnings.append(f"This computer has another copy of {recorded['model']} than the index was made with.")
+    report.facts.append(f"Index: {found['vectors']} vectors of {found['dimensions']} numbers, {recorded['model']} "
+                        f"{(recorded.get('digest') or '')[:12]}, {recorded.get('made_by')}")
 
 
 def _check_opens(bundle: ExampleBundle, project: Path, report: Report) -> None:
@@ -166,6 +166,8 @@ def _check_opens(bundle: ExampleBundle, project: Path, report: Report) -> None:
             report.problems.append(f"Papyrus cannot open the example: {manager.last_error}")
         elif len(manager.list_sources()) != len(bundle.manifest.get("documents") or []):
             report.problems.append("The opened example does not list all its documents.")
+        else:
+            release_checks.check_coverage(manager, project, report)
     finally:
         if manager._conn is not None:
             manager._conn.close()

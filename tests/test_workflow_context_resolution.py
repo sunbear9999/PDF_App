@@ -181,32 +181,6 @@ def test_selected_cards_are_read_from_the_board_that_is_open():
     assert "Card on board 3" in state["selected_nodes"]
 
 
-def test_saved_analysis_filter_hydrates_context_for_custom_blueprints():
-    pm = _ProjectManager({
-        "global_ai_settings": json.dumps({"search_analyses": True}),
-        "active_rag_docs": json.dumps(["paper.pdf"]),
-    })
-    pm.list_sources = lambda: [{"path": "/project/paper.pdf"}]
-    pm.get_analysis_templates = lambda: [{"id": "claims", "title": "Claims"}]
-    pm.get_document_analyses = lambda path, template_id: [
-        {"chunk_index": 0, "json_data": '{"claim": "Supported"}'}
-    ] if path.endswith("paper.pdf") and template_id == "claims" else []
-    blueprint = AIActionBlueprint(
-        name="custom-analysis",
-        description="",
-        steps=[ActionStep(
-            step_id="answer",
-            step_type="LLM_QUERY",
-            required_context=["analyses"],
-        )],
-    )
-
-    state = WorkflowContextResolver(pm).resolve(blueprint, {})
-
-    assert '"template": "Claims"' in state["analysis_context"]
-    assert "Supported" in state["analysis_context"]
-
-
 class _LLM:
     def __init__(self):
         self.kwargs = None

@@ -9,6 +9,7 @@ from core.events.domains.help_events import HelpIntent, HelpPayload
 from gui.components.source_scope_combo import SourceScopeCombo
 from gui.components.artifact_tasks import ArtifactTaskRunner
 from gui.components.artifact_actions import bind_artifact_action
+from gui.components.intelligence_view_builders import state_text
 from gui.components.processing_stage_table import ProcessingStageTable
 from gui.components.model_dependency_card import ModelDependencyCard
 from gui.components.capability_gate import open_ai_setup
@@ -68,7 +69,7 @@ class SourceProcessingDialog(QDialog):
         registry = getattr(getattr(self.ctx, "help_service", None), "ui_target_registry", None)
         if registry:
             identity = f"intelligence.processing.{id(self)}"
-            registry.register_widget(identity, self, "core.intelligence.processing")
+            registry.register_widget(identity, self, "core.intelligence.processing_methods")
             self.destroyed.connect(lambda *_, r=registry, key=identity: r.unregister(key))
 
     def _controls(self, layout):
@@ -212,7 +213,7 @@ class SourceProcessingDialog(QDialog):
 
     def _workflow(self, event, payload):
         if getattr(payload, "job_id", None) == self._job and event in {WorkflowEvent.COMPLETED, WorkflowEvent.FAILED, WorkflowEvent.CANCELLED}:
-            self._last_message = self._completion_message(payload) if event == WorkflowEvent.COMPLETED else getattr(payload, "errors", None) or "Processing cancelled."
+            self._last_message = self._completion_message(payload) if event == WorkflowEvent.COMPLETED else getattr(payload, "errors", None) or "Processing canceled."
             self._job = ""
             self._buttons()
             self.timer.start()
@@ -223,14 +224,14 @@ class SourceProcessingDialog(QDialog):
         for row in result.get("results") or []:
             counts[row.get("status", "unknown")] = counts.get(row.get("status", "unknown"), 0) + 1
         detail = ", ".join(f"{count} {state}" for state, count in counts.items()) or "no stages needed"
-        return f"Processing {result.get('status', 'finished')}: {result.get('error') or detail}. Inspect outcomes below."
+        return f"Processing {state_text(result.get('status', 'finished'))}: {result.get('error') or detail}. Inspect outcomes below."
 
     def _invalidated(self, *_):
         if not self._closing:
             self.timer.start()
 
     def guide(self):
-        self.ctx.bus.help_action_requested.emit(HelpIntent.SHOW_TOPIC, HelpPayload(topic_id="core.intelligence.processing"))
+        self.ctx.bus.help_action_requested.emit(HelpIntent.SHOW_TOPIC, HelpPayload(topic_id="core.intelligence.processing_methods"))
 
     def _project_closed(self, *_):
         self.cancel()

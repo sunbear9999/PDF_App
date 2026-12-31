@@ -1,4 +1,4 @@
-"""Adds Papyrus to the Linux application menu:   python3 installer.py [--remove]
+"""Adds Papyrus to the Linux application menu and opens .pdfproj files with it:   python3 installer.py [--remove]
 
 Run it beside the ``Papyrus`` folder made by ``pyinstaller main.spec``, or inside that folder.
 Windows uses the installer built from ``release/windows/papyrus.iss``. Models, OCR and voices are
@@ -8,17 +8,28 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import sys
 
 ENTRY = """[Desktop Entry]
 Name=Papyrus
 Comment=Research workspace that keeps your documents on your computer
-Exec="{program}"
+Exec="{program}" %f
 Path={folder}
 Icon={icon}
 Terminal=false
 Type=Application
 Categories=Office;Education;
+MimeType=application/x-papyrus-project;
+"""
+PROJECT_TYPE = """<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-papyrus-project">
+    <comment>Papyrus project</comment>
+    <sub-class-of type="application/vnd.sqlite3"/>
+    <glob pattern="*.pdfproj" weight="80"/>
+  </mime-type>
+</mime-info>
 """
 
 
@@ -28,7 +39,17 @@ def data_home() -> str:
 
 def places() -> tuple:
     return (os.path.join(data_home(), "applications", "papyrus_research.desktop"),
-            os.path.join(data_home(), "icons", "papyrus_icon.png"))
+            os.path.join(data_home(), "icons", "papyrus_icon.png"),
+            os.path.join(data_home(), "mime", "packages", "papyrus_research.xml"))
+
+
+def tell_desktop() -> None:
+    """Let file managers notice the change. Without these tools it happens at the next login."""
+    entry, _icon, project_type = places()
+    for command in (["update-mime-database", os.path.dirname(os.path.dirname(project_type))],
+                    ["update-desktop-database", os.path.dirname(entry)]):
+        if shutil.which(command[0]) and os.path.isdir(command[1]):
+            subprocess.run(command, check=False)
 
 
 def find_program(start: str) -> str:
@@ -44,13 +65,16 @@ def install(start: str) -> str:
     if not program:
         raise SystemExit("The Papyrus program was not found here. Build it first: pyinstaller main.spec")
     folder = os.path.dirname(program)
-    entry, icon = places()
-    for path in (entry, icon):
+    entry, icon, project_type = places()
+    for path in (entry, icon, project_type):
         os.makedirs(os.path.dirname(path), exist_ok=True)
     shutil.copy2(os.path.join(folder, "_internal", "icon.png"), icon)
     with open(entry, "w", encoding="utf-8") as handle:
         handle.write(ENTRY.format(program=program, folder=folder, icon=icon))
     os.chmod(entry, 0o755)
+    with open(project_type, "w", encoding="utf-8") as handle:
+        handle.write(PROJECT_TYPE)
+    tell_desktop()
     return entry
 
 
@@ -58,6 +82,7 @@ def remove() -> None:
     for path in places():
         if os.path.exists(path):
             os.remove(path)
+    tell_desktop()
 
 
 if __name__ == "__main__":

@@ -66,7 +66,7 @@ class DocumentLinkLayer(QObject):
     def draw(self, page, item):
         path = getattr(self.viewer, "pdf_path", "")
         if path != self.path:
-            self.clear()
+            self.clear(history=False)
             self.path = path
         self._remove(page)
         if not self.enabled or not getattr(self.ctx, "document_link_service", None):

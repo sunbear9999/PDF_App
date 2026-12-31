@@ -3,7 +3,7 @@
 
 - id: core.limits
   title: What this beta can and cannot do
-  summary: Known limits of this version, and how far to trust its results.
+  summary: Known limits, and how far to trust the results.
   category: Advanced and Support
   subcategory: Privacy and limits
   level: beginner
@@ -17,7 +17,6 @@
     - **Scans** depend on their quality. Small raised note numbers are often lost.
     - **Large sources** take time, mostly for the meaning index and for scans.
     - Features marked **(Beta)** work, but how good their results are has not been measured. Check them closely.
-    - Some features are switched off in this beta because they are not reliable enough yet. If you made results with them earlier, those stay readable.
 
     Found a problem? [How to report it](topic:core.support.diagnostics)
 
@@ -32,9 +31,7 @@
   body: |
     Papyrus has no account and no usage tracking. Reading, processing, search, chat, reading aloud and transcription run on your computer and work without internet once installed.
 
-    Papyrus itself never contacts a website on its own. Adding, reading and citing a source sends nothing.
-
-    ## What does use the internet, and only when you choose it
+    ## What uses the internet, and only when you choose it
 
     | When you… | What is sent |
     |---|---|
@@ -43,10 +40,7 @@
     | Use a plugin marked `[internet]` | What that plugin needs. It stays blocked until you allow it in the Plugin Manager |
     | Open a web link or {icon:chat} **Feedback** | Whatever your browser sends |
 
-    A diagnostics report is a file you save. Papyrus does not send it.
-
-    <!-- more -->
-    A custom search link sends your words to the address you entered. Chat models run through Ollama or llama.cpp on this computer; if you set either program up yourself to use another server, your text goes there.
+    If you set up Ollama or llama.cpp yourself to use another server, your text goes to that server.
 
 - id: core.integrity
   title: Using AI help honestly
@@ -59,12 +53,12 @@
   body: |
     - **Know your rules.** Universities, journals and employers differ on what AI help is allowed and how to report it.
     - **Cite the source, not the assistant.** Open the passage behind a citation and read it before you use it.
-    - **Keep your own judgement visible.** Write claims in your own words. Generated cards and notes are marked, so you can tell them apart.
+    - **Write claims in your own words.** Generated cards and notes are marked, so you can tell them apart.
     - **Search for disagreement too.** Use {ui:Find Evidence} for passages against your claim, not only for it.
     - **Keep a record.** {icon:folder} **Project** → {ui:Export LLM Log...} saves what was asked and answered in this project.
 
 - id: core.licence
-  title: Licence and included works
+  title: License and included works
   summary: Papyrus is free software under the GNU AGPL. Your own work stays yours.
   category: Advanced and Support
   subcategory: Privacy and limits
@@ -72,11 +66,11 @@
   keywords: [license, licence, agpl, open source, copyright, free, source code, cost]
   related_topics: [core.support.diagnostics, core.privacy]
   body: |
-    Papyrus is free software under the GNU Affero General Public License. You may use, study, share and change it. If you pass on a changed version, or let others use it over a network, you must offer its source code under the same licence.
+    Papyrus is free software under the GNU Affero General Public License. You may use, study, share and change it. If you pass on a changed version, or let others use it over a network, you must offer its source code under the same license.
 
-    What you make with Papyrus belongs to you. The licence does not cover your documents, notes or essays.
+    What you make with Papyrus belongs to you.
 
-    Help → {ui:About Papyrus} lists the licences of the programs, books, fonts and data that come with it, and has a button for the {ui:Source code}. Models that you install have their own licences.
+    Help → {ui:About Papyrus} lists the licenses of the programs, books, fonts and data that come with it, and has a button for the {ui:Source code}. Models that you install have their own licenses.
 
 - id: core.trouble.install
   title: An installation fails or stops
@@ -90,16 +84,16 @@
     The list at the top of {ui:AI Setup} shows every download, with {ui:Cancel} and, after a failure, the reason.
 
     - **The download stops:** Papyrus tries again by itself. If it gives up, click {ui:Try again}; it continues where it stopped.
-    - **Not enough space:** free some disk space. The message says how much is needed.
-    - **The file does not match:** it was damaged on the way, or something between you and the site changed it. Try again, and try another network if it repeats.
-    - **"The installer is still open":** Papyrus stopped waiting, but the system's own installer still runs. Finish or close that window first.
+    - **Not enough space:** the message says how much is needed.
+    - **The file does not match:** it was damaged on the way. Try again, and try another network if it repeats.
+    - **"The installer is still open":** finish or close the installer's own window first.
     - **Your computer asks for a password:** installing a program such as Tesseract needs your permission.
 
-    You can leave Settings while something installs. A cancelled or failed installation does not replace a model that already works.
+    You can leave Settings while something installs.
 
     ## If your antivirus warns
 
-    Do not switch it off. Check that the file came from the address shown in Papyrus, let the antivirus finish its check, and ask whoever looks after the computer if you are unsure. You can use everything else meanwhile.
+    Do not switch it off. Check that the file came from the address shown in Papyrus, and let the antivirus finish its check. If you are unsure, ask whoever looks after the computer.
 
     If it still fails, use {ui:Copy details} and [report it](topic:core.support.diagnostics).
 
@@ -109,7 +103,7 @@
   category: Advanced and Support
   subcategory: Troubleshooting
   level: beginner
-  keywords: [ollama not running, not found, connection refused, no models, chat greyed out, server, port]
+  keywords: [ollama not running, not found, connection refused, no models, chat grayed out, greyed out, server, port]
   related_topics: [core.llm.overview, core.trouble.install]
   capabilities: [ai.chat, search.meaning]
   body: |
@@ -117,8 +111,6 @@
     2. **Is there a model?** Installing Ollama does not install one. See *Installed models* in {ui:AI Setup} under *Full list and advanced settings*.
     3. **Is it the right kind?** An embedding model cannot chat, and a chat model is not used for search by meaning.
     4. **Are AI features switched on?** The switch is at the top of {ui:AI Setup}.
-
-    Buttons become available by themselves shortly after a model is found.
 
 - id: core.trouble.search_empty
   title: A search or answer finds nothing
@@ -140,241 +132,83 @@
 
 - id: core.support.diagnostics
   title: Reporting a problem
-  summary: Find your Papyrus version, and save a diagnostics report that leaves out your work.
+  summary: Find your Papyrus version, and save a report that leaves out your work.
   category: Advanced and Support
   subcategory: Troubleshooting
   level: beginner
-  keywords: [about, version, licence, license, bug, report, diagnostics, log, crash, support]
+  keywords: [about, version, license, licence, bug, report, diagnostics, log, crash, support]
   synonyms: [bug, crash, report, version]
   related_topics: [core.papyrus.overview, core.notifications]
   body: |
-    **Help → About Papyrus** shows the version and the licences.
+    **Help → About Papyrus** shows the version.
 
-    ## Reporting a problem
+    **Help → Export Diagnostics…** makes a report about the program and this computer. Read it, then save it where you like. Papyrus does not send it anywhere.
 
-    **Help → Export Diagnostics…** shows a report about the program and this computer. Read it, then save it where you like. Papyrus does not send it anywhere; you decide whether to attach it to a report.
+    - **It contains** the Papyrus and system versions, which parts work, and where in the program errors happened.
+    - **It leaves out** document text, notes, chats, prompts, keys, web addresses, and your folder and file names.
 
-    It lists the Papyrus and system versions, which parts work, and where in the program errors happened. It leaves out document text, notes, chats, prompts, keys, web addresses, and your folder and file names.
-
-    Also say what you did, what you expected and what happened instead. That usually helps most.
+    When you report a problem, also say what you did, what you expected and what happened instead.
 
 - id: core.plugins.overview
   title: Plugins
-  summary: Extra features by others or by you. They are programs, so install only what you trust.
+  summary: Extra features made by others. They are programs, so install only what you trust.
   category: Advanced and Support
   subcategory: Extending Papyrus
-  level: advanced
-  keywords: [plugin, extension, add-on, plugin manager, develop plugin, api, zotero, law]
-  related_topics: [core.zotero, core.packs.overview, core.plugins.write]
+  level: beginner
+  keywords: [plugin, extension, add-on, plugin manager, zotero]
+  related_topics: [core.zotero, core.packs.overview, core.privacy]
+  replaces: [core.plugins.write]
   body: |
-    Click {icon:plug} **Plugins** → {ui:Plugin Manager…} to see, switch on and switch off plugins. Their panels appear under {ui:Other Tools}.
+    Click {icon:plug} **Plugins** → {ui:Plugin Manager…} to switch plugins on and off. Their panels appear under {ui:Other Tools}.
 
-    Papyrus comes with one plugin, [Zotero](topic:core.zotero). Others are added from a `.ppack` file in Settings → {ui:Import / Export}.
+    Papyrus comes with one plugin, [Zotero](topic:core.zotero). Add others from a `.ppack` file in Settings → {ui:Import / Export}.
 
-    A plugin runs with the same rights as Papyrus. Plugins marked `[internet]` can go online, and Papyrus asks before the first connection.
-
-    If Papyrus misbehaves after you add a plugin, switch it off and restart.
-
-- id: core.plugins.write
-  title: Making a plugin
-  summary: A folder with a plugin.py that registers what it adds.
-  category: Advanced and Support
-  subcategory: Extending Papyrus
-  level: advanced
-  keywords: [develop, plugin api, papyrusapi, extend, code, python, example plugin]
-  related_topics: [core.plugins.overview, core.blueprint.overview]
-  body: |
-    A plugin is a folder with a `plugin.py`. It gets an `api` object and registers what it adds: panels, commands, source types, processing steps, blueprint steps, themes, help pages.
-
-    Start from `plugins/example_plugin` in the {ui:Source code}. The rules for plugins are in `plugins/rules.md`.
-
-    ```python
-    from core.help.models import HelpTopic
-
-    api.help_registry.register(HelpTopic(
-        id=f"plugin.{self.plugin_id}.intro", title="My plugin", summary="What it does.",
-        body="# My plugin", category="My plugin", plugin_id=self.plugin_id))
-    ```
-
-    Use the plugin's own id everywhere, so its additions disappear when it is switched off.
-
-- id: core.blueprint.overview
-  release: blueprint_tools
-  title: 'Blueprints: tools made of steps'
-  summary: Combine searches, questions to a model and other steps into a tool of your own.
-  category: Advanced and Support
-  subcategory: Blueprints
-  level: advanced
-  keywords: [blueprint, workflow, automation, pipeline, builder, custom tool, no code, steps, canvas]
-  related_topics: [core.workflow.custom_tools, core.blueprint.step_types, core.blueprint.state_variables, core.blueprint.output_formats]
-  capabilities: [ai.blueprint_assistant]
-  replaces: [core.workflow.builder, core.workflow.ai_builder]
-  feature_id: blueprint_editor
-  body: |
-    Open {ui:Research Assistant} → **Blueprint Editor**. Editing works without a model; running needs whatever its steps need.
-
-    1. {ui:+ New Blueprint}, or choose one to change.
-    2. Click a step type on the left to add it.
-    3. Select two steps and click {ui:Connect Selected}.
-    4. Click a step to fill in its details on the right, then {ui:Apply Changes}.
-    5. Give it a name and click {ui:Save Blueprint}. It appears under {ui:Custom Tools}.
-
-    Test it with {ui:Run Test in Debugger}: you see the result of every step.
-
-    **Describe it instead:** in the {ui:AI Builder} tab, write what the tool should do and click {ui:Build}. Check the steps before you save. This needs a chat model.
-
-    <!-- more -->
-    **Keys:** Delete removes steps, Ctrl+D duplicates, Ctrl+0 shows everything, scroll zooms, the middle mouse button moves the canvas.
-
-    {ui:Restore Default} brings a built-in blueprint back to its original. The {ui:Docs} button has the full reference.
-
-- id: core.blueprint.step_types
-  release: blueprint_tools
-  title: Blueprint steps
-  summary: What each kind of step does.
-  category: Advanced and Support
-  subcategory: Blueprints
-  level: advanced
-  keywords: [step, node, llm query, rag search, branch, loop, for each, python, script, database, event]
-  related_topics: [core.blueprint.overview, core.blueprint.state_variables]
-  replaces: [core.workflow.node_types]
-  feature_id: blueprint_editor
-  body: |
-    | Step | What it does |
-    |---|---|
-    | **LLM Query** | Asks a chat model |
-    | **LLM Schema Query** | The same, with an answer in a fixed form (JSON) |
-    | **RAG Search** | Finds passages by meaning |
-    | **User Input** | Stops and asks you something |
-    | **Branch** | Continues one way or another, depending on a condition such as `{confidence} > 0.8` |
-    | **For Each** | Repeats its steps for every entry of a list; the entry is `{item}` |
-    | **Python Script** | Runs a short script: read `state`, set `result` |
-    | **Database Write** | Writes to the project's database |
-    | **Ontology Upsert** | Adds or changes entities and relations |
-    | **Dispatch Event** / **Await Event** | Tells other parts of Papyrus something, or waits for them |
-    | **Reusable Step** | Runs a step you saved |
-
-    Plugins can add more. Scripts and database steps from others are programs: read them before you run them.
-
-- id: core.blueprint.state_variables
-  release: blueprint_tools
-  title: Passing results between blueprint steps
-  summary: Every step stores its result under a name; later steps use it in curly brackets.
-  category: Advanced and Support
-  subcategory: Blueprints
-  level: advanced
-  keywords: [variable, state, output key, placeholder, user_input, context, expected inputs]
-  related_topics: [core.blueprint.step_types, core.blueprint.output_formats]
-  replaces: [core.workflow.variables]
-  feature_id: blueprint_editor
-  body: |
-    A step's **Output Key** is the name of its result. If a search stores `passages`, a later question can say: `Answer {user_input} using only: {passages}`
-
-    ## Always available
-
-    | Name | Contents |
-    |---|---|
-    | `{user_input}` | What you typed when you started it |
-    | `{selected_text}` | Text selected in the source |
-    | `{annotation_text}` | The note it was started from |
-    | `{doc_path}` | The open source |
-    | `{workspace_data}` | The open board, as JSON |
-    | `{project_manifest_text}` | The project manifest in short lines |
-    | `{selected_model}` | The chat model from AI Setup |
-
-    **Expected Inputs** in the settings of a blueprint makes a small form that is filled in before it runs. Each field becomes a name you can use.
-
-    **Context Keys** lists names a step cannot do without. If one is missing, the step is skipped with a warning.
-
-- id: core.blueprint.output_formats
-  release: blueprint_tools
-  title: Where a blueprint appears and shows its result
-  summary: Choose the panels and menus that offer it, and the form of its output.
-  category: Advanced and Support
-  subcategory: Blueprints
-  level: advanced
-  keywords: [output, mount point, format, target, table, cards, context menu, citations]
-  related_topics: [core.blueprint.overview, core.blueprint.state_variables]
-  replaces: [core.blueprint.mount_points]
-  feature_id: blueprint_editor
-  body: |
-    **Mount Points** decide where you can start it:
-
-    | Mount point | Place |
-    |---|---|
-    | `custom_tools_tab` | Custom Tools (the default) |
-    | `data_dock`, `notes_dock`, `essay_dock`, `ocr_dock` | A list in that panel |
-    | `source_viewer:context_menu:text_selection` | Right-click on selected text in a source |
-    | `essay_dock:context_menu:text_selection` | Right-click on selected text in an essay |
-    | `notes_dock:context_menu:annotation` | Right-click on a note |
-    | `document_list:context_menu:item` | Right-click on a source |
-
-    A **GUI Output Node** connected to a step shows its result:
-
-    | Format | Shows |
-    |---|---|
-    | `live_stream` | Text as it is written |
-    | `nested_outline` | A floating window with formatted text |
-    | `chat_widgets` | Citations with source, page and quote |
-    | `search_terms` | Search cards |
-    | `data_table`, `card_grid` | A table, or cards |
-    | `workspace_graph` | Cards and connections on the board |
-    | `results_dialog` | A list of passages to jump to |
-    | `silent` | Nothing; the result is only stored |
+    - A plugin has the same access to your computer as Papyrus.
+    - Plugins marked `[internet]` can go online. Papyrus asks before the first connection.
+    - If Papyrus misbehaves after you add a plugin, switch it off and restart.
 
 - id: core.intelligence.processing_methods
-  title: Processing Plans, Stage Outcomes and Sentence Roles
-  summary: Why source text and keyword search come first in the import queue, what processing states mean, and how argument roles are labelled.
-  category: Advanced and Support
-  subcategory: Technical reference
+  title: What the processing states mean
+  summary: Why a step is blocked, stale or failed, and what to do about it.
+  category: Finding and Connecting Evidence
+  subcategory: Intelligence
   level: advanced
-  keywords: [processing, import, preset, blocked, stale, cancelled, sentence classifier, argument roles, enhancer, csv, transcript, method, model]
-  related_topics: [core.intelligence.artifact_review, core.intelligence.source_navigation, core.ocr.required]
+  keywords: [processing, stage, step, blocked, stale, canceled, cancelled, failed, complete, rerun, ocr]
+  related_topics: [core.documents.processing_choices, core.ocr.required, core.intelligence.browsing]
+  replaces: [core.intelligence.processing]
   body: |
-    When you add sources, the processing dialog lists every stage from the live registry and previews, for each kind of source in the batch (documents, data files, audio/video), which stages will run and why: chosen by the **preset**, by **your override**, or **required by** another stage. The same plan is what the background queue executes.
+    In {ui:Intelligence}, {icon:more} → {ui:Processing details…} lists the steps for a source and their state.
 
-    ## Stage outcomes
+    | State | Meaning | What to do |
+    |---|---|---|
+    | **Complete** | It ran. A source without dates has no dates, and that is fine | Nothing |
+    | **Blocked** | It waits for something: OCR, a transcript, an earlier step or a model | Do that first |
+    | **Stale** | The source, a setting or a model changed since it ran | {ui:Rerun stale} |
+    | **Failed** | An error occurred | Read the reason, then run it again |
+    | **Canceled** | It was stopped | Run it again if you need it |
 
-    - **complete** — ran successfully; zero results is valid (a document without dates).
-    - **blocked** — waiting for a prerequisite: OCR for a scanned PDF (see *Why Intelligence Asks for OCR*), a transcript that has not been made yet, an unfinished earlier stage, a missing loader or embedding model. It runs once the prerequisite exists.
-    - **cancelled** — stopped by you, by removing the source, or by closing the project.
-    - **failed** — an error occurred; the run history shows it.
-    - **stale** — inputs, the relevant settings, or the model changed since it last ran. Unrelated setting changes do not make stages stale.
-
-    Repeated requests for the same stage are merged into one job. Closing a project cancels its work and discards late results, so nothing is written into the next project.
-
-    ## Data files
-
-    CSV, TSV and Excel files are loaded into a table artifact plus one searchable artifact per row ("Column: value; …"), indexed for keyword and semantic search.
-
-    ## Audio and video
-
-    **Index transcript** indexes an existing transcript; it does not transcribe. Until transcription finishes, dependent stages show *blocked: waiting for transcription*.
-
-    ## Sentence (argument) roles
-
-    The built-in rules retain every canonical source sentence, but publish an argument unit only when there is a supported role. Headings, citation-only lines, incomplete fragments and ordinary background remain searchable without becoming argument nodes. Roles are claim, evidence, reasoning, methodology, counterclaim and limitation; contrast words or a citation year alone do not establish a role. A rule confidence is an interpretable strength, not a measured probability of correctness.
-
-    In **Settings → AI Setup → Full list and advanced settings**, the optional **sentence-role enhancer** (about 95 MB, CPU only) tests editable role/background hypotheses on uncertain eligible prose. It requires entailment and separation, may abstain, and never promotes unsupported domain roles. Legal restrictions are not automatically research limitations. You can switch it off per project. Current local PDF tests did not show a role-quality gain from larger NLI encoders; a model being larger does not establish that it is suitable for this task.
-
-    Custom task-trained ONNX imports require model.onnx, tokenizer.json and a unique supported labels.json mapping. Invalid mappings/output shapes or nonfinite scores fall back to rules with a reason; uncertain probabilities/margins can stay unknown. Each argument unit shows the actual method/model identity. Model or hypothesis changes mark the affected stage for rerun. Select **Run missing** after an upgrade to rebuild stale sections, citations and roles. Corrections are retained; a reviewed occurrence that cannot safely migrate after new segmentation is flagged for review.
+    {ui:Run missing} runs the steps that have not run yet. Your corrections are kept.
 
 - id: core.intelligence.artifacts
-  title: All kinds of stored results
-  summary: Artifacts are reusable, source-linked observations and authored notes.
-  category: Advanced and Support
-  subcategory: Technical reference
+  title: The details panel
+  summary: What you can see and change about one result.
+  category: Finding and Connecting Evidence
+  subcategory: Intelligence
   level: advanced
-  keywords: [artifact, intelligence, review, understanding and reviewing intelligence artifacts]
-  related_topics: [core.intelligence.browsing]
+  keywords: [inspector, details, artifact, review, verify, reject, save, undo]
+  related_topics: [core.intelligence.artifact_review, core.intelligence.browsing]
   feature_id: intelligence.inspector
   body: |
-    Artifacts are reusable, source-linked observations and authored notes. Select a record in Intelligence, resize the divider and edit its permitted semantic fields inline. Save publishes a human correction; Verify confirms the record; Reject hides it from current retrieval. Undo creates an audit revision and is blocked after a newer edit. Source quotes, identity, producer/model data and lifecycle state are protected. Repair source location requires explicit confirmation. Raw JSON is an advanced, read-only view. Review issues cycles through uncertain records, unknown argument roles, citation matches, dates, entity categories and migration conflicts. Skip/Defer progress and the last undo receipt are saved with the project. Revisit skipped clears those exclusions. No model is retrained or similar artifacts automatically relabelled by this workflow.
+    Select a result in {ui:Intelligence} to see its details.
 
-    Artifact types: source identifies an imported source; block preserves parsed text/layout; section groups document structure; sentence is a bounded passage; transcript_segment is timed speech; entity is a project-level canonical identity and entity_mention is an exact occurrence; date_mention is a temporal observation; citation_entry is a bibliography authority and in_text_citation is a reference occurrence; table/table_row and figure preserve structured content; annotation/note are authored research content; argument_unit assigns a role to a source passage; summary compresses source content; analysis_result/analysis_answer record derived analysis. Other/plugin types remain inspectable through their registered source adapters.
+    - {ui:Your review} holds what you can change, such as its type, role, date or tags.
+    - {ui:Save} keeps your change. {ui:Verify} confirms the result as it is.
+    - {ui:Details} shows where it came from and how it was made. You cannot change this.
 
-    An event timeline, Boolean entity filters, automatic networks and feedback propagation are separate planned capabilities. The current timeline displays eligible date observations.
+    The More menu has:
 
-    ## Complete browsing and expanded editing
+    - {ui:Undo last review} and {ui:Discard changes}
+    - {ui:Reject artifact}: hides a result that should not be there
+    - {ui:Repair source location…}: for a result that points to the wrong place
 
-    Use **Expand inspector** for the shared editor in a larger window. Select an entity or bibliography entry and choose **Browse all occurrences** to move beyond the bounded child preview. **Runs** now pages and searches the full history. The project saves browsing preferences; see **Browsing intelligence and processing history** for scope, sorting and cursor behavior.
+    The **?** beside a field explains it.

@@ -63,7 +63,8 @@ def get_semantic_similarity_matrix(node_ids, texts, llm_manager, project_manager
     # 2. Generate missing embeddings using Ollama
     if missing_texts:
         try:
-            new_embs = llm_manager.get_batch_embeddings(missing_texts)
+            from core.services.ai.embedding_batches import one_vector_each
+            new_embs = one_vector_each(llm_manager.get_batch_embeddings, missing_texts)
             for i, emb in enumerate(new_embs):
                 if emb:
                     n_id = missing_ids[i]

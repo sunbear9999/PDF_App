@@ -20,10 +20,19 @@ class WalkthroughSession(QObject):
 
     def __init__(self, spec: WalkthroughSpec, store=None, parent: Optional[QObject] = None) -> None:
         super().__init__(parent)
-        self.spec, self._store = spec, store
-        self.progress = store.load_walkthrough(spec) if store is not None else WalkthroughProgress()
-        self.index = max(0, spec.index_of(self.progress.step_id))
+        self.spec, self._store = spec, store.place_for(spec) if store is not None else None
         self._visited: list[int] = []       # so Back retraces a detour
+        self._load()
+
+    def _load(self) -> None:
+        self.progress = self._store.load_walkthrough(self.spec) if self._store is not None else WalkthroughProgress()
+        self.index = max(0, self.spec.index_of(self.progress.step_id))
+        self._visited.clear()
+
+    def reload(self) -> None:
+        """Another copy of the example is open: go on at the user's place in that one."""
+        self._load()
+        self.step_changed.emit()
 
     @property
     def step(self) -> WalkthroughStep:

@@ -4,11 +4,12 @@ Reads never launch extraction. Missing/stale geometry abstains rather than
 making a whole paragraph clickable. Plugins contribute through the same API.
 """
 import logging
+import re
 
 import fitz
 
 from core.db.research_focus_queries import FOCUS_IDS_SQL
-from core.services.extraction.pdf_layout_parser import block_char_rects, parse_block_id
+from core.services.extraction.pdf_layout_parser import block_char_rects, page_layout, parse_block_id
 from core.services.intelligence.entity_reading_links import entity_links
 
 MAX_PAGES = 8
@@ -56,15 +57,16 @@ class DocumentLinkService:
         rows = self.db.document_link_sources(source_id, pages) if by_id else []
         result = []
         with fitz.open(path) as document:
+            layouts = _Layouts(document)
             # Another project source that this citation names comes first: the reader wants the case.
-            result.extend(self._cited_source_links(document, source_id, pages, by_id) if by_id else [])
+            result.extend(self._cited_source_links(layouts, source_id, pages, by_id) if by_id else [])
             for row in rows:
-                result.extend(self._artifact_links(document, row, by_id))
+                result.extend(self._artifact_links(layouts, row, by_id))
             result.extend(_native_links(document, pages))
             if entities:
                 names = entity_links(self.db, document, source_id, pages, by_id)
                 # A name that also cites a source is a citation link too, offered first on the card.
-                result.extend(self._name_citations(document, names, by_id, source_id))
+                result.extend(self._name_citations(layouts, names, by_id, source_id))
                 result.extend(names)
                 self._mark_focuses(names)
         for provider, _owner in self._providers.values():
@@ -86,7 +88,7 @@ class DocumentLinkService:
             if hit.get("target_artifact_id") in focused:
                 hit["research_focus"] = True
 
-    def _name_citations(self, document, names, blocks, source_id):
+    def _name_citations(self, layouts, names, blocks, source_id):
         entries = {}
         for hit in names:
             entry_id = hit.get("cited_entry_id")
@@ -102,14 +104,15 @@ class DocumentLinkService:
                             "label": "Reference" + (f" {number}" if number else "") + " (cited by name)",
                             "target_artifact_id": entry["artifact_id"],
                             "preview_text": (entry.get("exact_text") or "")[:PREVIEW_CHARS],
+                            "doi": (entry.get("metadata") or {}).get("doi") or "",
                             "target_page": (entry.get("locator") or {}).get("page"),
-                            "target_rects": _rects(document, entry, blocks)})
+                            "target_rects": _rects(layouts, entry, blocks)})
         return out
 
-    def _cited_source_links(self, document, source_id, pages, blocks):
+    def _cited_source_links(self, layouts, source_id, pages, blocks):
         out = []
         for row in self.db.document_cited_sources(source_id, pages):
-            rects = _rects(document, row, blocks)
+            rects = _rects(layouts, row, blocks)
             if not rects:
                 continue
             target = row["cited"][0]          # one owner only: an authority two sources claim abstains
@@ -121,8 +124,8 @@ class DocumentLinkService:
                         "target_page": target["locator"].get("page") or 0, "target_rects": []})
         return out
 
-    def _artifact_links(self, document, row, blocks):
-        rects = _rects(document, row, blocks)
+    def _artifact_links(self, layouts, row, blocks):
+        rects = _rects(layouts, row, blocks)
         if not rects:
             return []
         results = []
@@ -135,7 +138,7 @@ class DocumentLinkService:
             target = self.db.get_artifact(edge["target_artifact_id"])
             if not _current(target) or target.get("source_id") != row.get("source_id") or _same_spot(target, row):
                 continue          # a first occurrence "linking" to itself offers nothing
-            target_rects = _rects(document, target, blocks)
+            target_rects = _rects(layouts, target, blocks)
             if not target_rects:
                 continue
             kind = LINK_KINDS[edge["edge_type"]]
@@ -151,11 +154,19 @@ class DocumentLinkService:
                             "label": label,
                             "source_artifact_id": row["artifact_id"], "target_artifact_id": target["artifact_id"],
                             "preview_text": (target.get("exact_text") or "")[:PREVIEW_CHARS],
+                            "doi": (target.get("metadata") or {}).get("doi") or "",
                             "target_page": target["locator"]["page"], "target_rects": target_rects})
         # A note marker may indirectly cite a reference too. Its primary hover
         # and click target is always the note, where that reference is shown.
+        results.sort(key=_printed_order)
         notes = [hit for hit in results if hit["kind"] == "note"]
         return notes or results
+
+
+def _printed_order(hit):
+    """"[93–95]" offers 93 first."""
+    number = re.search(r"\d+", hit["label"]) if hit["kind"] in {"note", "citation"} else None
+    return int(number.group()) if number else 0
 
 
 def _title(title):
@@ -175,15 +186,27 @@ def _current(row):
                 and not (row.get("metadata") or {}).get("migration_conflict"))
 
 
-def _rects(document, row, blocks):
+class _Layouts:
+    """The pages of one open document, each laid out once however many links are on it."""
+
+    def __init__(self, document):
+        self.document, self._found = document, {}
+
+    def of(self, page):
+        if page not in self._found:
+            self._found[page] = page_layout(self.document[page])
+        return self._found[page]
+
+
+def _rects(layouts, row, blocks):
     loc = row.get("locator") or {}
     page, block_id = loc.get("page"), loc.get("block_id")
     block, parsed = blocks.get(block_id), parse_block_id(block_id or "")
     start, end = loc.get("char_start"), loc.get("char_end")
-    if (block is None or parsed is None or not isinstance(page, int) or not 0 <= page < len(document)
+    if (block is None or parsed is None or not isinstance(page, int) or not 0 <= page < len(layouts.document)
             or not isinstance(start, int) or not isinstance(end, int) or end <= start):
         return []
-    result = block_char_rects(document[page], parsed[1], start, end)
+    result = block_char_rects(layouts.document[page], parsed[1], start, end, layouts.of(page))
     return result[1] if result and result[0] == block.exact_text else []
 
 

@@ -14,6 +14,7 @@ KEY_VERSION = 1
 
 _DOI = re.compile(r"10\.\d{4,9}(?:\.\d+)*/\S+", re.I)
 _DOI_PREFIX = re.compile(r"^(?:https?://)?(?:(?:dx|www)\.)*doi\.org/|^(?:info:)?doi\s*[:/]?\s*", re.I)
+HYPHENS = {code: "-" for code in (0x2010, 0x2011, 0x2012, 0x2013, 0x2212)} | {0xAD: None, 0x200B: None, 0x2060: None}
 _CLOSING = {")": "(", "]": "[", ">": "<", "}": "{"}
 _ISSN = re.compile(r"(?<![\dXx-])(\d{4})\s?[-‐‑–−]?\s?(\d{3}[\dXx])(?![\dXx-])")
 _ISSN_IN_TEXT = re.compile(r"\b[ep]?-?ISSN(?:-L)?\b[^\dA-Z]{0,4}(?:\((?:print|online|electronic|linking)\)[:\s]*)?"
@@ -22,8 +23,8 @@ _NOT_WORD = re.compile(r"[^\w]+", re.UNICODE)
 
 
 def normalize_doi(value: str | None) -> str:
-    """``10.x/y`` in lower case, or an empty string when the text holds no DOI."""
-    text = unicodedata.normalize("NFKC", str(value or "")).strip().strip("\"'<> \t")
+    """``10.x/y`` in lower case with plain hyphens, or an empty string when the text holds no DOI."""
+    text = unicodedata.normalize("NFKC", str(value or "")).translate(HYPHENS).strip().strip("\"'<> \t")
     is_link = text.lower().startswith(("http://", "https://"))
     text = _DOI_PREFIX.sub("", text)
     if is_link or "%2f" in text.lower():

@@ -104,7 +104,7 @@ class MethodologyContextStep(BaseStep):
         note = _note(prompts, status, (state.get("methodology_search") or {}).get("unanswered") or [])
         fields = {
             "question": str(state.get("query") or ""), "history": str(state.get("methodology_history") or ""),
-            "manifest": project_manifest.render(state.get("project_manifest")), "task": plan.get("task", "") or "(not analysed)",
+            "manifest": project_manifest.render(state.get("project_manifest")), "task": plan.get("task", "") or "(not analyzed)",
             "stages": ", ".join(plan.get("stage_labels") or []) or "(none)", "note": note or "",
             "guidance": str(profile.get("guidance") or "")[:grounding.MAX_GUIDANCE_CHARS] or "(none)"}
         packed = grounding.assemble(template, fields, list(state.get("methodology_passages") or []),

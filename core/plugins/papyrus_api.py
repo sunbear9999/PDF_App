@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
 from core.plugins.learning_api import LearningApiMixin
+from core.registries import local_features
 from core.utils import app_paths
 
 if TYPE_CHECKING:
@@ -30,7 +31,6 @@ if TYPE_CHECKING:
     )
     from core.plugins.extension_registry import PluginExtensionRegistry
     from core.services.ai.workflow_runner_service import WorkflowRunnerService
-    from core.services.ai.research_agent_service import ResearchAgentService
     from core.services.ai.prompt_app_service import PromptAppService
     from core.services.reference.citation_app_service import CitationAppService
     from core.citation_manager import CitationManager
@@ -760,7 +760,7 @@ class _PluginIntelligenceNamespace:
         self, source_ids: Optional[list] = None,
         artifact_families: Optional[list] = None,
     ) -> str:
-        """Return the scoped semantic revision used by analysis caches."""
+        """Return the scoped semantic revision used by caches."""
         db = getattr(getattr(self._core, "project_manager", None), "db_intelligence", None)
         if not db or not hasattr(db, "knowledge_signature"):
             return "0"
@@ -768,13 +768,6 @@ class _PluginIntelligenceNamespace:
             source_ids=source_ids or [],
             artifact_families=artifact_families or [],
         )
-
-    @staticmethod
-    def normalize_graph_contract(contract: Optional[dict] = None) -> dict:
-        """Validate and fill the versioned grounded-graph contract."""
-        from core.registries.analysis_mode_registry import normalize_graph_contract
-
-        return normalize_graph_contract(contract or {})
 
     def build_retrieval_plan(self, query: str, **kwargs) -> dict:
         from dataclasses import asdict
@@ -1113,43 +1106,6 @@ class _PluginIntelligenceNamespace:
             self._registered_provider_ids.append(qualified_id)
         return qualified_id
 
-    def register_analysis_mode(self, spec) -> str:
-        """Register a plugin analysis mode (blueprint-backed).
-
-        ``spec`` is an AnalysisModeSpec (or a dict with the same fields). The
-        mode is discoverable at runtime and runs through WorkflowRunnerService.
-        """
-        from core.registries.analysis_mode_registry import AnalysisModeSpec
-        from core.models.intelligence_models import ModelCallBudget
-        registry = getattr(self._core, "analysis_mode_registry", None)
-        if not registry:
-            raise RuntimeError("Analysis mode registry is not available.")
-        if isinstance(spec, dict):
-            payload = dict(spec)
-            if isinstance(payload.get("model_call_budget"), dict):
-                payload["model_call_budget"] = ModelCallBudget(
-                    **payload["model_call_budget"]
-                )
-            spec = AnalysisModeSpec(**payload)
-        spec.plugin_id = self._plugin_id
-        registry.register(spec)
-        return spec.id
-
-    def list_analysis_modes(self, mount_point: str = "") -> list:
-        from dataclasses import asdict
-        registry = getattr(self._core, "analysis_mode_registry", None)
-        if not registry:
-            return []
-        modes = registry.for_mount(mount_point) if mount_point else registry.all()
-        return [asdict(m) for m in modes]
-
-    def run_analysis_mode(self, mode_id: str, params: Optional[dict] = None, target_id: str = "") -> dict:
-        """Run a registered analysis mode via WorkflowRunnerService (dispatches RUN_BLUEPRINT)."""
-        svc = getattr(self._core, "analysis_mode_service", None)
-        if not svc:
-            return {"error": "Analysis mode service unavailable"}
-        return svc.run(mode_id, params or {}, target_id=target_id or None)
-
     def register_edge_type(self, edge_type: str, metadata: Optional[dict] = None) -> str:
         service = getattr(self._core, "artifact_service", None)
         if not service or not hasattr(service, "register_edge_type"):
@@ -1240,11 +1196,6 @@ class PapyrusAPI(LearningApiMixin):
     def media_assets(self):
         """Persist and load project-contained binary assets by stable asset ID."""
         return self._core.media_asset_service
-
-    @property
-    def research_agent(self) -> "ResearchAgentService":
-        """Hook into the autonomous research loop."""
-        return self._core.research_agent_service
 
     @property
     def prompts(self) -> "PromptAppService":
@@ -2013,31 +1964,6 @@ class PapyrusAPI(LearningApiMixin):
     # Section F: Cleanup (called by plugin loader on unload)
     # ----------------------------------------------------------------
 
-    def contribute_analysis_template(self, template: dict) -> None:
-        """Register a plugin-contributed analysis template.
-
-        The template appears in the Analysis Tab alongside built-in templates.
-        It is held in-memory and disappears cleanly on plugin unload/hot-reload —
-        nothing is written to the project file.
-
-        Use the same dict format as ``DocumentDB._default_analysis_templates()``:
-        ``id``, ``title``, ``instructions``, ``node_types``, ``relation_types``,
-        ``chunk_prompt_key``, ``synthesis_prompt_key``, ``master_prompt_key``,
-        ``limits``, etc.
-        """
-        import copy
-        t = copy.deepcopy(template)
-        t.setdefault("plugin_id", self._plugin_id)
-        registry = getattr(self._core, "_plugin_analysis_templates", None)
-        if registry is None:
-            return
-        # Idempotent: replace any prior registration of the same id by this plugin
-        registry[:] = [
-            x for x in registry
-            if not (x.get("id") == t.get("id") and x.get("plugin_id") == self._plugin_id)
-        ]
-        registry.append(t)
-
     def contribute_rag_source_filter(self, source_id: str, label: str, description: str = "") -> None:
         """Register a plugin RAG source entry in the Global AI Settings filter dialog.
 
@@ -2127,10 +2053,7 @@ class PapyrusAPI(LearningApiMixin):
         source_format_registry = getattr(self._core, "source_format_registry", None)
         if source_format_registry is not None:
             source_format_registry.remove_by_plugin(self._plugin_id)
-        # Remove plugin-contributed analysis templates
-        plugin_templates = getattr(self._core, "_plugin_analysis_templates", None)
-        if plugin_templates is not None:
-            plugin_templates[:] = [t for t in plugin_templates if t.get("plugin_id") != self._plugin_id]
+        local_features.call("plugin_removed", self._core, self._plugin_id)
         # Stop the plugin's queued/running stages, then retire its producers
         # before the stage specs themselves are removed below.
         stage_registry = getattr(self._core, "intelligence_stage_registry", None)
@@ -2140,9 +2063,9 @@ class PapyrusAPI(LearningApiMixin):
         producers = getattr(self._core, "intelligence_producer_registry", None)
         if producers is not None:
             producers.remove_by_plugin(self._plugin_id)
-        # Remove plugin-contributed entity extractors and analysis modes
+        # Remove plugin-contributed entity extractors and views
         for reg_attr in (
-            "entity_extractor_registry", "entity_evidence_registry", "analysis_mode_registry", "document_link_service",
+            "entity_extractor_registry", "entity_evidence_registry", "document_link_service",
             "intelligence_stage_registry", "intelligence_view_registry", "intelligence_review_registry",
         ):
             reg = getattr(self._core, reg_attr, None)
@@ -2155,3 +2078,6 @@ class PapyrusAPI(LearningApiMixin):
         default_registry().remove_by_plugin(self._plugin_id)
         from core.registries.known_work_registry import default_registry as known_works
         known_works().remove_by_plugin(self._plugin_id)
+
+
+local_features.call("plugin_api", _PluginIntelligenceNamespace, PapyrusAPI)

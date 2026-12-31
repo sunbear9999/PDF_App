@@ -17,9 +17,9 @@
     | Tab | Use it to |
     |---|---|
     | **People & Places** | See who and what is mentioned most, and merge different spellings |
-    | **Claims & Evidence** | Find passages that claim, support or object |
+    | **Claims & Evidence** | Find passages that claim, support or object (Beta) |
     | **Citations** | See what a source cites, and open the reference |
-    | **Timeline** | Put dated events in order |
+    | **Timeline** | Put dated events in order (Beta)|
     | **Reading list** | Find the pages that cover your concepts |
     | **Explore** | Search everything at once |
 
@@ -33,300 +33,251 @@
 
 - id: core.intelligence.artifact_review
   title: Checking and correcting results
-  summary: Browse dates, citations, and argument roles; correct artifacts without losing source history.
+  summary: Look at what was found, compare it with the source, and verify, correct or reject it.
   category: Finding and Connecting Evidence
   subcategory: Intelligence
   level: beginner
-  keywords: [intelligence dock, artifact, timeline, citation assignment, argument role, correction, history]
+  keywords: [intelligence dock, review, citation assignment, argument role, correction, history, verify, reject]
   synonyms: [verify, wrong result, correct, mistake]
-  related_topics: [core.analysis.intelligence_graphs, core.intelligence.source_navigation, core.intelligence.processing_methods]
+  related_topics: [core.intelligence.source_navigation, core.intelligence.decisions, core.intelligence.processing_methods]
   feature_id: dock.intelligence
   tutorial_ids: [core.walkthrough.explore_intelligence]
   body: |
-    Open the Intelligence dock and choose a source or the whole project. The Timeline shows contextual date mentions and excludes reference years, publication metadata, copyright notices and years used in instrument names. These observations remain inspectable in the artifact list, with a context role and an exclusion reason. Docket, section, page and quantity numbers are not dates. A date without a normalized value remains marked unresolved; ordinary claims are not added as undated timeline events. After an update, use Run missing or rerun Dates and Citations to rebuild older observations. Claims & Evidence shows each argument unit's current role and confidence. Citations groups each bibliography entry with its in-text references, and unmatched references appear separately.
+    1. Click a result in {ui:Intelligence}. Its details open in the panel.
+    2. Press {icon:external} **Jump to source** to read the passage.
+    3. Decide:
+        - **It is right:** press {ui:Verify}.
+        - **Something is wrong:** change it under {ui:Your review}, such as its type, role, date or bibliography entry, then press {ui:Save}.
+        - **It should not be there:** press {ui:Reject}.
 
-    Select an item to inspect its labeled fields. Use **Jump to source** to open the item's own source at its recorded location; the status line under the tabs says how exact that location is (see *Jumping to an artifact's source*). Choose **Correct** to edit text, a classification, a date, or another typed field. To reassign an in-text reference, choose its bibliography entry in the same dialog. Source location and origin fields remain locked until you explicitly confirm that the current provenance is wrong. Record IDs and revision timestamps are maintained by the app.
+    The quoted text cannot be changed. {ui:Undo last review} is in the panel's More menu.
 
-    Use **History** to compare human revisions with later machine results. Rerunning a stage preserves reviewed corrections and shows competing machine output as a proposal. If a tab is empty, follow its next-step message to run the required stage. You can sort table columns and use the search box to narrow what is shown. Raw JSON is available through the advanced toggle in the inspector.
+    Your corrections are kept when a source is processed again. **History** shows your changes and what later processing found.
 
-    ## Method and model
+    ## How a result was made
 
-    The inspector's **Method** line says how each item was made: deterministic rules, the heuristic scorer, a learned model (with its name and version), the assistant, or you. *No model used* means rules or heuristics produced it — not missing data. Items created before methods were recorded say so until their stage is rerun.
+    The **Method** line names the rules or model that produced the result, or says that you made it. **No model used** means it came from rules.
 
-    ## When processing changes an item
+    ## Review many at once
 
-    **History** now also shows changes made by reprocessing (labelled *machine:* plus the producer). If a rebuild gives an item a new identity, your review, corrections and citation assignment move to the matching new item automatically. If several new items could match, the old item stays visible with a *migration conflict* note listing the candidates, so you can re-apply the decision rather than lose it.
+    {ui:Review} at the top of the dock shows how many results are waiting. Its arrow lists them by kind, for example uncertain types, unmatched citations or possible duplicates.
 
-    ## Notes
+    - {ui:Save & next} keeps your choice and goes on.
+    - {ui:Skip} and {ui:Defer} leave it for later. {ui:Revisit skipped} brings skipped ones back.
+    - {ui:Undo} takes back the last decision.
 
-    A note on a highlight is stored separately from the quoted passage and records who wrote it — you, or an assistant suggestion you saved. Notes are never treated as source text. Deleting the highlight retires its note.
+    ## Citations that need you
 
-    ## Citation uncertainty
-
-    Grouped numeric references can be partly matched: **Missing references: 99** means another part resolved but reference 99 did not. Same-author/year candidates without a distinguishing suffix remain **Ambiguous — review assignment**, with candidate IDs retained for inspection. They are not assigned automatically. Full legal references and supported short forms use recorded source spans; an Id. chain only resolves when one nearby antecedent is known. Unsupported or uncertain references remain unmatched. Manual assignments survive reruns. The source dropdown updates when documents are added, renamed or removed while the dock is open.
+    - **Missing references: 99** means that part of a grouped citation was matched, but number 99 was not.
+    - **Ambiguous — review assignment** means that several entries fit, for example two works by one author in the same year. Choose the right one under {ui:Your review}.
 
 - id: core.intelligence.source_navigation
-  title: Jumping to an Artifact's Source
-  summary: How Jump to source finds the exact occurrence, and what Exact, Repaired, Approximate and Unavailable mean.
+  title: Jumping to the source
+  summary: Go from a result to its place in the source, and see how exact that place is.
   category: Finding and Connecting Evidence
   subcategory: Intelligence
-  level: advanced
-  keywords: [jump to source, navigation, exact location, highlight, precision, anchor, provenance]
-  related_topics: [core.intelligence.artifact_review, core.analysis.intelligence_graphs, core.intelligence.processing_methods]
+  level: beginner
+  keywords: [jump to source, navigation, exact location, highlight, precision, repaired, approximate]
+  related_topics: [core.intelligence.artifact_review, core.intelligence.processing_methods]
   body: |
-    Select an item in the Intelligence dock and choose **Jump to source** (bindable as *Jump to Artifact Source* in Settings → Shortcuts). Papyrus opens the source the item was extracted from — identified by its project ID, never by matching a file name — and highlights the recorded occurrence. The search bar is not used, so a phrase that repeats on the same page, or two files with the same name, cannot send you to the wrong place.
+    **Jump to source** opens the source and highlights the passage. **Alt+Left** goes back to where you were reading.
 
-    ## Location precision
+    The line under the tabs says how exact the place is:
 
-    The status line under the tabs reports what was achieved:
+    - **Exact location highlighted:** exactly the recorded words.
+    - **Location repaired:** the words had moved, and were found again close by. This can happen when the file has changed; process the source again to update it.
+    - **Approximate location:** only the paragraph or page is known.
+    - **No location or source unavailable:** nothing opens. If the file has moved, use [Locate Missing Files](topic:core.project.missing_files).
 
-    - **Exact location highlighted** — the extractor recorded character offsets, they still match the source text, and the highlight covers exactly those characters.
-    - **Location repaired** — offsets were missing (for example on items extracted before this version, or items you reviewed before it) or no longer matched, but the item's text occurs once inside its recorded block. When the phrase repeats inside that block, the occurrence closest to the old offset is chosen.
-    - **Approximate location** — only the block or page is known, or the page geometry no longer reproduces the stored text. The whole block is highlighted rather than guessing a word.
-    - **Source unavailable** / **No source location recorded** — the source was removed, its file is missing, or the item has no location. Nothing is opened.
-
-    Video and audio items seek to their transcript segment's start time; this is segment-level, not word-level. Your own highlights jump to their saved region.
-
-    ## Chat citations, notes and search results
-
-    Jumps from chat citation bubbles, the Notes dock, search results and the RAG context viewer first try to place the quoted text in exactly one recorded passage of the named source (an exact file name; when two files share a name, the one containing the quote wins). If that succeeds the passage is highlighted the same way; if the quote appears in several passages or none, Papyrus falls back to the older text search.
-
-    ## When the file changed
-
-    Every item records which version of the source file it was extracted from. If the file has changed since, an otherwise exact jump is reported as **Location repaired** with a note to rerun processing.
-
-    ## Improving precision
-
-    Rerun the **Dates** or **Citations** stage for a source to record character offsets on items extracted by older versions. Reviewed items keep your corrections; their location is repaired from the recorded block instead.
+    In audio and video, it goes to the start of the transcript line.
 
 - id: core.intelligence.browsing
   title: Browsing, sorting and filtering results
-  summary: Save layouts, expand the editor, and browse complete occurrence and run lists.
+  summary: Narrow a long list, search it, and see every place a name is mentioned.
   category: Finding and Connecting Evidence
   subcategory: Intelligence
   level: advanced
-  keywords: [intelligence, occurrences, paging, runs, history, layout, inspector, sorting, filters, explore, merge, mentions]
-  related_topics: [core.intelligence.artifacts, core.intelligence.processing]
+  keywords: [intelligence, mentions, occurrences, runs, history, layout, inspector, sorting, filters, explore, pages]
+  related_topics: [core.intelligence.artifact_review, core.intelligence.decisions, core.intelligence.reading_follow]
   body: |
-    Choose a source or Whole project, then a view. Search runs across all matching records, including records beyond the current page. Previous page and Next page navigate bounded pages; a changed artifact or processing run invalidates the corresponding cursor and restarts the view instead of mixing revisions.
+    Choose a source or {ui:Whole project} at the top of the dock, then a tab. The search box searches the whole tab, not only the page you see. Point at a button to see its name.
 
-    ## Saved layout
+    ## Sort and filter
 
-    The project remembers the selected view, source, search, per-view splitter sizes, expanded entity/bibliography rows and optional page sorting. It saves these preferences in the background. Reopening the dock restores them. If the remembered source is unavailable, the scope shows Whole project. Different projects retain their own preferences. Page cursors and unsaved edits are not restored.
+    The row under the buttons changes with the tab:
 
-    ## Sorting and filters
+    - **Sort:** most or least mentioned, by name, recently updated, or most confident.
+    - **Types, Kinds, Roles, Review:** tick what you want to see. {ui:Show all} clears the choice.
+    - **Tags:** tags you gave to results. {ui:Require all ticked tags} shows only results with every one.
+    - **Document tags:** only results from sources with that tag.
 
-    Most tabs have a filter row under their buttons. **Sort** orders the whole result, not just the page: Most or Least mentioned, Name A–Z or Z–A, Recently updated, or Most confident, depending on the tab. **Types** (People & Places, Explore), **Kinds** (Explore, Notes, Contents, Citations), **Roles** (Claims & Evidence) and **Review** are menus with one tick box per value and its count in the current scope; nothing ticked means no restriction, and **Show all** clears the menu. People & Places starts with *Hide dates, numbers and measures* ticked, so the list shows names; untick it to see them. The search box searches the current tab across all pages. Each tab remembers its sort and filters in this project.
+    People & Places hides dates, numbers and measures until you untick {ui:Hide dates, numbers and measures}.
 
-    ## Tags
+    Clicking a column header sorts only the page you see. {ui:Reset view layout} goes back to the normal view.
 
-    **Tags** filters by the tags on the records themselves (add them in Your review); tick several to see any of them, or turn on **Require all ticked tags** to narrow. **Document tags** shows only what comes from documents carrying a project tag (tag documents in the document list); entities count where they are mentioned. Both work together with the search box, sort and the other menus.
+    ## See every mention
 
-    ## Explore
+    - Expand a name to see some of its mentions. Click one to read its sentence.
+    - {ui:Browse all occurrences…} lists all of them.
+    - {ui:All mentions} in the details panel does the same for the selected name. Double-click a mention to go to it.
 
-    Explore searches everything the system extracted. Set Kinds to Entity to list entities with mention counts and sort by mentions; search a name such as “Spain”, select the spellings that are the same place and use **Merge selected**. Two selected entities open the reviewed decision window; three or more are merged into the most mentioned one as a single decision after you confirm, and **Undo merge** reverses all of it.
+    ## More room
 
-    ## Buttons
+    {ui:Expand inspector…} opens the details in a window of their own.
 
-    Intelligence buttons show a single symbol; hover one to see its full name and what it does (keyboard and screen readers use the full name). Common symbols: {icon:check} verify or confirm, {icon:close} reject, {icon:undo} undo, {icon:save} save, {icon:external} go to the source, {icon:merge} merge, {icon:not_equal} keep separate, {icon:subgroup} group under, {icon:cut} split, {icon:link} connections, {icon:flag} review issues, {icon:settings} processing, {icon:refresh} refresh, {icon:lightning} run missing, {icon:previous} {icon:play} pages, ? help.
+    ## Runs
 
-    ## Mentions in context
-
-    Any entity shown in an inspector (the dock, Review issues, or a merge/grouping decision) has **All mentions** under it: expand it to list every mention with its page and sentence, select one and press {icon:external} (or double-click) to open the source at that exact mention.
-
-    Select any mention (expand an entity in People & Places or Explore, or in Browse all occurrences) and the inspector shows the whole sentence it is in, with the mention in bold and its page, so you can judge it without jumping to the source.
-
-    ## Column sorting
-
-    Clicking a column header sorts the current page only; the header tooltip states this. This local sorting preference is saved. Use **Reset view layout** to restore backend order, the default splitter and collapsed rows. Search and source filters still cover the full scope.
-
-    ## Expand the inspector
-
-    Select a record and use Expand inspector to open the same editor in a resizable, modeless window. Save, Verify, Reject and Undo follow the same typed rules and revision checks as the dock. Source quotes and producer identity remain read-only. Save or discard pending edits before selecting a different record in that window. Jump to source uses its recorded anchor.
-
-    ## Browse all occurrences
-
-    Select an entity parent or bibliography entry, then Browse all occurrences. The dock's children are bounded previews; this separate browser shows every current occurrence in 100-record pages. Entity mentions respect the selected source scope. Bibliography references use the same effective match as the dock, including a human reassignment, and are restricted to the entry's source. Search covers all occurrences. Select a passage to inspect/edit it with the shared controls or jump to its exact recorded location. Rejected and superseded occurrences are excluded.
-
-    ## Processing history
-
-    Runs contains processing records, not source artifacts. It pages beyond 1,000 runs and searches stages, outcomes, methods, models and diagnostic text. Select a run for timing, recorded method/model and output count. Run IDs, recorded outcomes and outputs are read-only. Rerun stage queues a new run; it does not rewrite the old record. The Overview's run counts cover the full selected scope.
-
-    ## What is still being built
-
-    Processing… opens the per-source processing/readiness and model-install panel. Review issues now includes relation assertions and changed-source resolution; entity grouping uses the same decision panel. This browsing delivery does not add automatic classifier training, event timelines or inferred relationship confirmation.
-
-    ## Notes, citations and revision history
-
-    Notes and history show up to 25 records per page and one selected detail. Drag the divider to give the detail more room. Arrow keys change selection; a short pause avoids rebuilding details while you move quickly. The old detail is disabled until the new one is ready. Previous/Next reaches all records, including machine proposals beyond the first page. Back to current artifact returns from history to the editor. Historical snapshots are read-only; advanced JSON shows the selected record only.
-
-    A response with many citations uses the same paged browser and one note bubble. Unsaved commentary stays with each citation while you browse; it becomes a project note only when explicitly saved.
-
-    ## Saved chat pages
-
-    Reopened chat loads up to 12 saved records at a time. Older messages and Newer messages navigate history without duplicating saved messages. Ordinary question/response groups stay together where possible. A response longer than one page is marked Continued response; its beginning is on an older page. Finish a live response before changing pages.
-
-    ## Text, book and image views
-
-    Book and normal text mode use the same cached extraction. Large text is paged; Next/Previous reaches later text and recorded anchors open the correct page directly. Select within a loaded page to save a verified note. Process an old or missing extraction first. PDF book text cannot supply PDF word geometry: switch to PDF view to annotate it. Images decode in the background at a bounded display size; saved OCR regions retain original image pixel coordinates.
+    The **Runs** tab lists what was processed, when, how and with what result. {ui:Rerun stage} runs a step again.
 
 - id: core.intelligence.decisions
   title: Merging names and reviewing links
-  summary: Confirm connections, merge or split entity mentions, resolve changed-source mappings and safely undo.
+  summary: Join different spellings of one name, separate names that were mixed up, and check suggested links.
   category: Finding and Connecting Evidence
   subcategory: Intelligence
   level: advanced
-  keywords: [relations, merge, split, migration, undo, entity, review]
+  keywords: [relations, merge, split, undo, entity, review, duplicates, subgroup, connections]
   synonyms: [merge, duplicate names, same person, split]
-  related_topics: [core.intelligence.artifacts, core.intelligence.browsing, core.intelligence.processing]
+  related_topics: [core.intelligence.browsing, core.intelligence.research_focus]
   body: |
-    Open Intelligence → Review issues for Relation proposals or Review migration conflicts. The same decision panel is used by entity grouping dialogs. Read both source and target records before confirming. A distinct supporting artifact appears in a third pane when present. Jump to source, target or evidence uses the shared recorded-anchor navigator and reports its actual precision. These panes are read-only; classification edits belong in the ordinary artifact editor.
+    ## Merge two spellings
+
+    1. In **People & Places** or **Explore**, select the names that mean the same.
+    2. Press {icon:merge} {ui:Merge selected…}
+    3. With two names, compare them and choose {ui:Confirm decision}. Three or more are merged into the most mentioned one.
+
+    {ui:Undo merge} takes it back. Only names of the same type can be merged.
+
+    {icon:not_equal} {ui:Keep separate…} stops Papyrus from suggesting that pair again.
+
+    ## Find duplicates
+
+    {ui:Review} → **Possible duplicate entities** goes through pairs that look alike, such as "Lockhart" and "James Lockhart".
+
+    - **By name** compares spellings.
+    - **By meaning** also finds translations and other wordings. It needs an embedding model. Different people in one field can look alike here, so check before you merge.
+
+    ## Other choices
+
+    | When | Use |
+    |---|---|
+    | One name covers two people or places | {icon:cut} {ui:Split mentions…}: select the mentions that belong to the other one |
+    | One belongs under the other, like a branch of an organization | {icon:subgroup} {ui:Group under…} |
+    | They are different but related | **Not the same, but connected**, then choose how |
+
+    In a group, each name keeps its own mentions.
 
     ## Review connections
 
-    Intelligence → **Review connections…** goes through links between two entities one at a time. You see the sentence with both names in **bold**, the two entities and their types, and why the link was suggested. Choose what the sentence says in **Save as** (Related, Member of / works for, Located in, Family, Allied, Opposes, Created, Governs; plugins can add types) and **Save connection**, or **Reject** if the sentence does not connect them. **Skip** leaves it for later and **Undo** reverses your last save or reject. Keys: Alt+S save, Alt+R reject, Alt+N skip, Alt+U undo, Alt+G go to the sentence. Filter with **Connections** (Named together, Suggested affiliation, Possibly the same entity, saved types) and **Types** (connections involving a person, place, …). Saving as another type keeps the original suggestion, marked corrected, and adds your typed connection on the same sentence. Review connection… in the Entity Network opens the same view for one link.
+    The arrow beside {ui:Review} → {ui:Review connections between entities…} shows one sentence at a time with both names in bold.
 
-    ## Relation proposals
+    1. Choose what the sentence says in **Save as**, for example *Located in* or *Opposes*.
+    2. Press {ui:Save connection}, or {ui:Reject} if the sentence does not connect them.
 
-    The highlighted line at the top says, in plain words, why the link exists and what confirming it means; links recorded before Entities 4.7 say that their exact reason was not recorded. For entities, each side shows the entity's name, type, other spellings and mention count, plus one example sentence that names it. The queue lists proposals (suggested affiliations, possible duplicates, argument links); “named in the same sentence” observations and document reading links are not queued, and links to dates or measures are skipped. Use **Types** to review only items about people, places or other types.
-
-    Each item is an individual assertion with a direction, relation type, evidence, confidence and recorded producer identity. Several assertions may support the same connection; accepting one does not accept the others. Confirm accepts the displayed assertion; Reject rejects it. Missing, rejected or obsolete endpoints/evidence prevent acceptance but still allow rejection. Source-scoped queues include either endpoint and the evidence source. Structural links such as citations and entity mentions use their typed correction tools instead of this default queue. Confidence is a review cue, not a calibrated probability. Acceptance does not train a model or propagate labels.
-
-    ## Entity grouping
-
-    In People & Places or Explore, select two canonical entities of the same category and use Merge selected or Keep separate; the more mentioned entity is kept. Selecting three or more merges them all into the most mentioned one as one decision with one undo; a refusal (different types or a Keep separate rule) changes nothing. Representative occurrence sections show one source example; jump controls use that recorded passage when available. Inspect the direction carefully: mentions of the source entity move into the target across the entire project. The target keeps its name and identity; the old canonical entity becomes superseded with an alias. **Suggested merges** lists entities of the same type whose names look alike (same name, one name inside the other, initials, or close spelling), each with its reason; choosing one fills the target, and nothing merges until you confirm. Pairs marked Keep separate are not suggested. Switch **By name / By meaning** beside the list (also in the Possible duplicate entities review) to get suggestions from what names mean instead: synonyms, translations and other wordings, found through the entity-name index built by the Entity embeddings stage, with the similarity shown (for example “Similar meaning (cosine 0.91)”; 0.75 or more is suggested). Different people or bodies in one field can look alike in meaning, so check before merging. Meaning mode needs the embedding model from AI Setup; until names are indexed it says why and shows nothing. Alternatively choose More → Review entity grouping from an entity/mention inspector, search the target list, and select Merge or Keep separate. Keep separate records a symmetric constraint that blocks merging that pair until undone; it does not train an extractor.
-
-    To split, select mentions of one entity and use Split mentions. The complete occurrence browser also offers Split selected mentions on this page, so selection is not limited to the dock's preview. Enter a name and confirm the previewed count. Only explicitly selected occurrences move; choosing the same display name twice creates distinct entities. Selection is scoped to the loaded page. The original words, source spans and extraction identity are unchanged.
-
-    Grouping updates canonical parent assignments, per-mention rules and structural mention links. Alias chains and per-mention overrides are reused during later extraction. Unreviewed derived entity relations are retired conservatively and affected entity stages become stale: rerun Entities in Processing to regenerate them. Previously human-reviewed semantic relations are preserved, and may need manual reconsideration if grouping changes their meaning. This is not automatic semantic retargeting of a network.
-
-    ## Possible duplicate entities
-
-    Review issues → **Possible duplicate entities** goes through pairs of same-type entities whose names look alike, best first: the same name (ignoring case, accents and a leading article), one name plus words (“Spain” / “New Spain”, “Lockhart” / “James Lockhart”; only when exactly one longer name contains it, and never a list such as “Cacalchen, Ebtun”), initials (“LAC” / “Latin American Collection”), or a spelling variant within words (“San Cristdébal” / “San Crist6bal”, “Tomas Lépez” / “Tomas Lopez”). The reason shows next to the progress. Save & next merges the less mentioned entity into the other; switch to Keep separate when they are different. Skip and Defer work as in other queues.
-
-    ## Subgroups and connections instead of merging
-
-    Some entities belong under a broader one without being the same: “Yucatec Maya” and “Itza Maya” are Maya groups. Select the broader entity and the ones that belong under it (People & Places or Explore) and use **Group under…**, choosing which one is the umbrella; or in the grouping review choose **Make it a subgroup of the target**. Each stays its own entity with its own type and mentions; the umbrella's row shows “N subgroups (M more mentions)” and expands to each subgroup, which expands to its own mentions. A subgroup shows “Part of” in the inspector and on hover. An entity has one broader entity; a loop (Maya under Yucatec Maya under Maya) is refused. Undo reverses each step.
-
-    When two suggested duplicates are different but related (a person and the town named after them), choose **Not the same, but connected: save a connection** and pick the type. They stay separate and are no longer suggested as duplicates. Subgroups and connections can cross types; merging cannot.
+    Keys: **Alt+S** save, **Alt+R** reject, **Alt+N** skip, **Alt+U** undo, **Alt+G** go to the sentence.
 
     ## A name that is also a citation
 
-    Some names are both an entity and a way of citing a source: “LCN” is an organisation, and every mention of it cites the LCN bibliography entry. Select the entity, choose the entry in **Also cites (bibliography entry)** in Your review (search with Enter) and Save. The entity keeps its type; it is listed as “Organisation + citation”; hovering a mention in the PDF offers the bibliography entry first (Go to opens it), with the entity card as the other choice, and the entry in Citations lists it under **Cited by name** with its mention count. Choose “Not a citation — only a name” to remove the role. The choice is kept when sources are reprocessed.
+    Some abbreviations name an organization and also cite a work. Select the name, choose the work in **Also cites (bibliography entry)** under {ui:Your review}, and save. Hovering over the name in the PDF then offers the bibliography entry too.
 
-    ## Changed-source migration
+    ## Results that changed after processing
 
-    Migration conflicts indicate that re-extraction could not confidently identify the same observation. Choose a current, unreviewed replacement of the same type and source. Search and page through candidates; a selected target stays available even outside the current search page. Inspect the two spans and their recorded source locations. Tick the explicit correspondence confirmation before confirming. Reviewed semantic fields and explicit citation assignment move to the replacement; its verbatim quote, model identity and machine diagnostics remain its own. The old record remains in history, superseded with an alias. Source jumps through that old reference now follow the confirmed alias to the replacement; cyclic, missing or cross-source/type destinations remain unresolved. A reviewed bibliography entry must be resolved before migrating its citation.
-
-    Do not choose a merely similar passage. Reject an obsolete observation or defer when no valid match exists. Ordinary Verify cannot conceal a migration conflict. This workflow maps old and new artifact identities; direct coordinate changes still require the separate confirmed source-location repair dialog.
-
-    ## Changes, undo and scope
-
-    Previews capture a change token and the current project. If a record, mention set, rule, connection or evidence changes before confirmation, reload the preview. Discard decision draft restores the initial choices so you can defer or switch queues without committing. Decisions run in background workers inside database transactions. Undo restores grouping/rules/assertion assessments or migration only when the affected records still match the saved result. It refuses newer conflicting changes. Failed writes roll back together. Reverting a newly split entity retires it rather than deleting its history; a conservative stale-stage marker can remain until recomputation.
-
-    The project stores immutable undo snapshots locally; widgets receive opaque receipt IDs. Old pre-journal undo receipts are no longer trusted and require inspecting history. Queue progress and current receipts survive reopening the project. Undo journals are local execution state, not portable pack commands. Source/project clearing closes decision dialogs, cancels pending reads and prevents late writes into another project. A transaction already holding project database locks finishes before a normal project close proceeds.
-
-    ## More work
-
-    This delivery does not add automatic entity-pair proposals, multi-page selection baskets, relation retargeting, model training or validated feedback propagation. Large merges use background transactions but still need broad hardware/memory benchmarking. Model-specific confidence calibration and graph/network views remain separate work.
+    **Review migration conflicts** lists results you had checked that could not be matched to the new ones with certainty. Choose the new result that means the same passage, or reject the old one if there is none.
 
 - id: core.intelligence.events
   title: Timelines of events
-  summary: Browse date-linked event candidates, combine entity identities with Boolean filters, and save personal research views.
+  summary: See dated passages in order, filter them by name and period, and add events of your own.
   category: Finding and Connecting Evidence
   subcategory: Intelligence
   level: advanced
-  keywords: [timeline, events, Boolean, AND, OR, NOT, word window, proximity, personal exclusions, saved filters]
+  keywords: [timeline, events, dates, boolean, and, or, not, period, participants, saved filters, chronology]
   synonyms: [timeline, chronology, dates]
-  related_topics: [core.intelligence.browsing, core.intelligence.processing, core.intelligence.artifacts, core.intelligence.references]
+  related_topics: [core.intelligence.browsing, core.intelligence.networks]
   feature_id: core.intelligence.events
   body: |
-    The Timeline displays a chronological rail of event candidates built from stored date artifacts and their recorded sentence or transcript evidence. It does not rerun extraction, download a model, call generative AI or assert that an event really happened. Select a row to inspect the canonical date and use Jump to source for its recorded location. Verify date and Reject date affect that date artifact; Hide selected events affects only your personal view.
+    **Timeline** in {ui:Intelligence} lists sentences that mention a date, in order. Dates of cited works, copyright lines and the source's own publication date are left out.
 
-    ## Filters and entity identities
+    - Click a row to read it. {icon:external} opens it in the source.
+    - {ui:Verify date} or {ui:Reject date} says whether the date was read correctly.
+    - {ui:Hide selected} hides an event from your view without rejecting it.
 
-    Expand **Filters & saved views**. Enter `Alice AND ("Bob Smith" OR Carol)` or use **Find entity**, choose a typed identity and **Add entity**. Previous/Next below the entity selector reaches further matches. AND requires both entities in the same evidence window; OR requires either; NOT excludes a co-mention in that window. NOT is not proof that a person had no real-world connection to an event. Multiword names need double quotes. Unknown or ambiguous names are rejected; select a typed identity instead. Added choices and saved expressions bind to canonical IDs, not a guess from their displayed names. Apply filters runs the query; invalid dates or expressions leave the previous results visible with an explanation.
+    ## Filter
 
-    ## Sentence and proximity rules
+    Open {ui:Filters & saved views}, set what you need and press {ui:Apply filters}.
 
-    **Same recorded sentence** uses current entity mentions attached to the uniquely containing source sentence or transcript segment. This is co-mention, not a participant role or semantic relationship. **Words from date, within its sentence** also requires validated raw/sentence coordinate mapping, and counts whitespace-separated words containing letters/numbers between the date and entity; punctuation alone is not counted. A zero-word window means adjacent or overlapping spans. Soft hyphens use the existing source normalization map. Unknown, ambiguous, invalid, oversized or multiblock coordinate mappings abstain; they cannot falsely satisfy NOT. Raw/normalized word maps are bounded to 32,000 context characters; use Same recorded sentence for larger contexts or process finer source segments. A dense batch can exceed the bounded mention budget: diagnostics explain incomplete matches and recommend narrowing the source/date scope.
+    - **Names:** type `Alice AND ("Bob Smith" OR Carol)`, or pick a name with {ui:Find entity} and {ui:Add entity}. Put names of more than one word in quotes. AND, OR and NOT look at names in the same sentence.
+    - **Period:** fill in **From** and **Through** as 1887, 1887-06 or 1887-06-15.
+    - **Dates that were not understood:** {ui:Include unresolved dates}.
+    - **Dates that were left out:** {ui:All date observations (diagnostic)} shows them with the reason.
 
-    ## Calendar intervals and uncertainty
+    Give the filters a name and press {ui:Save} to use them again.
 
-    From and Through accept YYYY, YYYY-MM or YYYY-MM-DD. Both ends are inclusive. A year means its whole calendar year, a month its whole calendar month: an event dated only 2018 can overlap a June 2018 filter without claiming an exact day. Unresolved dates appear only when Include unresolved dates is enabled and no calendar bounds are set. No undated rows are fabricated from claims. Certainty and precision retain their recorded values; unrecorded is not a probability.
+    ## Add or edit an event
 
-    ## Excluded dates and old artifacts
+    1. Select a passage in **Explore** or a row in the timeline and choose {ui:Create event from passage…}
+    2. Write a summary and check the date. An end date is optional.
+    3. Give the people and places in the sentence a role, such as participant, organizer or location.
+    4. Set the event to accepted and press {ui:Save event}.
 
-    Default candidates require an explicitly eligible current date and readable context. Citation/reference, bibliography, publication, copyright and metadata dates stay out. **All date observations (diagnostic)** shows excluded observations with reasons and still respects the other filters. Older artifacts without recorded eligibility need Dates processing again or diagnostic inspection; browsing never starts that processing automatically.
+    {ui:Edit event / participants…} opens it again. To search by these roles, choose {ui:Assigned roles on accepted event} in the filters.
 
-    ## Saved filters and personal exclusions
+    ## The chart
 
-    Hide selected events excludes those date IDs from the working research view without rejecting or editing artifacts. Show hidden events lets you select and restore them. Give the filters a name and Save to retain the expression, identity bindings, interval rules and exclusions in this project. Choose a saved definition and Load to apply it. Source scope and general search stay separate unless you enable **Save source scope and search with this perspective**. Loading that definition restores the recorded source ID and text; missing sources are reported without substituting the whole project. New / reset starts clean working filters without deleting saved definitions; Remove saved filters removes the selected definition while keeping the current working filters.
-
-    Saved definitions use project/revision guards. Another editor's update refuses a stale overwrite and retains your draft; Load the current definition before overwriting it. These project-local IDs are not yet a portable pack format. Hide/exclude IDs do not automatically migrate to unrelated replacement artifacts. ## Source-backed manual events and candidate decisions
-
-    In Artifacts select a sentence/transcript segment, or select a contextual Timeline row, then **Create event from passage**. The shared source preview verifies its exact location and source hash before saving. Enter your own event summary and interpreted date/optional end; the original quotation stays unchanged. This creates a canonical human-authored interpretation, not a new extracted source quotation. A missing/changed file or stale preview refuses the save. Model is explicitly none. Open **Edit event / participants** to revise a candidate, its summary, certainty or interval, and assign typed roles to recorded co-mentions. Candidate, accepted and dismissed are event decisions; Verify date checks the date observation separately. A user-accepted event can override an erroneous automated date exclusion; dismissal removes it from the default view but keeps it in diagnostics and history. Undo event edits through the existing guarded artifact review/history controls. Creation itself is retained as a canonical record; reject an unwanted authored event.
-
-    ## Participants and same-event filters
-
-    Same sentence means recorded co-mention, not participation. **Assigned roles on accepted event** restricts Boolean matches to your explicitly assigned participant/organizer/subject/location/witness roles in that event. NOT means no assigned role in this saved interpretation, not a real-world absence. Unaccepted or incomplete contexts cannot prove NOT. Role choices are limited to current recorded co-mentions, with at most 32 editable choices per preview. A manual date need not occur literally in its quotation, so word proximity for manual interpretations abstains rather than inventing a date position.
-
-    ## Calendar chart and personal inclusions
-
-    The chart shows proportional intervals for this result page. Use Calendar zoom and Apply, then scroll; click an interval to inspect the matching table record. Hatching denotes certainty other than confirmed, not a probability. The table provides the same evidence for keyboard/assistive use. A YYYY/month date occupies its whole possible interval. The optional authored end date permits explicit ranges; inclusive filters match interval overlap. Diagnostic observations may be personally included without relabelling them as verified events; Save retains inclusions/exclusions and zoom. Check replaced event IDs reports confirmed same-source correspondence and unresolved IDs; Apply confirmed replacements is an explicit decision, followed by Save. Unknown IDs are retained, never guessed from text.
-
-    See Entity Networks for independent evidence-backed connections. Native screen-reader and physical-hardware acceptance remain release checks.
+    Each bar is as long as the period it stands for: "1887" covers the whole year. Hatched bars are not confirmed. Click a bar to select its row.
 
 - id: core.intelligence.networks
   title: Networks of names
-  summary: Explore current evidence-backed connections independently of argument maps.
+  summary: See which names occur together, and which connections you have confirmed.
   category: Finding and Connecting Evidence
   subcategory: Intelligence
   level: advanced
-  keywords: [timeline, events, Boolean, AND, OR, NOT, word window, proximity, personal exclusions, saved filters]
+  keywords: [network, connections, relations, co-occurrence, diagram, names, graph]
   related_topics: [core.intelligence.events, core.intelligence.browsing, core.intelligence.decisions]
   feature_id: core.intelligence.networks
   body: |
-    Open Intelligence → Entity Network. The table pages current assertions whose two endpoints are canonical entities and whose evidence is current and in the selected source scope. Source scope and general search filter the evidence, not global entity names. Rejected, stale, missing-evidence and obsolete argument assessments do not establish visible connections.
+    **Entity Network** in {ui:Intelligence} shows connections between names as a table and a diagram.
 
-    ## What a line means
+    - **Solid lines** are connections you accepted.
+    - **Dashed lines** are suggestions, or names that only occur in the same sentence. Being mentioned together does not mean they are related.
 
-    Co-occurrence observation: entities share recorded evidence; it never becomes a semantic relationship just because its assertion was verified. Candidate relationship: an unreviewed semantic assertion, or an explicitly candidate-type assertion, remains a proposal. Accepted relationship: a verified/corrected semantic assertion with current source evidence. Dashed lines are observations/candidates; solid lines are accepted semantic links. Only directed relationships have arrowheads. Confidence is the originating score, not a calibrated probability. No new relationship is inferred or saved by browsing.
+    Untick {ui:Show candidate connections and co-occurrences} and press {ui:Apply} to see only accepted ones.
 
-    ## Explore and review
+    ## Explore
 
-    Select a connection to see its reason and source passage. Jump to source uses the evidence artifact's recorded span. Expand source/target entity or click an entity in the diagram to explore one hop; All entities clears the focus. Review connection opens the same guarded relation decision panel as other intelligence surfaces, including evidence, verification/rejection and undo. The diagram shows at most 40 entities from this page; the table and Previous/Next expose all connections. Its deterministic circular placement does not imply semantic distance, community or importance.
+    - Select a connection to see its reason and passage.
+    - Click a name in the diagram to see only its connections. {ui:All entities} goes back.
+    - {ui:Review connection…} lets you accept, change or reject it.
 
-    ## Personal perspectives
+    The diagram shows up to 40 names of the current page of the table. Where a name stands in it has no meaning.
 
-    Expand Saved network perspectives. Save a focus entity, candidate visibility and personal hidden-assertion IDs; optionally include source scope/search. Hide selected changes your perspective only; Restore hidden connections clears personal exclusions. Load is explicit. Store tokens protect against stale overwrites. Definitions are project-local; portable pack ID remapping remains a release task. Keyboard users can use the table and Expand buttons for everything the diagram supports.
+    ## Save a view
+
+    Under {ui:Saved network perspectives} you can save the current view and hide connections you do not need. Hiding does not reject them.
 
 - id: core.intelligence.reading_follow
   title: Intelligence follows what you read
-  summary: The Intelligence dock follows the open source and lists what is on the current page; the Review button shows what is waiting.
+  summary: The Intelligence dock switches to the source you open and lists what is on the current page.
   category: Finding and Connecting Evidence
   subcategory: Intelligence
   level: advanced
-  keywords: [follow, on this page, current page, review, scope, pin]
+  keywords: [follow, on this page, current page, scope, pin, tabs]
   related_topics: [core.intelligence.browsing, core.reading.selection_entities, core.reading.smart_links]
   body: |
-    While the {icon:book} button at the top left of the Intelligence dock is on, the dock's scope follows the source you have open: switch tabs in the viewer and the dock switches with it. Choosing a scope yourself pins it ({icon:pin}); press the button again to follow again.
+    While {icon:book} at the top left of the Intelligence dock is on, the dock shows the source you are reading. If you choose a source yourself, the button changes to {icon:pin} and the dock stays there. Press it to follow again.
 
     ## On this page
 
-    The **{icon:document} On this page** tab lists what Papyrus found on the PDF page you are reading: names, citations, notes, cross-references and contents links, grouped, with how often each name appears. Hover over an item to flash it on the page; click it to scroll there. Double-click a name to open it in People & Places; double-click a link to follow it. Right-click for Show on this page, Inspect… and Copy text. {icon:more} → Go to “On this page” switches to it. It works for PDFs in page view; other formats show a note instead.
+    This tab lists the names, citations, notes and links on the PDF page you are reading.
 
-    ## Tabs
+    - **Hover** over an item to see where it is on the page.
+    - **Click** it to scroll there.
+    - **Double-click** a name to open it in People & Places, or a link to follow it.
 
-    Each tab shows an icon ({icon:chart} Overview, {icon:document} On this page, {icon:search} Explore, {icon:user} People & Places, {icon:books} Reading list, {icon:clock} Timeline, {icon:balance} Claims & Evidence, {icon:network} Entity Network, {icon:globe} Graph, {icon:quote} Citations, {icon:note} Notes, {icon:contents} Contents, {icon:settings} Runs); point at one to see its name. When they do not all fit, drag the scroll bar under the tabs or turn the mouse wheel over them. The dock can be made narrow: filter rows wrap onto more lines.
+    It works for PDFs only.
 
-    ## Review
+    ## Tabs and menus
 
-    **Review (n)** shows how many items are waiting for your review in this scope (99+ when there are more); hover over it for each queue. Click it to open the fullest queue, or use its arrow to choose a queue or review connections between entities. It shows a tick when nothing is waiting. Counts refresh a few seconds after changes and when you close the review window.
-
-    ## More ({icon:more})
-
-    Run missing stages, Processing details…, Go to “On this page” and, separated at the end, Purge source intelligence…. All actions are in Settings → Shortcuts.
+    - Point at a tab to see its name. If they do not all fit, scroll over them with the mouse wheel.
+    - {icon:more} has {ui:Run missing stages}, {ui:Processing details…} and {ui:Purge source intelligence…}, which deletes the results of a source.
 
 - id: core.evidence.connect
   title: Connecting evidence to a claim
@@ -339,7 +290,7 @@
   capabilities: [evidence.find]
   tutorial_ids: [core.walkthrough.find_evidence, core.walkthrough.connect_evidence]
   body: |
-    1. In the {ui:Workspace}, click {ui:Node} and choose **Claim**. Write one sentence that could be wrong.
+    1. In the {ui:Workspace}, click {ui:New card} and choose **Claim**. Write one sentence that could be wrong.
     2. Right-click the claim → {ui:Find Evidence…}
     3. Read each passage. {ui:Jump to Source} shows it in context.
     4. Add it with the button that fits: it supports the claim, contradicts it, or just belongs beside it.
@@ -351,178 +302,128 @@
     Without an embedding model, only passages that share words with your claim are found.
 
 - id: core.intelligence.reading_list
-  title: 'Reading list: where to start reading'
-  summary: Give the concepts you are researching; get the shortest page ranges that cover them, the matches for each, and cited works worth finding.
+  title: '''Reading list: where to start reading'''
+  summary: Type your concepts and get the pages that cover them, and cited works worth finding.
   category: Finding and Connecting Evidence
   subcategory: Evidence
   level: beginner
-  keywords: [reading list, concepts, page ranges, recommendations, to find, similarity, bibliography]
-  related_topics: [core.intelligence.research_focus, core.intelligence.browsing, core.intelligence.reading_follow, core.notifications]
+  keywords: [reading list, concepts, page ranges, recommendations, sources to find, similarity, bibliography]
+  related_topics: [core.intelligence.research_focus, core.search.overview, core.todo]
   capabilities: [search.words]
   body: |
-    Open the **Reading list** tab in the Intelligence dock. Type one concept per box (**+ Concept** adds a box, up to 12; **Load {icon:focus} focuses** fills them with your research focuses) and press **Build list**. The scope is the dock's source picker: one source, or all sources.
+    1. Open **Reading list** in {ui:Intelligence} and choose one source or the whole project.
+    2. Type one concept per box. {ui:+ Concept} adds a box, up to 12.
+    3. Press {ui:Build list}.
 
-    ## Concept boxes
+    It works without a model. With an embedding model it also finds passages that use other words.
 
-    - **Unticked** (default): the concept matches *registered entities*: an exact name or alias (“RCV” finds Ranked Choice Voting), or a name close in meaning. Every mention of a matched entity counts.
-    - **General** ticked: the concept matches *any passage* that uses its words (“gold” also finds “golden”; short words such as “AI” only match whole), plus passages close in meaning, whether or not it names an entity. Word matches need nothing installed; meaning matches need the embedding model from AI Setup.
-    - If a concept names no entity, its box says so: tick General, or {icon:focus} it to make it an entity.
-    - The number beside a box overrides the similarity for that concept only (“Default” uses the slider).
-    - {icon:focus} saves the concept as a research focus.
+    ## What a concept matches
 
-    ## Filters
+    - **General off:** names in People & Places that are the same as or close to your concept.
+    - **General on:** any passage about it. Use this for ideas that are not names.
 
-    - **Similarity** (0.30–1.00): how close in meaning a passage must be; the label says how strict the value is. The default 0.65 was measured on test documents (provisional); names use 0.05 less. Below about 0.50 almost every passage counts as similar, so ranges stop meaning much.
-    - **Max span**: the longest range to suggest (pages; minutes for audio and video; ≈300-word pages for text without pages).
-    - **Min concepts**: only ranges that cover at least this many concepts.
-    - **More filters**: parts of the document (body and appendix by default; notes, references), document tags, hide works already in the project or library, minimum citations, years, and keeping each range inside one section.
+    If a box says that no name was found, tick {ui:General}. {icon:focus} beside the box saves the concept as a [research focus](topic:core.intelligence.research_focus).
 
     ## Results
 
-    - **Reading ranges**: ranges that cover more concepts come first; then the stronger matches; then the shorter range. Ranges covering only some concepts are listed too. Each card shows the printed and PDF pages, which concepts it covers , the hits and a strength bar.
-    - **Sources to find**: works in the bibliographies of your sources that match your concepts, by title or because they are cited in the same paragraph as a match. The same work cited by several documents appears once. **{icon:todo} Add to To-do** puts it on your To-do list under *Sources to find*, once (Shift+click to choose the group or add a note); see “To-do lists for research”.
-    - **Matches**: for each concept, the entities it matched and every hit by score. Double-click a hit to go there.
+    - **Reading ranges:** the page ranges that cover most of your concepts, best first.
+    - **Sources to find:** works your sources cite that fit your concepts. {ui:Add to To-do} puts one on your to-do list.
+    - **Matches:** every hit for each concept. Double-click one to go there.
 
-    **Jump** opens the source at the range or citation. **Info** explains the suggestion with the scores, thresholds and counts behind it; nothing is generated.
+    **Jump** opens the place. **Info** says why it was suggested.
 
-    ## Saving
+    ## Narrow it down
 
-    Results are not saved until you press **Save…**. **Open saved…** reopens a list as it was, and says when the project has changed since, so you can build it again. Delete a saved list from the same menu. Blueprints can run the same search with the **Reading List** step.
+    - {ui:Similarity}: higher is stricter. The number beside a concept sets it for that concept only.
+    - {ui:Max span}: the longest range to suggest.
+    - {ui:Min concepts}: how many concepts a range must cover.
+    - {ui:More filters}: parts of the document, tags, years, number of citations, and hiding works you already have.
 
-    ## Incomplete meaning search
-
-    If some sources in scope were never indexed, were only partly indexed, or were indexed by an older Papyrus (before December 2026), a notice appears in the bottom-right corner with **Index now**. Word matches are complete either way. Indexing runs the Embeddings stage for those sources in the background (already-current passages are reused); build the list again when it finishes. See *Notifications*.
+    {ui:Save…} keeps a list and {ui:Open saved…} brings it back. If sources are not indexed for meaning, a notice offers {ui:Index now}.
 
 - id: core.intelligence.research_focus
   title: Research focus
-  summary: Star the entities and concepts your research is about; they sort first, can be filtered, fill the Reading list, and can lift chat answers.
+  summary: Mark the names and concepts your research is about, so they come first.
   category: Finding and Connecting Evidence
   subcategory: Evidence
   level: beginner
-  keywords: [alias, aliases, boost, concept, favourite, priority, research focus, star, synonym]
+  keywords: [alias, aliases, boost, concept, favorite, favourite, priority, research focus, star, synonym]
   related_topics: [core.intelligence.reading_list, core.intelligence.browsing, core.reading.selection_entities]
   body: |
-    A research focus is a mark that says “this matters to my research”. It never changes an entity's type, and nothing is marked automatically.
+    ## Mark something
 
-    ## Marking
+    - **In People & Places:** select it and press {icon:focus} {ui:Research focus}. Press it again to remove the mark.
+    - **While reading:** select a word or name, right-click → {icon:focus} {ui:Mark as research focus}. A word that is not a name yet is saved as a concept, and Papyrus looks for it in all your sources.
+    - **In the Reading list:** press {icon:focus} beside a concept.
 
-    - **People & Places**: select one or more entities and choose **{icon:focus} Research focus** (choose it again to remove the star).
-    - **Reading view**: select a name or phrase, right-click and choose **{icon:focus} Mark as research focus**. A saved entity is starred. Other words (“disease”) become a *concept* focus and are saved as a **Concept** entity, so every place they are written, in every source, becomes a mention of it once its sources are processed again (plurals count: “diseases”).
-    - **Reading list**: {icon:focus} beside a concept box saves it as a concept.
+    ## What it does
 
-    ## Aliases
+    - People & Places can sort by {ui:Research focus first} and show only your focuses.
+    - **On this page** lists them first.
+    - **Load focuses** fills the Reading list with them.
+    - Chat can prefer passages that mention them. Turn on **Rank research focuses higher in chat** in {ui:AI Setup}.
 
-    Other wordings can mean the same entity: give “disease” the alias “sickness” and both count as its mentions. Select the entity in People & Places and choose **{icon:edit} Aliases…** (one per line; remove a line to undo), or right-click a name in the reading view and choose **{icon:edit} Aliases of …**. To add the words you selected to a starred entity, right-click them and choose **{icon:link} Add … as an alias of →**. Sources that contain the name or an alias are processed again (local only).
+    ## Other words for the same thing
 
-    ## Where it shows
+    Give "disease" the alias "sickness" and both count as mentions of it.
 
-    - People & Places marks focuses with {icon:focus}, offers the **{icon:focus} Research focus first** order and a **Research focus** filter.
-    - The **On this page** panel lists starred names first, with {icon:focus}.
-    - **Load {icon:focus} focuses** in the Reading list fills its concept boxes.
-    - Optional: AI Setup → **Rank research focuses ({icon:focus}) higher in chat** lifts passages that mention a focus and share words with your question. It is off until you turn it on.
-
-    A focus follows its entity when you merge it into another, and when sources are processed again. If the entity disappears it is listed as missing rather than dropped. Focuses travel in project packs (Import/Export → Plugin Data → Research focuses); on import they attach to the same names, or become concepts.
+    - Select the name in People & Places → {icon:edit} {ui:Aliases…} and write one per line.
+    - Or select a word while reading, right-click and add it as an alias of a focus.
 
 - id: core.intelligence.references
-  title: Saved quotes and live artifact references
-  summary: Read current artifact status, inspect details and jump to recorded source spans without changing historical quotes.
+  title: Saved quotes and their sources
+  summary: What the lines under a quote in chat, search results and notes mean.
   category: Finding and Connecting Evidence
   subcategory: Evidence
   level: advanced
-  keywords: [ArtifactRef, reference, saved quote, migration, source jump, citation search, producer]
-  related_topics: [core.intelligence.artifacts, core.intelligence.decisions, core.intelligence.browsing, core.intelligence.notes]
+  keywords: [reference, saved quote, inspect, source jump, citation, changed, replaced]
+  related_topics: [core.intelligence.source_navigation, core.intelligence.notes, core.intelligence.artifact_review]
   body: |
-    Chat citations, RAG context cards, indexed citation search, saved notes and workspace source references reuse the same reference controls. **The saved quoted passage stays unchanged**, even after correction or reprocessing. The status beneath it is checked against the open project in a background task.
+    Quotes in chat, search results and workspace cards show where they come from. The quote stays as you saved it, even if the source is processed again.
 
-    - **Unreviewed, verified, corrected or rejected** describe the current artifact assessment; they do not prove the quoted claim is true. Rejected artifacts remain inspectable as historical evidence.
-    - **Changed since saved** means the artifact revision differs. A current passage that no longer contains the saved quote is labelled separately.
-    - **Confirmed replacement** follows an explicitly confirmed migration. Inspect opens the replacement while the saved quote remains visible.
-    - **Stale or superseded** means the recorded processing output needs attention. Unresolved correspondence, missing artifacts, invalid alias chains and removed sources prevent automatic jumping; resolve these in Intelligence → Review issues or Processing.
-    - **Legacy quote** has no artifact ID. Existing legacy navigation may search text or open a page. Such navigation does not establish an exact recorded anchor.
+    - {ui:Jump to source} opens the passage.
+    - {ui:Inspect artifact} shows its details and lets you review it.
+    - {ui:Add linked note…} saves the passage with a note of your own.
 
-    **Jump to source** uses the shared anchor resolver and reports the precision actually achieved. Page/time/character labels describe recorded coordinates; they are not an exactness guarantee. The source title is backed by source identity; hover for the stored path when titles are identical. **Inspect artifact** opens the shared resizable inspector. Ordinary corrections cannot rewrite source quotes or model identity. Unsaved inspector changes must be saved or discarded before another reference replaces them.
+    ## The line under the quote
 
-    The method line names the recorded producer and actual model, or explicitly says no model was used. Older artifacts with no producer information are labelled as legacy rather than guessing a model. User notes remain commentary separate from source quotes.
-
-    Citation search uses indexed citation-bearing passages and ranking scores, not a separate PDF extractor. A relevance score is not a probability. If there are no indexed results, check Citations in Intelligence → Processing. Closing/switching projects disables old reference actions.
-
-    Plugins can contribute typed review fields with descriptions and owned help topics through PapyrusAPI; the same question-mark buttons and F1 targets explain those fields. Plugin unload removes their field schema and generated help, while stored artifact content is retained.
-
-    ## Loading references as you browse
-
-    In large projects, saved highlight overlays may take longer to appear the first time while the project prepares them in the background. Your source files are not being changed.
-
-    Saved quotes are shown immediately. Their live status, source and method load when the card enters the visible part of a scrolling view. Jump, Inspect and linked-note controls become available after that check. Returning to a recently viewed card can reuse its checked details. Changes to artifacts or sources invalidate those details; hidden cards check again when shown. A pending refresh cannot use an earlier assessment to start an action. Inspect checks the current full artifact before allowing edits. Closing a project clears its live reference details and disables its actions while retaining the historical quote.
-
-    ## Save commentary
-
-    Use Add linked note on eligible source references, or Save linked note on chat/related results. The shared editor saves commentary and a project highlight using a verified source span; it does not modify the source file. See Saving and editing linked project notes for revision guards, original model identity, editing and deletion.
+    - **Unreviewed, Verified, Corrected** or **Rejected:** what you decided about it.
+    - **Changed since this reference was saved:** the result was edited or processed again.
+    - **Current text differs from the saved quote:** compare the two before you use it.
+    - **Confirmed replacement:** you matched it to a newer result, which is what Jump opens.
+    - **Stale:** process the source again.
+    - **Source removed:** the quote is still readable, but cannot be opened.
 
 - id: core.intelligence.notes
-  title: Saving and editing linked project notes
-  summary: Keep source quotations, your commentary and assistant model lineage separate, with verified source spans.
+  title: Notes linked to a passage
+  summary: Save a passage with your own note, and edit or delete it later.
   category: Finding and Connecting Evidence
   subcategory: Evidence
   level: advanced
-  keywords: [linked note, highlight, save, commentary, model lineage, project note, adopt, legacy annotation, text selection, image pixels, OCR block, UTF-16]
-  related_topics: [core.intelligence.references, core.intelligence.artifacts, core.intelligence.field.model_name]
+  keywords: [linked note, highlight, save, commentary, project note, adopt, pdf annotation, selection]
+  related_topics: [core.annotations.highlights, core.notes.overview, core.intelligence.references]
   body: |
-    Use **Save linked note…** on a chat citation or related result, or **Add linked note…** on an indexed search/RAG/workspace source reference. The same resizable, modeless editor is used everywhere. It previews the saved quote, current artifact status and recorded source span. If a confirmed migration leads to different text, it also displays the current passage being linked.
+    ## Save one
 
-    Write or edit your note, then **Save linked note**. The application validates the project, artifact revision and source file again. If they changed, it refuses the save and keeps your draft: choose **Reload source preview**, inspect the new passage and save again. An unprocessed legacy quote without an artifact ID, unresolved correspondence, rejected/stale artifact, missing file or unverified location must be processed/repaired before saving. Notes and generated interpretations cannot be copied into source-quote artifacts.
+    1. Press {ui:Save linked note…} on a chat citation, or {ui:Add linked note…} on a search result.
+    2. Check the passage and write your note.
+    3. Press {ui:Save linked note}.
 
-    ## Where the note lives
+    The note appears in {ui:Notes List} and the passage is highlighted in the source. The source file itself is not changed.
 
-    The note and highlight live in this project. **The original PDF/media/source file is not changed.** A PDF highlight is drawn from the verified recorded geometry when the page is shown; it is not found again by text search. Media notes retain segment-level start/end times, including fractional seconds; word timing is not invented. Project notes are visible in Notes alongside existing physical PDF annotations, and their canonical annotation/note artifacts are available through Intelligence.
+    If the source changed while the window was open, press {ui:Reload source preview}, check the passage and save again. Your text is kept.
 
-    The original quotation is immutable in ordinary editing. Your commentary is a separate editable note artifact. **Edit saved note…**, or **Edit note…** in Notes, opens the common artifact inspector. Saving or undoing an edit updates the displayed note body too. Notes color controls affect the project overlay; Delete retires that note/highlight from active retrieval. Source quotes and producer identity are not rewritten. These project highlights are not automatically embedded in an exported PDF; portable project/packs and explicit PDF annotation export still need separate support.
+    ## Edit or delete
 
-    ## Who wrote the commentary
+    In {ui:Notes List}, use {ui:Edit note…}, the color dots or the delete button. Workspace cards made from the note keep their own text and color.
 
-    Unchanged assistant text records its originating trace/model when that model is unambiguous. The currently selected model is never substituted. If the originating model is absent or ambiguous, model identity is **unknown / model not recorded**, not “no model used.” If you rewrite an assistant suggestion before saving, your note is attributed to you and the original suggestion/model lineage is retained separately. Ordinary later edits retain original producer provenance and record a human revision in history.
+    ## Highlights already in a PDF
 
-    ## Closing or switching projects
+    The Notes List shows highlights that are stored in the PDF file, but you cannot edit them there. {ui:Adopt as project note…} makes a copy that you can edit. The original stays in the PDF.
 
-    Before a save starts, closing the editor cancels its readers. Once a confirmed atomic save has started, closing the editor does not undo it; it finishes against that project, and late results cannot populate the next project. Repeated delivery of the same save request does not create duplicates. A failed save cannot leave a half-written highlight without its artifacts. Inspect saved notes in Notes to confirm an accepted save after closing the editor.
+    ## Who wrote it
 
-    Press F1 here for this guide. Source-reference controls have their own guide explaining navigation precision and migration. Linked notes preserve the saved span: if the file changes, repair the original source artifact and save a replacement linked note. Ordinary coordinate repair does not rewrite a linked note’s saved anchor.
-
-    ## Notes from a manual selection
-
-    Selecting PDF words, transcript text, reflowable text or an image OCR block opens the same resizable project-note editor. Nothing is saved until you confirm. The editor checks the selected source and location again before saving. PDF highlights use consecutive selected source words and preserve the selected color. Transcript selections keep their selected segments even when playback is elsewhere, exclude displayed timestamp labels, and preserve fractional times. Transcript timing is segment-level: it does not establish exact spoken-word timing or guarantee transcription accuracy.
-
-    A manual selection does not pretend to have an earlier artifact ID. Saving creates its own annotation and commentary artifacts and records the selection method, source hash, geometry or segment window. A transcript's producing model is retained as input provenance; selecting or commenting on it is a human action, so that annotation correctly says no model produced the selection. If the file or transcript changes while the editor is open, save is refused until you review the updated selection.
-
-    ## Managing a linked note from the workspace
-
-    The workspace's source-highlight deletion action opens Manage linked project note for project-owned linked notes. Inspect the original quote and saved commentary, use Edit note to open the shared inspector, change the highlight color or explicitly delete the project note. Reload after another edit before retrying a stale action. Deletion retires the project note and removes its overlay. Workspace cards keep their own text and can be removed separately. Workspace-only text/color changes do not overwrite reviewed canonical commentary. Importing an analysis graph no longer creates physical annotations in source PDFs.
-
-    ## Text and image selections
-
-    Text selections preserve the exact extracted block and raw character range. Literal markup, emoji and repeated text keep their own occurrence; the source search bar is not used to find a replacement. Image selections use the recorded OCR block's pixel rectangle. This covers the OCR block, not individual words or proof that OCR is correct. The selected quote is read only and scrollable; your separate commentary is editable.
-
-    The viewer reads already extracted blocks in a worker. If extraction predates source fingerprints or the file has changed, open Intelligence → Processing, explicitly rerun Parsed blocks/source extraction, then reopen the source. Merely opening a note will not download/run an OCR model. Source Jump opens the recorded text/image viewer, including when book mode was selected. If those recorded blocks no longer exist, the location cannot be silently replaced by similar text.
-
-    ## Adopting an existing PDF annotation
-
-    In Notes, **Adopt as project note…** previews an on-disk PDF text highlight and its existing commentary in the shared editor. Confirm Save linked note to create a project copy; no write occurs when merely browsing or previewing. Its original physical annotation remains in the PDF, so both observations can appear in Notes. Refresh Notes after saving physical annotations in the source viewer: unsaved physical annotations are not read from another thread's mutable PDF handle.
-
-    The preview checks page/object identity, annotation content/geometry and source bytes again at save. If something changes, refresh Notes and review a fresh preview. Re-adoption preserves an existing project copy and its later edits: use Edit saved note to change that copy. Old `AINote` titles do not establish model authorship; unchanged imported commentary says original authorship is unrecorded. Editing that commentary during adoption records your new commentary while retaining the original input separately. Nontext or disconnected highlights that cannot be verified require selecting a new passage.
-
-    Physical annotation edits elsewhere, source-file export, book-view selections, other-format acceptance and full history/Notes virtualization remain separate work. New unguarded PDF, raw rendered-offset/image-locator and filename/quote-search save requests are rejected; plugins should use prepare_reference_note/save_reference_note, or prepare_selection_note/save_selection_note with the returned project/token guards.
-
-
-    ## Browse every note
-
-    Choose Current Document or Entire Project and browse Previous/Next pages. Notes loads only while visible. Use Refresh notes after changing an on-disk file. The tag selector suggests a bounded list; type any exact tag name and press Enter to filter by other tags. A page can contain no matches while Next still leads to more sources. Missing or unreadable physical PDFs appear as diagnostics without hiding project notes. The selected bubble previews long quotes/commentary; open the shared inspector or source to read the full saved content.
-
-    ## Existing source annotations
-
-    Legacy physical annotation edit, recolor and delete controls are read-only. Adopt a supported physical PDF highlight as a project note, or select its passage again. This keeps the original PDF unchanged and records unknown legacy authorship honestly. A legacy AINote title does not establish which model or person wrote it.
-
-    ## Independent workspace copies
-
-    Workspace cards keep their saved commentary and color when the canonical note changes or is deleted. Manage source note / refresh workspace copy opens the project-note manager with the current canvas copy alongside it. The explicit replacement action changes that one card only, with undo. If the note or card changed since preview, close and review again. Managing multiple selected notes uses Previous selected note / Next selected note in one window; deletion still requires reviewing an individual note.
+    A note saved from a chat answer is marked as written by the model. If you rewrite it before saving, it counts as yours.
 
 - id: core.workspace.overview
   title: 'The workspace: a board for your argument'
@@ -535,85 +436,83 @@
   feature_id: dock.workspace
   tutorial_ids: [core.walkthrough.connect_evidence, core.walkthrough.argument_map]
   body: |
-    Open {icon:board} {ui:Workspace} from the toolbar.
+    Open {icon:board} {ui:Workspace} from the toolbar. Point at a button to see its name.
 
-    - **Add a card:** {ui:Node}, then choose its type: claim, question, quote and so on.
-    - **Add from elsewhere:** drag highlights, use {ui:Add to Workspace} on a source, or {ui:Inbox} for notes and found names.
+    - **Add a card:** {ui:New card}, then choose its type: claim, question, open gap and so on.
+    - **Add from elsewhere:** use {ui:Add to Workspace} on a highlight or note, or {ui:Inbox} for notes and found names. You can also drop image files on the board.
     - **Connect two cards:** {ui:Connect}, then drag from one to the other and choose the relation.
-    - **Move around:** scroll to zoom, drag with the middle mouse button (or Alt and the left button) to move the board. {ui:Center} brings the cards back into view.
-    - **Undo:** Ctrl+Z.
+    - **Zoom:** hold **Ctrl** and scroll.
+    - **Move the board:** drag an empty part of it. {ui:Fit board} brings all cards into view.
+    - **Undo:** **Ctrl+Z**.
 
-    A project can have several boards. {ui:Board} makes a new one; the list beside it switches between them.
+    A project can have several boards. {ui:New board} makes one; the list beside it switches between them.
 
     ## When the board gets full
 
-    - Filter by source or tag. Filtered cards are hidden, not deleted.
-    - {ui:Clean} moves cards apart that lie on each other.
-    - {ui:Health} lists claims without sources and other weak spots.
+    - {ui:More tools} shows filters for sources and tags. Filtered cards are hidden, not deleted.
+    - {ui:Tidy} moves cards apart that lie on each other.
+    - {ui:Board health} lists claims without sources and other weak spots.
 
-    {ui:Export} saves the board as a picture.
+    {ui:Export image} saves the board as a picture.
 
 - id: core.workspace.research_checks
   title: Finding evidence and weak spots
-  summary: Focus on one argument, check the board for weak spots, export a section outline, and spot superseded or stale results.
+  summary: Search for evidence, look at one argument at a time, and see what is still missing.
   category: Finding and Connecting Evidence
   subcategory: Workspace
   level: beginner
-  keywords: [argument tree, argument focus, board health, weak claims, outline, essay, citations, superseded, stale, dataset cutoff, to-do, gap]
+  keywords: [argument tree, argument focus, board health, weak claims, outline, essay, citations, superseded, stale, to-do, gap]
   synonyms: [find evidence, weak spots, unsupported]
   related_topics: [core.workspace.argument_map, core.workspace.nodes_edges]
   capabilities: [evidence.find]
   feature_id: dock.workspace
   tutorial_ids: [core.walkthrough.argument_map]
   body: |
-    These tools read the counts the cards already show. They are deterministic and need no AI.
-
-    ## Show Argument Tree
-
-    Right-click a claim, question or section → **{icon:tree} Show Argument Tree**. Every card whose evidence reaches it stays; the rest of the board fades. Clicking a **For**, **Against**, **Critiques** or **Sources** badge does the same for just the cards counted in that badge, plus the counterarguments they came through. Press **Esc** on the board, or right-click → **{icon:box} Show Whole Board**, to see everything again. Focus only changes what is faded: it never edits the board or adds an undo step.
-
-    ## Board Health
-
-    **{icon:health} Health** on the toolbar lists the weak spots on this board:
-
-    - claims with **no source** or **only one source**;
-    - **critiques with no rebuttal**;
-    - **violated assumptions** and the claims that rest on them;
-    - **questions under 50% answered**;
-    - **open gaps**;
-    - **quotes connected to nothing**.
-
-    Select a row and press **Focus** to fade the rest of the board to the cards involved, or **{icon:todo} Create to-do** to add it under *Evidence to find* in the To-do dock with steps to fix it. The window stays open while you work; **Refresh** checks again. (This is separate from the AI **Find Weakpoints** tool.)
+    None of these tools needs a chat model.
 
     ## Find Evidence
 
-    Right-click a **claim** or **question** → **{icon:search} Find Evidence…**, or select one and press **{icon:search}** on the toolbar. The card's text is searched across the whole project index (keyword, entity and semantic matches), and the best passages are reranked by the small **Reranker** model when it is installed in AI Setup (otherwise by word overlap). Nothing is generated and nothing is judged: the list is ranked by relevance, not agreement, so read each passage.
+    1. Right-click a claim or question → {ui:Find Evidence…}
+    2. Read each passage. {ui:Jump to Source} shows it in context.
+    3. Add it with {ui:Supports}, {ui:Contradicts} or {ui:Answers}, or with {ui:Add} for no connection.
 
-    Each result shows its source and page and offers **{icon:location} Jump to Source**, plus **{icon:add} Supports** / **{icon:add} Contradicts** (for a claim) or **{icon:add} Answers** (for a question), and **{icon:add} Add** with no connection. Added passages become Quote cards in a column beside the card, as one undo step; passages already on the board are marked.
+    Passages are sorted by relevance, not by agreement. An embedding model finds more of them, and the small **Reranker** model improves the order.
 
-    ## Toolbar buttons
+    ## Board Health
 
-    Workspace tools show only their emoji so they all fit; hover a button (or tab to it) to see its name. The tooltip explains what it does.
+    {ui:Board health} lists weak spots:
 
-    ## Open gaps → To-do
+    - claims with no source, or only one
+    - critiques without a rebuttal
+    - violated assumptions, and the claims that rest on them
+    - questions that are less than half answered
+    - open gaps
+    - quotes connected to nothing
 
-    Right-click an open gap → **{icon:todo} Create To-do for This Gap**. The to-do gets steps for the gap's kind; for missing data, for example: find the data, add it as a Data, Chart or Benchmark card, mark the gap resolved.
+    Select a row, then use {ui:Focus} to see the cards involved or {ui:Create to-do} to keep it for later.
 
-    ## Section outlines
+    ## Look at one argument
 
-    Right-click a section:
+    Right-click a claim, question or section → {ui:Show Argument Tree}. Everything that does not lead to it fades. **Esc** shows the whole board again.
 
-    - **{icon:clipboard} Copy Outline with Citations** copies Markdown: the section's claims in the order of their Synthesizes connections, each with its two strongest pieces of supporting evidence and an in-text citation (your citation style), plus how much evidence is against it.
-    - **{icon:note} Send Outline to Essay Writer** saves the same outline as a new essay called *Outline: …* and opens it if the Essay Writer is showing. The essay you had open is saved first.
+    Clicking a badge on a card does the same for the cards it counts.
 
-    ## Superseded and stale results
+    ## Make an outline
 
-    - A card that another card **Supersedes** is dimmed and shows *Superseded by …*. It is left out of every count.
-    - A **Benchmark** connected to another Benchmark whose **data cut-off** is newer shows a **Stale** chip naming the newer one. Cut-offs are read as years, year-month or full dates (2023, 2023-04, 2023-04-30).
+    Right-click a section card:
+
+    - {ui:Copy Outline with Citations} copies its claims in order, each with its two strongest pieces of evidence.
+    - {ui:Send Outline to Essay Writer} makes a new essay from it.
+
+    ## Gaps and outdated results
+
+    - Right-click an open gap → {ui:Create To-do for This Gap}.
+    - A card that another card **Supersedes** is dimmed and no longer counted.
+    - A benchmark is marked **Stale** when it is connected to one with newer data.
 
 - id: core.workspace.argument_map
   title: What cards, connections and badges mean
-  summary: What each card and connection type means, and how For, Against, Critiques, Sources and Confidence are counted.
+  summary: The types of cards and connections, and how For, Against, Sources and Confidence are counted.
   category: Finding and Connecting Evidence
   subcategory: Workspace
   level: beginner
@@ -623,132 +522,102 @@
   feature_id: dock.workspace
   tutorial_ids: [core.walkthrough.argument_map]
   body: |
-    Cards and connections on the board have meanings, and the badges on a card are counted from them. Everything is worked out on your computer from what is on the board; nothing is sent to an AI.
-
-    ## Card types
+    ## Cards
 
     | Card | Use it for |
     |---|---|
-    | **Quote** | Words from a source, with its document and page. Shows a source chip; **Make claim from quote** turns it into a claim that it supports. |
-    | **Claim** | Something you argue. Its **role** can be thesis, claim, counterargument, warrant or limitation; *Counterargument* and *Reasoning* in Add node are claims with that role. |
-    | **Question** | Something to answer. Shows how far it is answered. |
-    | **Assumption** | A condition a claim depends on (population, time, place, method, definition). Marked unverified, supported or violated. |
-    | **Benchmark** | One measured result: metric, value, baseline, data cut-off. Shows a headline such as *87.2 % vs 81.0 (+6.2)*. |
-    | **Section** | A part of your paper. Claims connected to it with **Synthesizes** make its outline. |
-    | **Open gap** | Something missing: evidence, data, a check, or conflicting sources. |
-    | **Chart** | An image, e.g. a PNG of a results graph, with its source. **Convert to Benchmark** fills in a Benchmark card. |
+    | **Quote** | Words from a source, with document and page |
+    | **Claim** | Something you argue. *Counterargument* and *Reasoning* are claims with that role |
+    | **Question** | Something to answer. Shows how far it is answered |
+    | **Assumption** | A condition a claim depends on: unverified, supported or violated |
+    | **Benchmark** | One measured result, with its baseline and the date of the data |
+    | **Section** | A part of your paper |
+    | **Open gap** | Something missing: evidence, data, a check |
+    | **Chart** | An image of a graph, with its source |
+
+    To turn a quote into a claim, choose {ui:Create a claim from this quote, linked to it by Supports} in the card's More menu.
 
     ## Connections
 
-    Connections point from the thing that gives evidence to the thing it is about.
+    A connection points from the evidence to what it is about.
 
-    - **Supports** and **Contradicts** carry evidence For and Against. *Refutes* is now Contradicts with the mode "refutes".
-    - **Critiques** questions how a claim was reached (method, sample bias, scope, stale data, framing). It is counted as its own badge and lowers confidence by its severity (low, medium, high), but it is not counted as Against.
-    - **Rebuts / Steelmans**: a rebuttal of a counterargument weakens what that counterargument takes away.
-    - **Answers** and **Follow-up** fill in a question. A follow-up marked "must be answered first" caps the parent's progress.
-    - **Scopes** links an assumption to the claim that depends on it; **Blocks** links a gap to what it holds up.
-    - **Supersedes**: the newer card replaces the older one, which is then left out of every count and dimmed.
+    - **Supports** and **Contradicts** count For and Against.
+    - **Critiques** questions how a claim was reached: its method, sample, scope or data. It lowers confidence but does not count as Against.
+    - **Rebuts** answers a counterargument and weakens it.
+    - **Answers** and **Follow-up** belong to questions.
+    - **Scopes** links an assumption to the claim that depends on it.
+    - **Blocks** links a gap to what it holds up.
+    - **Supersedes** replaces an older card.
     - **Synthesizes** puts a claim into a section, in the order you set.
 
-    ## How the badges are counted
+    ## Badges
 
-    - **For / Against** count every card whose evidence reaches the claim. Evidence for a counterargument counts **Against** the claim it contradicts, and the badge's tooltip says "via" that counterargument. Nothing flows backwards: a claim's support never counts for its counterargument.
-    - Each card counts once, by its strongest path.
-    - **Sources** counts different documents, not quotes: seven quotes from five papers give Sources 5.
-    - **Confidence** is shown as Weak, Moderate or Strong with a small bar; hover for the exact number.
-    - Hover a badge for a table of sources and the "via" paths. **Click a badge** to show only the cards behind it (see *Research checks*).
-    - Preview quotes from **Expand Mentions** are not counted until you keep them.
+    - **For / Against** count every card whose evidence reaches the claim, also through other cards. Evidence for a counterargument counts against the claim.
+    - **Sources** counts documents, not quotes. Seven quotes from five papers make 5.
+    - **1 source · not corroborated** means that all support comes from one document.
+    - **Confidence** is Weak, Moderate or Strong. A single good study can be Strong and still not be corroborated.
+    - **Suggested: Settled** needs support from at least two documents. Papyrus never changes the status you set.
+
+    Hover over a badge to see what it counts. Click it to show only those cards.
 
 - id: core.workspace.nodes_edges
   title: Editing cards and connections
-  summary: Create, edit, connect, and delete nodes and edges in the Workspace canvas.
+  summary: Create, connect, select, copy and delete cards on the board.
   category: Finding and Connecting Evidence
   subcategory: Workspace
-  level: advanced
-  keywords: [connect, connect tool, create node, drag to connect, edges, edit node, graph editing, nodes, relationship, smart connect]
+  level: beginner
+  keywords: [connect, connect tool, create node, drag to connect, edges, edit node, card, relationship, select, copy, delete, shortcuts]
   related_topics: [core.workspace.overview, core.workspace.ai_tools, core.workspace.argument_map, core.workspace.research_checks]
   feature_id: dock.workspace
   tutorial_ids: [core.walkthrough.connect_evidence]
   body: |
-    ## Editing a node
+    ## Cards
 
-    1. Double-click any node to open the **Node Editor**.
-    2. Change the **title**, **description**, **type**, or **tags**.
-    3. Click **Save**.
+    - **Edit:** use {ui:Edit} on the card.
+    - **Move:** drag it.
+    - **More:** right-click a card for its tags, color, source, evidence and to-dos.
+    - **Hide its evidence:** {ui:Hide} on a claim hides the cards connected to it. {ui:Show} brings them back.
 
-    ## Moving nodes
+    ## Connect two cards
 
-    Click and drag any node to reposition it on the canvas. Hold **Shift** to snap to a grid.
+    - **Connect tool:** press {ui:Connect} (**Ctrl+Shift+C**) and drag from one card to the other. Press **Esc** when you are done.
+    - **Right-click:** select the first card, right-click the second → {ui:Connect to Selected Node}.
+    - **Alt+drag** from the edge of a card.
 
-    ## Selecting multiple nodes
+    Then choose the type. The menu lists only types that fit the two cards.
 
-    - Click an empty area and drag to draw a selection box.
-    - Hold **Ctrl** and click to add/remove individual nodes from the selection.
-    - **Ctrl+A** to select everything.
+    Next, a window asks for strength, confidence and a description. Turn it off with {ui:Open connection details when I make a connection} in Settings → {ui:Workspace}.
 
-    ## Copying and pasting
+    To change a connection, right-click it → {ui:Edit Connection…} Double-click it to see its details.
 
-    - Select nodes and press **Ctrl+C** to copy.
-    - Press **Ctrl+V** to paste. Edges between the copied nodes are preserved.
+    ## Keys
 
-    ## Drawing an edge
-
-    Three ways, all ending in the same **Smart connect** menu, which lists only the connection types that fit the two kinds of card, best first (a quote to a claim offers Supports, Contradicts, Critiques; anything to a question offers Answers):
-
-    - **Select, then right-click:** select the first card, right-click the second → **Connect to Selected Node**.
-    - **Connect tool:** press **{icon:link} Connect** on the toolbar (**Ctrl+Shift+C**), then drag from one card to another. A live arrow follows the mouse and snaps to the card under it; let go to choose the type. While the tool is on, cards don't move and the board doesn't pan, so a drag always means "connect". **Esc** cancels a drag; Esc again turns the tool off.
-    - **Alt+drag from a card's edge** makes a single connection without turning the tool on. Alt+drag anywhere else still pans.
-
-    Releasing on empty canvas, or pressing Esc, leaves nothing behind: no edge and no undo step. Each connection made is one undo step. After you pick the type, the connection's details window opens so you can set strength, confidence and a description; turn this off in **Settings → {icon:folder_open} Workspace**.
-
-    ## Editing an edge
-
-    Right-click an edge → **{icon:edit} Edit Connection…** to change its type, strength, confidence, description or direction in one place. Your label, colour and any extra fields are kept.
-
-    ## Deleting nodes and edges
-
-    - Select nodes and press **Delete** or **Backspace**.
-    - Right-click a node or edge → **Delete**.
-
-    ## Node types and colours
-
-    Each analysis template defines its own node types, each with a unique colour. The legend appears in the Workspace toolbar. Common types:
-
-    | Type | Typical colour |
+    | Keys | What they do |
     |---|---|
-    | entity.claim | Orange |
-    | entity.quote | Teal |
-    | entity.finding | Green |
-    | entity.method | Blue |
-    | entity.person | Purple |
-    | entity.org | Red |
-
-    ## Collapsing and expanding nodes
-
-    For a cleaner canvas, click a node's collapse button ({icon:expanded}) to hide its body text and shrink it to a chip. Click again ({icon:collapsed}) to expand.
-
-    ## Outlines
-
-    Right-click a **Section** → **{icon:clipboard} Copy Outline with Citations** for an outline built from its connections (no AI). **{icon:ai} → Draft Outline** asks the local language model for a draft from the selected cards (see *Generative AI tools in the Workspace*).
+    | **Shift+click** | Add a card to the selection |
+    | **Shift+drag** on the board | Select several cards |
+    | **Ctrl+N** | New card |
+    | **Ctrl+C**, **Ctrl+X**, **Ctrl+V** | Copy, cut, paste. Connections between the cards are kept |
+    | **Delete** | Delete the selected cards |
+    | **Ctrl+Z**, **Ctrl+Y** | Undo, redo |
+    | **Ctrl+D** | Tidy |
+    | **Ctrl+W** | Clear the filters |
+    | **Ctrl** + scroll | Zoom |
 
 - id: core.intelligence.inbox
   title: The workspace inbox
-  summary: Page project notes, canonical entities and legacy discovery observations.
+  summary: Put notes and found names on the board, several at a time.
   category: Finding and Connecting Evidence
   subcategory: Workspace
-  level: advanced
-  keywords: [timeline, events, Boolean, AND, OR, NOT, word window, proximity, personal exclusions, saved filters]
-  related_topics: [core.intelligence.notes, core.intelligence.browsing, core.intelligence.references]
+  level: beginner
+  keywords: [inbox, add to workspace, notes, names, entities, board, cards]
+  related_topics: [core.workspace.overview, core.notes.overview, core.intelligence.browsing]
   feature_id: core.intelligence.inbox
   body: |
-    Open Workspace → Inbox. Choose project notes/read-only source observations, canonical intelligence entities or explicitly saved legacy discovery entities. Each worker request returns at most 25 records; Previous/Next covers the collection, including empty selective pages with continuation. Current canvas IDs are excluded. Opening/restoring a workspace never starts a source scan; explicit Inbox browsing reads only bounded PDF annotation pages off the GUI thread.
+    1. In the {ui:Workspace}, open {ui:Inbox}.
+    2. Choose your notes, or the names Papyrus found. Names can be searched, sorted and filtered.
+    3. Select what you want and press {ui:Add selected}. {ui:Add all remaining} adds everything in the list.
 
-    ## Independent copies
+    Things that are already on this board are not listed.
 
-    Select one or more rows on the current page, inspect their quotation/commentary, then Add selected. The worker rechecks project/revisions and physical-observation fingerprints; changing the project or workspace refuses stale application. Copies preserve the existing note or legacy entity import behavior. Editing a canvas copy does not silently change canonical notes/entities or source files. Use Notes/Artifact Inspector for guarded canonical edits; the original PDF annotation remains read only and can be explicitly adopted through Notes.
-
-    Canonical entities keep their artifact reference; old saved discoveries keep their original ontology type and properties. Source-less canonical entity references remain entities, not fabricated source quotations. Empty results may mean all matching records are already on this canvas. Refresh restarts after changes. Native desktop and very large workspace/import timing remain release checks.
-
-    ## Stored legacy snapshots
-
-    A separate collection preserves DB-only legacy note records that no longer have a physical annotation. These are explicitly unverified stored snapshots and may differ from the current source. Importing one copies its saved quotation/commentary; it does not assert that the original annotation still exists or change the source file.
+    Each card is a copy. Changing or deleting it does not change your note or the source.

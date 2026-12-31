@@ -9,6 +9,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QApplication, QMainWindow
 
 from core.engine.default_blueprints import DefaultBlueprints
+from core.models.intelligence_models import RetrievalPlan
 from core.prompt_manager import PromptManager
 from gui.docks.unified_research.tabs.search_tab import (
     DEFAULT_QUERY_COUNT, MAX_QUERY_COUNT, MIN_QUERY_COUNT, SearchTab, extract_search_term_items,
@@ -117,3 +118,106 @@ def test_search_tab_slider_renders_many_cards_and_respects_ai_state(app):
     assert not tab.btn_generate.isEnabled()
     assert tab.manual_search.isEnabled()
     win.close()
+
+
+class _Retrieval:
+    """The shared search service, with a fixed answer."""
+    cross_encoder = None
+
+    def __init__(self, signal="embedding"):
+        self.signal, self.asked = signal, []
+        self.project_manager = SimpleNamespace(list_sources=lambda: [])
+        self.db = SimpleNamespace(_conn=None)
+
+    def build_plan(self, query, **_options):
+        self.asked.append(query)
+        return RetrievalPlan(query=query)
+
+    def retrieve(self, _plan):
+        from core.models.intelligence_models import RetrievalResult
+        return [RetrievalResult("a1", "sentence", source_id="s1", source_title="Soil moisture", locator={"page": 3},
+                                exact_text="Dry soil limits how much a tree can cool the air around it.",
+                                score_breakdown={self.signal: 1.0})]
+
+
+def _source_search(facts, retrieval):
+    tab, ctx, _bus = _make_search_tab()
+    ctx.hybrid_retrieval_service = retrieval
+    ctx.capability_service = capability_service(facts)
+    tab.deleteLater()
+    return SearchTab(ctx), ctx
+
+
+def _press_rag(tab, text):
+    from PySide6.QtTest import QTest
+    tab.manual_search.input_field.setText(text)
+    next(b for b in tab.manual_search.action_buttons if b.text() == "RAG Search").click()
+    for _ in range(200):
+        QTest.qWait(10)
+        if not tab.passage_runner.busy:
+            break
+    QTest.qWait(10)
+
+
+def test_rag_search_lists_passages_and_keeps_the_search_cards(app):
+    retrieval = _Retrieval()
+    tab, _ctx = _source_search(setups.EMBEDDINGS_ONLY, retrieval)
+    tab.show()
+    tab.render_search_terms([{"term": "trees AND soil"}])
+    for _ in range(2):                                       # a second search replaces the first one's passages
+        _press_rag(tab, "Trees cool less when the soil is dry")
+    assert retrieval.asked == ["Trees cool less when the soil is dry"] * 2
+    assert len(tab.passage_cards) == 1 and tab.results_layout.count() == 3
+    assert tab.results_layout.itemAt(0).widget() is tab.passage_cards[0]
+    assert tab.passage_cards[0].reference_widget.reference.artifact_id == "a1"
+    assert tab.status_lbl.text().startswith("1 passage from 1 source.")
+    _press_rag(tab, " ")
+    assert not tab.passage_cards and "Type a sentence" in tab.status_lbl.text() and len(retrieval.asked) == 2
+    tab._on_destroyed()
+    tab.close()
+
+
+def test_rag_search_says_when_only_words_matched(app):
+    tab, _ctx = _source_search(setups.EMBEDDINGS_ONLY, _Retrieval("keyword"))
+    _press_rag(tab, "Trees cool less")
+    assert "nothing was matched by meaning" in tab.status_lbl.text()
+    tab._on_destroyed()
+
+
+def test_rag_search_names_the_program_and_model_it_needs(app):
+    tab, ctx = _source_search(setups.NONE, _Retrieval())
+    tab.show()
+    buttons = {b.text(): b for b in tab.manual_search.action_buttons}
+    assert not buttons["RAG Search"].isEnabled() and buttons["JSTOR"].isEnabled()
+    said = tab.source_gate.notice.text.text()
+    assert tab.source_gate.notice.isVisible() and "Ollama" in said and "Nomic Embed Text" in said
+    install(ctx.capability_service, setups.EMBEDDINGS_ONLY)
+    assert buttons["RAG Search"].isEnabled() and not tab.source_gate.notice.isVisible()
+    tab._on_destroyed()
+    tab.close()
+
+
+def test_similar_passages_window_takes_what_the_search_returns(app):
+    from gui.components.dialogs.tag_relatives_dialog import AIResultsDialog
+    from PySide6.QtWidgets import QLabel
+    found = [{"doc_name": "Soil.pdf", "source_locator": {"page": 3}, "text": "Dry soil."},
+             {"doc_name": "Talk.mp4", "source_locator": {"start": 12.0}, "text": "Dry soil."}]
+    dialog, empty = AIResultsDialog("Similar", found, None), AIResultsDialog("Similar", [], None)
+    texts = [label.text() for label in dialog.findChildren(QLabel)]
+    assert any("(Page 4)" in text for text in texts) and any("Talk.mp4" in text and "Page" not in text for text in texts)
+    assert "No passages found." in [label.text() for label in empty.findChildren(QLabel)]
+
+
+def test_results_are_brought_into_view_in_a_low_panel(app):
+    from PySide6.QtTest import QTest
+    from gui.utils.window_fit import FitScrollArea
+    tab, _ctx = _source_search(setups.EMBEDDINGS_ONLY, _Retrieval())
+    panel = FitScrollArea(tab)
+    panel.resize(420, 300)
+    panel.show()
+    _press_rag(tab, "Trees cool less when the soil is dry")
+    QTest.qWait(150)
+    top = tab.passage_cards[0].mapTo(panel.viewport(), tab.passage_cards[0].rect().topLeft()).y()
+    assert 0 <= top < 100
+    tab._on_destroyed()
+    panel.close()

@@ -99,3 +99,20 @@ def test_save_keeps_cursor_alive_during_iteration(tmp_path):
     assert cursor.fetchall() == [(i,) for i in range(1, 100)]
     assert connection.execute('SELECT count(*) FROM sample').fetchone()[0] == 100
     connection.close()
+
+
+def test_a_reference_link_carries_its_doi_and_a_group_starts_with_the_first_number(links):
+    db, marker, target = links.db, links.db.get_artifact('marker'), links.db.get_artifact('note')
+    for number, doi in (('95', '10.1000/last'), ('93', ''), ('94', None)):
+        db.upsert_artifact(ArtifactRecord(
+            artifact_id='entry' + number, source_id='s', source_path=target['source_path'], source_type='pdf',
+            artifact_type='citation_entry', exact_text=target['exact_text'], locator=target['locator'],
+            metadata={'reference_number': number, 'doi': doi}))
+    db.upsert_artifact(ArtifactRecord(
+        artifact_id='cite', source_id='s', source_path=marker['source_path'], source_type='pdf',
+        artifact_type='in_text_citation', exact_text='1', locator=marker['locator'], metadata={}))
+    for number in ('95', '93', '94'):
+        links.artifacts.link_artifacts('cite', 'entry' + number, 'cites', created_by='citation_matcher')
+    found = [row for row in links.page_links('s', [0]) if row['kind'] == 'citation']
+    assert [(row['label'], row['doi']) for row in found] == [
+        ('Reference 93', ''), ('Reference 94', ''), ('Reference 95', '10.1000/last')]

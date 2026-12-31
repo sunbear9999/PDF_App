@@ -19,7 +19,7 @@ VALUE_TYPES = frozenset({"DATE", "TIME", "QUANTITY", "MONEY", "PERCENT", "CARDIN
 # names, and hidden from name lists unless the user picks them.
 MEASURE_TYPES = VALUE_TYPES | frozenset({"METRIC"})
 
-TYPE_LABELS = {"PERSON": "Person", "ORG": "Organisation", "LOCATION": "Place", "NORP": "Group", "LAW": "Law",
+TYPE_LABELS = {"PERSON": "Person", "ORG": "Organization", "LOCATION": "Place", "NORP": "Group", "LAW": "Law",
                "WORK": "Work", "EVENT": "Event", "PRODUCT": "Product", "LANGUAGE": "Language", "CONCEPT": "Concept",
                "DATE": "Date", "METHOD": "Method", "DATASET": "Dataset", "FAC": "Facility", "METRIC": "Measure",
                "MONEY": "Money", "QUANTITY": "Quantity", "TITLE": "Title / role", "UNKNOWN": "Untyped name"}

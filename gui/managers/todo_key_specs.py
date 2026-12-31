@@ -67,7 +67,7 @@ _SPECS = (
     ("essay.todo", "Add Essay Passage to To-do", "writing",
      "Add the selected passage (or the whole essay) to the To-do list under Writing.", ""),
     ("citations.cited_todo", "Cited Works to To-do", "citations",
-     "Add the works the analysed source cites to the To-do list under Sources to find.", ""),
+     "Add the works the analyzed source cites to the To-do list under Sources to find.", ""),
     ("ocr.required.later", "Run OCR Later (To-do)", "ocr",
      "Put Run OCR on the To-do list under Housekeeping; it is ticked once the text layer is readable.", ""),
 )

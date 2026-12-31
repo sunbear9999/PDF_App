@@ -124,7 +124,7 @@ def _no_text_blocked(source: dict) -> ProducerBlocked:
             reason="needs_ocr_engine", details={"path": source.get("path") or "", **engine},
         )
     return ProducerBlocked(
-        "No readable text was extracted from this source, so there is nothing to analyse.",
+        "No readable text was extracted from this source, so there is nothing to analyze.",
         reason="no_text", details={"path": source.get("path") or ""},
     )
 
@@ -202,14 +202,10 @@ class EmbeddingProducer:
                 "Waiting for an embedding model: local AI is disabled or no "
                 "embedding service is available."
             )
-        embedded = int(self._embeddings.embed_source(
-            context.source_id, cancel_check=context.cancel_check) or 0)
+        report = self._embeddings.index_source(context.source_id, cancel_check=context.cancel_check)
         context.raise_if_cancelled()
-        if embedded <= 0:
-            raise RuntimeError(
-                "Embedding did not complete all eligible canonical artifacts. Check that parsing is "
-                "complete and an embedding model/vector collection is available."
-            )
+        if not report.complete:
+            raise RuntimeError(report.problem() or "Embedding did not index every passage.")
         return ProducerResult(
-            identity=self.identity(context), diagnostics={"embedded": embedded},
+            identity=self.identity(context), diagnostics={"embedded": report.eligible, "in_parts": report.in_parts},
         )

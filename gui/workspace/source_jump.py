@@ -10,10 +10,7 @@ double-click on a chart card that has no data attached.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QTimer
 from gui.icons import with_icon
-
-PAGE_JUMP_DELAY_MS = 75   # let the viewer load the document before turning the page
 
 
 def source_location(node):
@@ -63,12 +60,13 @@ def open_location(ctx, location):
     from core.events.domains.document_events import DocumentIntent, DocumentPayload
     path, page = location["path"], location.get("page")
     timestamp = location.get("timestamp")
+    if timestamp is None and page is not None:
+        ctx.bus.document_action_requested.emit(DocumentIntent.JUMP_TO_LOCATION, DocumentPayload(
+            path=path, source_id=location.get("source_id"), page_num=int(page)))
+        return
     ctx.bus.document_action_requested.emit(DocumentIntent.OPEN, DocumentPayload(
         path=path, source_id=location.get("source_id"),
         timestamp=float(timestamp) if timestamp is not None else None))
-    viewer = getattr(ctx, "viewer", None)
-    if timestamp is None and page is not None and viewer is not None and hasattr(viewer, "jump_to_page"):
-        QTimer.singleShot(PAGE_JUMP_DELAY_MS, lambda: viewer.jump_to_page(int(page)))
 
 
 def add_menu_items(menu, view, node):

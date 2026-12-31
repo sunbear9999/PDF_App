@@ -61,7 +61,7 @@ class AboutDialog(QDialog):
         summary.setWordWrap(True)
         layout.addWidget(summary)
         tabs = QTabWidget(self)
-        tabs.addTab(_reader(_bundled_text("LICENSE"), "Licence", self), "Licence")
+        tabs.addTab(_reader(_bundled_text("LICENSE"), "License", self), "License")
         tabs.addTab(_reader(_bundled_text("THIRD_PARTY_NOTICES.txt"), "Third-party notices", self), "Third-party notices")
         tabs.addTab(_reader(_data_sources(app_context), "Data sources", self), "Data sources")
         layout.addWidget(tabs, 1)

@@ -55,7 +55,7 @@ def _co_occurrence(metadata, first, second) -> str:
 def _affiliation(metadata, first, second) -> str:
     cue = (metadata.get("reason") or {}).get("cue_text")
     lead = f"The word “{cue}” joins" if cue else "A word such as “of”, “at” or “from” joins"
-    text = (f"{lead} the person {first} and the organisation {second} in the sentence below, so the person may "
+    text = (f"{lead} the person {first} and the organization {second} in the sentence below, so the person may "
             "belong to or work for it. Confirm if the sentence says so.")
     return text if metadata.get("reason") else text + NOT_RECORDED
 

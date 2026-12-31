@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from core.engine.steps.base_step import BaseStep
 from core.plugins.plugin_step_protocol import StepContext
+from core.registries import local_features
 
 
 class PythonScriptStep(BaseStep):
@@ -25,33 +26,13 @@ class PythonScriptStep(BaseStep):
             return self.build_result("")
 
         # Build the local scope — workflow_api is the only bridge to the runner.
-        # analysis_api and bias_api are included for backward compat with existing scripts.
         local_scope: dict = {
             "state": dict(context.state),   # read-only snapshot
             "result": None,
             "workflow_api": context.api,
         }
 
-        # backward-compat shims still import from runner environment
-        try:
-            from core.engine.bias_evaluator import BiasEvaluator
-            local_scope["bias_api"] = BiasEvaluator(
-                context.llm_manager,
-                context.project_manager,
-                context.prompt_manager,
-            )
-        except Exception:
-            local_scope["bias_api"] = None
-
-        try:
-            from core.engine.analysis_runtime import AnalysisRuntime
-            local_scope["analysis_api"] = AnalysisRuntime(
-                context.project_manager,
-                context.prompt_manager,
-                context.ontology_registry,
-            )
-        except Exception:
-            local_scope["analysis_api"] = None
+        local_scope.update(local_features.call("script_scope", context, default={}))
 
         try:
             exec(script, {}, local_scope)  # noqa: S102

@@ -144,3 +144,9 @@ def test_bus_intents_are_queued_not_run_on_the_caller(tmp_path, monkeypatch, int
     service, _ = _service(tmp_path, monkeypatch, [4])
     service._on_intent(MemoryIntent[intent_name], MemoryPayload())
     assert service._commands.get_nowait() == command
+
+
+def test_no_model_is_loaded_before_the_user_asks_for_one(tmp_path, monkeypatch):
+    provider = _Provider(size=GB)
+    service, _llm = _service(tmp_path, monkeypatch, [7.0], provider)
+    assert service.request_preload("gemma4:e2b") is False and provider.preloaded == []

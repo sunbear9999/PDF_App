@@ -8,6 +8,7 @@ from core.models.analysis_relations import (
     canonical_relation, normalize_analysis_relation,
     analysis_relation_properties, analysis_relation_state,
 )
+import shiboken6
 from PySide6.QtWidgets import (QGraphicsView, QGraphicsScene, QMessageBox,
                              QInputDialog, QFrame, QLabel, QVBoxLayout,
                              QHBoxLayout, QComboBox, QPushButton, QDialog,
@@ -472,7 +473,7 @@ class WorkspaceView(QGraphicsView):
         self.bus.pdf_removed.connect(self._handle_document_event)
         self.bus.project_loaded.connect(self._handle_project_event)
         self.bus.workspace_changed.connect(self._handle_workspace_event)
-        QTimer.singleShot(0, self._sync_workspace)
+        QTimer.singleShot(0, self, self._sync_workspace)
         self.workspace_actions = build_default_workspace_action_registry()
         self.bus.workspace_action_requested.connect(self.handle_incoming_intent)
         self.bus.ontology_action_requested.connect(self._handle_ontology_event)
@@ -805,7 +806,7 @@ class WorkspaceView(QGraphicsView):
         if valid and not valid():
             self._active_graph_import = None
             self._rendering_workspace = False
-            QTimer.singleShot(0, self._start_next_graph_import)
+            QTimer.singleShot(0, self, self._start_next_graph_import)
             return
         target_workspace = self._active_graph_import.get("workspace_id")
         try:
@@ -820,11 +821,11 @@ class WorkspaceView(QGraphicsView):
                 self._active_graph_import, target_workspace
             )
             self._active_graph_import = None
-            QTimer.singleShot(0, self._start_next_graph_import)
+            QTimer.singleShot(0, self, self._start_next_graph_import)
             return
         self.save_state_for_undo()
         self._rendering_workspace = True
-        QTimer.singleShot(0, self._continue_graph_import)
+        QTimer.singleShot(0, self, self._continue_graph_import)
 
     def _persist_graph_to_inactive_workspace(self, job, workspace_id):
         """Bulk-persist a chosen inactive board without rendering it."""
@@ -938,7 +939,7 @@ class WorkspaceView(QGraphicsView):
         if valid and not valid():
             self._active_graph_import = None
             self._rendering_workspace = False
-            QTimer.singleShot(0, self._start_next_graph_import)
+            QTimer.singleShot(0, self, self._start_next_graph_import)
             return
         entities = job["entities"]
         relations = job["relations"]
@@ -952,7 +953,7 @@ class WorkspaceView(QGraphicsView):
                 ent = entities[i]
                 self._import_graph_entity(ent, i, n, job, id_map)
             if job["entity_index"] < len(entities):
-                QTimer.singleShot(0, self._continue_graph_import)
+                QTimer.singleShot(0, self, self._continue_graph_import)
                 return
 
             relation_stop = min(len(relations), job["relation_index"] + 16)
@@ -961,7 +962,7 @@ class WorkspaceView(QGraphicsView):
                 job["relation_index"] += 1
                 self._import_graph_relation(rel, id_map, job.get("registered_types", False))
             if job["relation_index"] < len(relations):
-                QTimer.singleShot(0, self._continue_graph_import)
+                QTimer.singleShot(0, self, self._continue_graph_import)
                 return
         except Exception as exc:
             print(f"[Workspace] Incremental graph import failed: {exc}")
@@ -1099,7 +1100,7 @@ class WorkspaceView(QGraphicsView):
         self._mark_workspace_dirty(autosave=True)
         self._similarity_signature = None
         self._active_graph_import = None
-        QTimer.singleShot(0, self._start_next_graph_import)
+        QTimer.singleShot(0, self, self._start_next_graph_import)
 
     def _manage_tags_for_node_ids(self, node_ids):
         node_ids = [node_id for node_id in node_ids or [] if node_id in self.nodes]
@@ -1405,7 +1406,7 @@ class WorkspaceView(QGraphicsView):
                     factory=lambda: ArtifactReferenceDialog(self._ctx, reference.to_dict(), self))
             return
         self.save_workspace_state()
-        QTimer.singleShot(0, lambda: self.workspace_annotation_service.jump_to_node_source(node))
+        QTimer.singleShot(0, self, lambda: shiboken6.isValid(node) and self.workspace_annotation_service.jump_to_node_source(node))
 
     def _show_source_refs_menu(self, node):
         """Find all project-wide mentions of this node's entity text, then show a jump menu.
@@ -1440,12 +1441,14 @@ class WorkspaceView(QGraphicsView):
         def _on_done(name, etype, references, _w=worker, _node=node, _nid=node.node_id):
             self._pending_refs_workers = [w for w in getattr(self, "_pending_refs_workers", []) if w is not _w]
             QApplication.restoreOverrideCursor()
+            if not shiboken6.isValid(self):
+                return
             # Update the badge with the live occurrence count so "?" becomes a real number
             total_occs = sum(
                 len(r.get("occurrences") or r.get("contexts", []))
                 for r in references
             )
-            if hasattr(_node, "entity_properties"):
+            if shiboken6.isValid(_node) and hasattr(_node, "entity_properties"):
                 _node.entity_properties["_live_source_count"] = total_occs
                 _node.update()
             self._show_refs_result_dialog(name, _nid, references)
@@ -2388,7 +2391,7 @@ class WorkspaceView(QGraphicsView):
         if hasattr(edge, 'deleteLater'): edge.deleteLater()
         else:
             from PySide6.QtCore import QTimer
-            QTimer.singleShot(0, lambda: edge.setParentItem(None))
+            QTimer.singleShot(0, self, lambda: shiboken6.isValid(edge) and edge.setParentItem(None))
         self._mark_workspace_dirty(autosave=True)
         self._emit_edge_deleted(getattr(edge, "edge_id", ""))
         self._refresh_graph_annotations()
@@ -2677,7 +2680,7 @@ class WorkspaceView(QGraphicsView):
         node.setSelected(True)
         node.is_hovered = True
         node.refresh_layout()
-        QTimer.singleShot(0, node.trigger_edit)
+        QTimer.singleShot(0, self, lambda: shiboken6.isValid(node) and node.trigger_edit())
         self._queue_background_embedding(node)
         return node
 

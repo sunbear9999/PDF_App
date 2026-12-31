@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uuid
 
+import shiboken6
 from PySide6.QtCore import QPointF, QTimer
 from PySide6.QtWidgets import QMessageBox
 
@@ -182,5 +183,5 @@ def make_claim_from_quote(view, node):
     view.scene_obj.clearSelection()
     claim.setSelected(True)
     claim.refresh_layout()
-    QTimer.singleShot(0, claim.trigger_edit)
+    QTimer.singleShot(0, view, lambda: shiboken6.isValid(claim) and claim.trigger_edit())
     return claim

@@ -1,0 +1,245 @@
+{
+  "format": 1,
+  "id": "papyrus-example",
+  "version": "1",
+  "title": "Cooling cities: trees, roofs and heat",
+  "summary": "Six research papers on what cools cities, with one claim begun and the rest left for you.",
+  "project_file": "Example_Project.pdfproj",
+  "documents": [
+    {
+      "file": "sources/Brousse 2024 - Cool roofs in London.pdf",
+      "sha256": "b0bf1421d8071a667b12aeac6e3eea1dc8cc811b6cee4d9f04dfa25ceded5399",
+      "bytes": 2090852
+    },
+    {
+      "file": "sources/Gobatti 2025 - Soil moisture and urban tree cooling.pdf",
+      "sha256": "b8b1032c9731d913f4466d8cf83fabb391f24171ec2775674118e0eb7540164c",
+      "bytes": 9395668
+    },
+    {
+      "file": "sources/Hoffman 2020 - Historical housing policies and urban heat.pdf",
+      "sha256": "ba3533495cbb926ec5b7b8a1b5b872ca70ca03597b1da7ed9101a9bbc3a1e218",
+      "bytes": 1936494
+    },
+    {
+      "file": "sources/Li 2024 - Cooling efficacy of trees across cities.pdf",
+      "sha256": "f987cbd94e166401628c9f88e8069aaaabc2169818862460b02457e0e990da49",
+      "bytes": 3879191
+    },
+    {
+      "file": "sources/McDonald 2021 - Tree cover, heat and income in US cities.pdf",
+      "sha256": "dd30a36e213a64a997d2363848f189ce3eb135713f22d1853e14be01c429d0c5",
+      "bytes": 2393054
+    },
+    {
+      "file": "sources/Schwaab 2021 - Urban trees in European cities.pdf",
+      "sha256": "cfd32c4ee5d966f4be248c37d9c0258f81ebc9b2afe8f420f261a7ebd0656a7d",
+      "bytes": 1883585
+    }
+  ],
+  "embedding": {
+    "model": "nomic-embed-text",
+    "digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+    "document_prefix": "search_document: ",
+    "query_prefix": "search_query: ",
+    "lowercase": true,
+    "split_version": "1",
+    "dimensions": 768,
+    "vectors": 3997,
+    "distances": {
+      "pdf_workspace": "l2",
+      "papyrus_entities": "cosine"
+    },
+    "made_by": "chromadb 1.5.9",
+    "searches": [
+      {
+        "collection": "pdf_workspace",
+        "id": "artifact:0014bf32-fdc7-5339-90a0-9c9a6e69de1d",
+        "distances": [
+          0.0,
+          0.3746,
+          0.4068,
+          0.4104,
+          0.4169
+        ]
+      },
+      {
+        "collection": "pdf_workspace",
+        "id": "artifact:1583a7a5-a93b-5545-9711-1cbf3cac9963",
+        "distances": [
+          0.0,
+          0.0,
+          0.1261,
+          0.15,
+          0.1538
+        ]
+      },
+      {
+        "collection": "pdf_workspace",
+        "id": "artifact:2afd860c-3721-537a-a061-34dbfb7acd86",
+        "distances": [
+          0.0,
+          0.0,
+          0.4747,
+          0.5069,
+          0.5601
+        ]
+      },
+      {
+        "collection": "pdf_workspace",
+        "id": "artifact:40906309-dc9d-5a5a-875a-baef9d3217e3",
+        "distances": [
+          0.0,
+          0.0,
+          0.2857,
+          0.2857,
+          0.3462
+        ]
+      },
+      {
+        "collection": "pdf_workspace",
+        "id": "artifact:5537d389-c070-5961-973e-4f4255acf8d0",
+        "distances": [
+          0.0,
+          0.0,
+          0.2325,
+          0.3516,
+          0.3579
+        ]
+      },
+      {
+        "collection": "pdf_workspace",
+        "id": "artifact:6c1e44a5-2b8d-50f7-8d12-4f75b512241c",
+        "distances": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "collection": "pdf_workspace",
+        "id": "artifact:81968944-da96-5fde-867f-f1d5a42707f8",
+        "distances": [
+          0.0,
+          0.0,
+          0.24,
+          0.2405,
+          0.2483
+        ]
+      },
+      {
+        "collection": "pdf_workspace",
+        "id": "artifact:980a5486-344d-594e-8e8d-56cdf3bcd0d6",
+        "distances": [
+          0.0,
+          0.0,
+          0.367,
+          0.3994,
+          0.4014
+        ]
+      },
+      {
+        "collection": "pdf_workspace",
+        "id": "artifact:ab59a6d0-a6d8-519d-aae8-58a6cb09f946",
+        "distances": [
+          0.0,
+          0.0,
+          0.3272,
+          0.3551,
+          0.3659
+        ]
+      },
+      {
+        "collection": "pdf_workspace",
+        "id": "artifact:c0cbf584-f81e-5815-ae17-3ee56229fa3a",
+        "distances": [
+          0.0,
+          0.0,
+          0.3377,
+          0.3377,
+          0.3882
+        ]
+      },
+      {
+        "collection": "pdf_workspace",
+        "id": "artifact:d4991374-fc15-51e8-b007-e02b6a43601c",
+        "distances": [
+          0.0,
+          0.3585,
+          0.3749,
+          0.379,
+          0.3802
+        ]
+      },
+      {
+        "collection": "pdf_workspace",
+        "id": "artifact:ea27e798-9116-501b-a990-b72a52722827",
+        "distances": [
+          0.0,
+          0.3292,
+          0.3532,
+          0.3931,
+          0.3931
+        ]
+      }
+    ]
+  },
+  "stages": {
+    "abbreviations": [
+      "1.0"
+    ],
+    "citations": [
+      "3.5"
+    ],
+    "claims": [
+      "5.5"
+    ],
+    "cross_references": [
+      "1.0"
+    ],
+    "dates": [
+      "1.8"
+    ],
+    "embeddings": [
+      "2.1"
+    ],
+    "entities": [
+      "5.1"
+    ],
+    "entity_embeddings": [
+      "1.0"
+    ],
+    "entity_linking": [
+      "1.1"
+    ],
+    "full_text_index": [
+      "1.0"
+    ],
+    "locallaws_legal_analysis": [
+      "1.0"
+    ],
+    "parsed_blocks": [
+      "3.7"
+    ],
+    "sections": [
+      "4.5"
+    ],
+    "source_registered": [
+      "1.0"
+    ],
+    "tables": [
+      "1.2"
+    ]
+  },
+  "database_version": 7,
+  "made_with": {
+    "papyrus": "0.9.0",
+    "date": "2026-12-28"
+  },
+  "archive": {
+    "sha256": "32adaf0bf77b8a8ba40b24c3e5e521ac4462c65c3ffc03df6cb426f2e700d1fb",
+    "bytes": 51658724
+  }
+}

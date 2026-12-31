@@ -2,6 +2,7 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QTableWidget, QTableWidgetItem, QAbstractItemView
+from gui.components.intelligence_view_builders import state_text
 
 
 class ProcessingStageTable(QTableWidget):
@@ -37,7 +38,7 @@ class ProcessingStageTable(QTableWidget):
             choice.setData(Qt.ItemDataRole.UserRole, row["stage"])
             choice.setToolTip(row.get("reason") or "Choose this stage for the source's saved plan.")
             self.setItem(position, 0, choice)
-            for column, text in enumerate((row["label"], row["status"].replace("_", " "),
+            for column, text in enumerate((row["label"], state_text(row["status"]),
                                            "needs setup" if needs_setup else row.get("readiness", "").replace("_", " ")), 1):
                 item = QTableWidgetItem(text)
                 if needs_setup:

@@ -70,7 +70,7 @@ class ClaimNodeUIDelegate(NodeUIDelegate):
     def get_context_menu_actions(self, node) -> List[UIActionSpec]:
         return [
             UIActionSpec("entity.toggle_children", "Toggle Evidence", "Collapse or expand evidence connected to this claim", "expanded"),
-            UIActionSpec("entity.generate_counterargument", "Generate Counter-Argument", "Run the counter-argument blueprint for this claim", "!"),
+            UIActionSpec("entity.generate_counterargument", "Generate Counter-Argument", "Look for an argument against this claim", "!"),
         ]
 
     def related_nodes_for_collapse(self, node, view) -> Iterable[str]:

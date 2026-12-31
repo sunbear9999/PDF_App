@@ -111,7 +111,7 @@ class ChatHistoryRenderer:
 
     def scroll_to_bottom(self):
         if hasattr(self.tab, "scroll_area"):
-            QTimer.singleShot(50, self._scroll_if_alive)
+            QTimer.singleShot(50, self.tab, self._scroll_if_alive)
 
     def _scroll_if_alive(self):
         try:

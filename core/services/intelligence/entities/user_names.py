@@ -46,7 +46,7 @@ def clean_name(text: str) -> str:
 def name_problem(name: str, entity_type: str) -> str:
     """Why ``name`` cannot be declared as ``entity_type`` (empty when it can)."""
     if entity_type not in DECLARABLE_TYPES:
-        return "Choose a name type (person, organisation, place, …)."
+        return "Choose a name type (person, organization, place, …)."
     if sum(c.isalpha() for c in name) < MIN_LETTERS:
         return "A name needs at least two letters."
     if len(name) > MAX_NAME_CHARS:

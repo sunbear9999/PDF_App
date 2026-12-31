@@ -90,7 +90,7 @@ def test_cancellation_kills_mux_and_preserves_destination(tmp_path, monkeypatch)
     process.poll.return_value = None
     monkeypatch.setattr(exports, "find_program", lambda *_: "ffmpeg")
     monkeypatch.setattr(exports.subprocess, "popen", lambda *a, **k: process)
-    with pytest.raises(RuntimeError, match="cancelled"):
+    with pytest.raises(RuntimeError, match="canceled"):
         exports.export_transcript(source, SEGMENTS, target, "media",
                                   cancel_check=lambda: process.wait.call_count > 0)
     process.kill.assert_called_once()

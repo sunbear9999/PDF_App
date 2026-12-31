@@ -12,6 +12,7 @@ from core.registries.embedding_profile_registry import (
 from core.services.intelligence.artifact_embedding_service import ArtifactEmbeddingService
 from core.services.intelligence.embedding_identity import embedding_input_hash, embedding_text
 from core.services.intelligence import vector_similarity as vs
+from tests.services.intelligence.vector_fakes import FakeCollection
 
 
 class _Project:
@@ -59,13 +60,12 @@ def test_bibliography_entries_are_embedded_by_title_with_document_prefix():
         storage_ref_id="c1", exact_text="Smith, J. 2019. Ranked choice voting and turnout. Journal 4: 1-20.",
         metadata={"title": "Ranked choice voting and turnout"}))
     lm = MagicMock(ai_enabled=True, embedding_model="nomic-embed-text")
-    lm.collection.get.return_value = {"ids": []}
+    lm.collection = FakeCollection()
     lm.get_batch_embeddings.side_effect = lambda texts: [[1.0, 0.0] for _ in texts]
     service = ArtifactEmbeddingService(project_manager=pm, llm_manager=lm)
     assert service.embed_source("s1") == 1
     assert lm.get_batch_embeddings.call_args[0][0] == ["search_document: ranked choice voting and turnout"]
-    upsert = lm.collection.upsert.call_args.kwargs
-    assert upsert["documents"] == ["Ranked choice voting and turnout"]
+    assert lm.collection.rows["c1"]["document"] == "Ranked choice voting and turnout"
     assert embedding_text(pm.db_intelligence.get_artifact("c1")) == "Ranked choice voting and turnout"
 
 

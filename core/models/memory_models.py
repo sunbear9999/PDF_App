@@ -124,7 +124,7 @@ class MemorySettings:
     reserve_percent: int = 15
     idle_minutes_chat: int = 10
     idle_minutes_embed: int = 3
-    preload_policy: str = PreloadPolicy.WHEN_MEMORY_ALLOWS.value
+    preload_policy: str = PreloadPolicy.NEVER.value      # a model is loaded when the user first needs it
     max_workers: int = 0                 # 0 = automatic
     pause_background_on_critical: bool = True
     unload_models_on_exit: bool = True

@@ -29,7 +29,7 @@ class PluginTaskContext:
 
     def raise_if_cancelled(self) -> None:
         if self.is_cancelled:
-            raise RuntimeError("Task cancelled.")
+            raise RuntimeError("Task canceled.")
 
     def publish(self, value: Any) -> None:
         """Publish one small incremental result to the main thread."""

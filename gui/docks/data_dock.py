@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, Iterable, List, Tuple
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QThread, Signal, QSize, QTimer
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QThread, Signal, QSize
 from PySide6.QtGui import QColor, QKeySequence, QPen
 from PySide6.QtWidgets import (
     QApplication,
@@ -1053,14 +1053,8 @@ class DataDockView(BaseDock, UnifiedThemedMixin):
             )
             return
         bbox = provenance.get("source_cell_bbox") or ((provenance.get("bounding_box_coordinates") or [None])[0])
-        if path and getattr(self.app_context.viewer, "pdf_path", None) != path:
-            self.bus.document_action_requested.emit(DocumentIntent.OPEN, DocumentPayload(path=path))
-            QTimer.singleShot(300, lambda: self.bus.document_action_requested.emit(
-                DocumentIntent.JUMP_TO_LOCATION, DocumentPayload(page_num=page, rects=[bbox] if bbox else None)))
-        else:
-            self.bus.document_action_requested.emit(
-                DocumentIntent.JUMP_TO_LOCATION, DocumentPayload(page_num=page, rects=[bbox] if bbox else None),
-            )
+        self.bus.document_action_requested.emit(DocumentIntent.JUMP_TO_LOCATION, DocumentPayload(
+            path=path, page_num=page, rects=[bbox] if bbox else None))
 
     def _report_cell_navigation(self, message):
         self.bus.status_message_requested.emit(message, 2500)
@@ -1571,26 +1565,13 @@ class DataDockView(BaseDock, UnifiedThemedMixin):
         if not state or state.provenance is None or state.provenance.page_number is None:
             return
         prov = state.provenance
-        viewer = getattr(self.app_context, "viewer", None)
-        source_path = prov.source_path or prov.pdf_path
-        if viewer and source_path and getattr(viewer, "pdf_path", None) != source_path:
-            self.bus.document_action_requested.emit(
-                DocumentIntent.OPEN,
-                DocumentPayload(path=source_path, source_id=prov.source_id, source_type=prov.source_type or "pdf"),
-            )
-            QTimer.singleShot(300, lambda p=prov: self._emit_source_jump(p))
-        else:
-            self._emit_source_jump(prov)
+        bbox = prov.bounding_box_coordinates[0] if prov.bounding_box_coordinates else None
+        self.bus.document_action_requested.emit(DocumentIntent.JUMP_TO_LOCATION, DocumentPayload(
+            path=prov.source_path or prov.pdf_path, source_id=prov.source_id, page_num=prov.page_number,
+            rects=[bbox] if bbox else None))
         self.bus.data_dock_state_changed.emit(
             DataDockEvent.PROVENANCE_JUMP_REQUESTED,
             DataDockEventPayload(dataset_id=state.dataset_id),
-        )
-
-    def _emit_source_jump(self, prov):
-        bbox = prov.bounding_box_coordinates[0] if prov.bounding_box_coordinates else None
-        self.bus.document_action_requested.emit(
-            DocumentIntent.JUMP_TO_LOCATION,
-            DocumentPayload(page_num=prov.page_number, rects=[bbox] if bbox else None),
         )
 
     def _refresh_chart_fields(self, state: DataGridState | None):

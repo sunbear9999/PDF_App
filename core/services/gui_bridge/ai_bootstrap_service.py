@@ -20,7 +20,7 @@ class AIBootstrapService(QObject):
         super().__init__(main_window)
         self.main_window = main_window
         # Automatically wait 1.5s after boot before warming up the AI
-        QTimer.singleShot(1500, self._trigger_background_preload)
+        QTimer.singleShot(1500, self, self._trigger_background_preload)
 
     def _trigger_background_preload(self):
         try:

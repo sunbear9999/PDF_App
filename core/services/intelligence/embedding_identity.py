@@ -18,6 +18,17 @@ def embedding_text(row) -> str:
 VECTOR_CURRENT, VECTOR_LEGACY, VECTOR_STALE = "current", "legacy", "stale"
 
 
+def model_spellings(name) -> tuple:
+    """"nomic-embed-text" and "nomic-embed-text:latest" are one model (Ollama's default tag). Projects
+    record either, so stored names are compared through these two helpers and never with ``==``."""
+    base = str(name or "").strip().removesuffix(":latest")
+    return (base, base if not base or ":" in base else f"{base}:latest")
+
+
+def same_model(first, second) -> bool:
+    return model_spellings(first) == model_spellings(second)
+
+
 def embedding_input_hash(model_name, row, *, with_profile: bool = True):
     payload = {"model": str(model_name), "text": embedding_text(row),
                "metadata": row.get("metadata") or {}, "locator": row.get("locator") or {},

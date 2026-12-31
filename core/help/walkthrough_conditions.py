@@ -12,7 +12,8 @@ from core.help.walkthrough_counts import project_count
 
 PROJECT_OPEN = "project.open"
 EXAMPLE_OPEN = "example_project.open"
-CONDITIONS = (PROJECT_OPEN, EXAMPLE_OPEN, "project.has_sources", "project.has_highlights", "project.has_findings")
+TAG_FOLDERS = "explorer.tag_folders_on"       # registered by gui/help/feature_targets.py
+CONDITIONS = (PROJECT_OPEN, EXAMPLE_OPEN, TAG_FOLDERS, "project.has_sources", "project.has_highlights", "project.has_findings")
 _FINDINGS = "SELECT EXISTS (SELECT 1 FROM intelligence_artifacts)"
 CAPABILITY = "capability"           # capability.<capability id>: installed, chosen and ready
 FAMILIES = (CAPABILITY, "dock_open", "window_open", "research_tab", "intel_view")

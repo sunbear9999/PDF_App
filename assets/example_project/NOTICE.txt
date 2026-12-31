@@ -1,0 +1,42 @@
+The example project in Papyrus
+==============================
+
+The example project contains six research papers by other people. Their authors have no connection with Papyrus
+and have not endorsed it. The papers keep their own licenses, listed below. Only the names of
+the PDF files were changed; the highlights are kept in the project, not in the files.
+
+The research question, the notes, the cards and the claims in the project were written for this example. They are
+unfinished on purpose. They are practice material, not scientific advice, and not statements by the papers' authors.
+
+
+1. Haiwei Li, Yongling Zhao, Chenghao Wang, Diana Ürge-Vorsatz, Jan Carmeliet and Ronita Bardhan (2024).
+   Cooling efficacy of trees across cities is determined by background climate, urban morphology, and tree trait.
+   Communications Earth & Environment 5, 754. https://doi.org/10.1038/s43247-024-01908-4
+   License: CC BY 4.0. https://creativecommons.org/licenses/by/4.0/
+
+2. O. Brousse, C. Simpson, A. Zonato, A. Martilli, J. Taylor, M. Davies and C. Heaviside (2024).
+   Cool Roofs Could Be Most Effective at Reducing Outdoor Urban Temperatures in London (United Kingdom) Compared
+   With Other Roof Top and Vegetation Interventions: A Mesoscale Urban Climate Modeling Study.
+   Geophysical Research Letters. https://doi.org/10.1029/2024GL109634
+   License: Creative Commons Attribution License (CC BY 4.0). https://creativecommons.org/licenses/by/4.0/
+
+3. L. Gobatti, P. M. Bach, M. Maurer and J. P. Leitão (2025).
+   Impact of soil moisture content on urban tree evaporative cooling and human thermal comfort.
+   npj Urban Sustainability 5, 26. https://doi.org/10.1038/s42949-025-00220-0
+   License: CC BY 4.0. https://creativecommons.org/licenses/by/4.0/
+
+4. Jeremy S. Hoffman, Vivek Shandas and Nicholas Pendleton (2020).
+   The Effects of Historical Housing Policies on Resident Exposure to Intra-Urban Heat: A Study of 108 US Urban
+   Areas. Climate 8(1), 12. https://doi.org/10.3390/cli8010012
+   License: CC BY 4.0. https://creativecommons.org/licenses/by/4.0/
+
+5. Jonas Schwaab, Ronny Meier, Gianluca Mussetti, Sonia Seneviratne, Christine Bürgi and Edouard L. Davin (2021).
+   The role of urban trees in reducing land surface temperatures in European cities.
+   Nature Communications 12. https://doi.org/10.1038/s41467-021-26768-w
+   License: CC BY 4.0. https://creativecommons.org/licenses/by/4.0/
+
+6. Robert I. McDonald, Tanushree Biswas, Cedilla Sachar, Ian Housman, Timothy M. Boucher, Deborah Balk, David
+   Nowak, Erica Spotswood, Charlotte K. Stanley and Stefan Leyk (2021).
+   The tree cover and temperature disparity in US urbanized areas: Quantifying the association with income across
+   5,723 communities. PLOS ONE. https://doi.org/10.1371/journal.pone.0249715
+   License: CC0 1.0 (public domain dedication). https://creativecommons.org/publicdomain/zero/1.0/

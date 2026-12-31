@@ -7,6 +7,11 @@ def resolve_reference(service, reference):
     return service.resolve_references([reference])[0]
 
 
+def _one_line(text):
+    """Line breaks of the page are not part of what a passage says."""
+    return " ".join(text.split())
+
+
 def project_reference(db, ref, sources):
     result = {"reference": ref.to_dict(), "row": None, "state": "legacy",
               "summary": "Legacy quote — no recorded artifact reference.", "can_jump": False}
@@ -39,7 +44,7 @@ def _projection(ref, row, migrated, result, source):
         notices.append("Confirmed replacement; saved quote retained")
     elif ref.revision is not None and ref.revision != row.get("revision"):
         notices.append("Changed since this reference was saved")
-    if ref.quote and ref.quote not in (row.get("exact_text") or ""):
+    if ref.quote and _one_line(ref.quote) not in _one_line(row.get("exact_text") or ""):
         notices.append("Current text differs from the saved quote")
     if row.get("status") in {"stale", "superseded"}:
         notices.append(row["status"].capitalize())

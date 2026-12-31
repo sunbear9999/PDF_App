@@ -9,6 +9,7 @@ from core.utils.json_utils import (
 from core.utils.state_resolver import StateResolver
 from core.services.knowledge import project_manifest
 from core.events.event_bus import EventBus
+from core.registries import local_features
 import json
 import shiboken6
 
@@ -298,8 +299,7 @@ class BlueprintUIRouter(QObject):
             self._save_manifest_result(target_id, manifest_payload, trace_id)
         
         if runner and runner.blueprint.steps[-1].step_id == step_id:
-            if getattr(runner.blueprint, 'name', '') == "Document Analysis" and self.get_target("analysis_tab"):
-                self._dispatch("analysis_tab", {"type": "status", "text": "Full Document Analysis Complete."})
+            local_features.call("blueprint_finished", self, runner.blueprint)
 
         # ------------------------------------------------------------------
         # Phase A3 dual-path: use pre-built payloads from ExecutionResult when

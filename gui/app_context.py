@@ -10,6 +10,8 @@ import json
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
+from core.registries import local_features
+
 if TYPE_CHECKING:
     from core.papyrus_core import PapyrusCore
     from core.events.event_bus import EventBus
@@ -31,7 +33,6 @@ if TYPE_CHECKING:
     from core.services.workspace.workspace_service import WorkspaceService
     from core.services.workspace.workspace_graph_service import WorkspaceGraphService
     from core.services.ai.workflow_runner_service import WorkflowRunnerService
-    from core.services.ai.research_agent_service import ResearchAgentService
     from core.plugins.extension_registry import PluginExtensionRegistry
     from gui.registry.action_spec import ActionRegistry
     from gui.registry.context_menu_registry import ContextMenuRegistry
@@ -70,7 +71,6 @@ class AppContext:
     workspace_service: "WorkspaceService"
     workspace_graph_service: "WorkspaceGraphService"
     workflow_runner_service: "WorkflowRunnerService"
-    research_agent_service: "ResearchAgentService"
     workspace_annotation_service: Any = None
     workspace_ai_service: Any = None
     data_dock_service: Any = None
@@ -188,8 +188,6 @@ class AppContext:
     context_packing_service: Optional[Any] = field(default=None)
     structured_query_service: Optional[Any] = field(default=None)
     entity_extractor_registry: Optional[Any] = field(default=None)
-    analysis_mode_registry: Optional[Any] = field(default=None)
-    analysis_mode_service: Optional[Any] = field(default=None)
     intelligence_view_registry: Optional[Any] = field(default=None)
     intelligence_review_registry: Optional[Any] = field(default=None)
     deterministic_graph_analysis_service: Optional[Any] = field(default=None)
@@ -225,8 +223,8 @@ class AppContext:
     def build_rag_context_payload(self) -> dict:
         """
         Package the standard RAG context variables that workflow blueprints expect.
-        Consolidates the metadata assembly that was duplicated across BaseTab, ChatTab,
-        and AnalysisTab.
+        Consolidates the metadata assembly that was duplicated across BaseTab and
+        ChatTab.
         """
         if not self.project_manager:
             return {}
@@ -268,7 +266,7 @@ class AppContext:
 
     @classmethod
     def from_core(cls, core: "PapyrusCore") -> "AppContext":
-        return cls(
+        context = cls(
             bus=core.bus,
             project_manager=core.project_manager,
             llm_manager=core.llm_manager,
@@ -286,7 +284,6 @@ class AppContext:
             workspace_service=core.workspace_service,
             workspace_graph_service=core.workspace_graph_service,
             workflow_runner_service=core.workflow_runner_service,
-            research_agent_service=core.research_agent_service,
             data_dock_service=getattr(core, "data_dock_service", None),
             data_provider_registry=getattr(core, "data_provider_registry", None),
             media_asset_service=getattr(core, "media_asset_service", None),
@@ -349,13 +346,13 @@ class AppContext:
             context_packing_service=getattr(core, "context_packing_service", None),
             structured_query_service=getattr(core, "structured_query_service", None),
             entity_extractor_registry=getattr(core, "entity_extractor_registry", None),
-            analysis_mode_registry=getattr(core, "analysis_mode_registry", None),
-            analysis_mode_service=getattr(core, "analysis_mode_service", None),
             intelligence_view_registry=getattr(core, "intelligence_view_registry", None),
             intelligence_review_registry=getattr(core, "intelligence_review_registry", None),
             deterministic_graph_analysis_service=getattr(core, "deterministic_graph_analysis_service", None),
             core=core,
         )
+        local_features.call("app_context", context, core)
+        return context
 
 
 def _workspace_preferences():

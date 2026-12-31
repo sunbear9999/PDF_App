@@ -43,7 +43,7 @@ steps:
 - id: open_elsewhere
   title: On another computer
   text: |
-    Copy the same files there and open the project. If documents are not found, use {ui:Project} → {ui:Locate Missing Files...}: Papyrus recognises them by their contents.
+    Copy the same files there and open the project. If documents are not found, use {ui:Project} → {ui:Locate Missing Files...}: Papyrus recognizes them by their contents.
 
     Installed models do not travel along. Saved results stay readable without them.
   target: toolbar.project_btn

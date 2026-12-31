@@ -6,10 +6,7 @@ Central service for .ppack (Papyrus Pack) import/export operations.
 A .ppack is a ZIP archive with:
   manifest.json
   themes/<name>.json
-  blueprints/<id>.json
   prompts/prompts.json
-  steps/steps.json
-  analysis_templates/templates.json
   shortcuts/shortcuts.json
   layouts/layouts.json
   plugins/<plugin_id>/  (full directory tree)
@@ -22,8 +19,6 @@ are built after PapyrusCore.
 """
 from __future__ import annotations
 
-import copy
-import dataclasses
 import json
 import os
 import shutil
@@ -48,8 +43,8 @@ from core.services.packs.archive_safety import (
     publish_staged_directories,
 )
 from core.plugins.plugin_folders import plugin_folders
+from core.registries import local_features
 from core.services.packs.category_handler import PackCategoryHandler
-from core.services.packs.script_guard import carries_code
 from core.utils import app_paths
 
 if TYPE_CHECKING:
@@ -60,10 +55,6 @@ if TYPE_CHECKING:
     from core.project_manager import ProjectManager
 
 
-_CORE_STEP_PREFIXES = ("core_",)
-_SYSTEM_TEMPLATES_PATH = app_paths.core_resource("analysis_templates.json")
-
-
 def _plugins_dir() -> str:
     """Where imported plugins are installed (never the program folder)."""
     return app_paths.user_plugins_dir()
@@ -71,17 +62,6 @@ def _plugins_dir() -> str:
 
 def _plugin_configs_dir() -> str:
     return app_paths.plugin_configs_dir()
-
-
-def _load_system_template_ids() -> set:
-    try:
-        with open(_SYSTEM_TEMPLATES_PATH, "r", encoding="utf-8") as f:
-            templates = json.load(f)
-        if isinstance(templates, list):
-            return {t.get("id", "") for t in templates if "id" in t}
-    except Exception:
-        pass
-    return set()
 
 
 class PackService(QObject):
@@ -133,10 +113,7 @@ class PackService(QObject):
     def _register_builtin_category_handlers(self) -> None:
         method_names = {
             "themes": ("_collect_themes", "_write_themes", "_preview_themes", "_apply_themes"),
-            "blueprints": ("_collect_blueprints", "_write_blueprints", "_preview_blueprints", "_apply_blueprints"),
             "prompts": ("_collect_prompts", "_write_prompts", "_preview_prompts", "_apply_prompts"),
-            "steps": ("_collect_steps", "_write_steps", "_preview_steps", "_apply_steps"),
-            "analysis_templates": ("_collect_analysis_templates", "_write_analysis_templates", "_preview_analysis_templates", "_apply_analysis_templates"),
             "shortcuts": ("_collect_shortcuts", "_write_shortcuts", "_preview_shortcuts", "_apply_shortcuts"),
             "layouts": ("_collect_layouts", "_write_layouts", "_preview_layouts", "_apply_layouts"),
             "plugins": ("_collect_plugins", "_write_plugins", "_preview_plugins", "_apply_plugins"),
@@ -148,6 +125,7 @@ class PackService(QObject):
                 category,
                 PackCategoryHandler(*(getattr(self, name) for name in names)),
             )
+        local_features.call("pack_handlers", self)
 
     def configure_gui_services(
         self, theme_manager=None, keybinding_registry=None, layout_manager=None
@@ -184,16 +162,12 @@ class PackService(QObject):
         Return ExportDepWarning list for items in selection whose dependencies
         are not included in the selection.
         """
-        from core.services.packs.dependency_analysis import build_export_dep_map, get_export_warnings
-        analysis_templates = self._get_custom_templates()
-        dep_map = build_export_dep_map(
-            selection,
-            self._blueprint_manager,
-            self._step_manager,
-            self._prompt_manager,
-            analysis_templates,
-        )
-        return get_export_warnings(selection, dep_map)
+        from core.services.packs.dependency_analysis import get_export_warnings
+        return get_export_warnings(selection, self._dependencies(selection))
+
+    def _dependencies(self, selection: Dict[str, List[str]]) -> Dict:
+        """What the chosen items need from other items. None of the built-in kinds needs anything."""
+        return local_features.call("pack_dependencies", self, selection, default={})
 
     def analyze_import_deps(
         self,
@@ -205,15 +179,7 @@ class PackService(QObject):
         Return ImportDepWarning list for selected items whose dependencies are
         missing from both the local installation and the pack itself.
         """
-        from core.services.packs.dependency_analysis import get_import_warnings
-        all_ids: Dict[str, set] = {
-            cat: {it.item_id for it in items}
-            for cat, items in pack_categories.items()
-        }
-        return get_import_warnings(
-            pack_categories, selection, self._prompt_manager,
-            self._step_manager, all_ids,
-        )
+        return local_features.call("pack_import_warnings", self, pack_categories, selection, default=[])
 
     def find_import_conflicts(
         self,
@@ -224,9 +190,7 @@ class PackService(QObject):
         from core.services.packs.dependency_analysis import ConflictItem, find_import_conflicts
         found = find_import_conflicts(
             pack_categories, selection,
-            self._prompt_manager, self._step_manager,
-            self._blueprint_manager, self._theme_manager,
-            self._layout_manager,
+            self._prompt_manager, self._theme_manager, self._layout_manager,
         )
         for category, handler in self._category_handlers.items():
             chosen = selection.get(category)
@@ -259,14 +223,7 @@ class PackService(QObject):
                         manifest_categories[cat] = written
 
                 # Build dependency map for written items
-                from core.services.packs.dependency_analysis import build_export_dep_map
-                dep_map = build_export_dep_map(
-                    manifest_categories,
-                    self._blueprint_manager,
-                    self._step_manager,
-                    self._prompt_manager,
-                    self._get_custom_templates(),
-                )
+                dep_map = self._dependencies(manifest_categories)
                 dep_dict = {
                     k: {"prompts": v.prompt_deps, "steps": v.step_deps}
                     for k, v in dep_map.items()
@@ -316,6 +273,10 @@ class PackService(QObject):
             self.operation_failed.emit(f"Preview failed: {exc}")
             return None, {}
 
+    def unavailable_categories(self, manifest: PackManifest) -> List[str]:
+        """Kinds of content in this pack that this version of Papyrus does not have."""
+        return [cat for cat, ids in manifest.categories.items() if ids and cat not in self._category_handlers]
+
     def import_pack(
         self,
         file_path: str,
@@ -361,25 +322,6 @@ class PackService(QObject):
             items.append(PackItem(name, name, "themes", {"colors_preview": preview}))
         return items
 
-    def _collect_blueprints(self) -> List[PackItem]:
-        if not self._blueprint_manager:
-            return []
-        from core.services.packs.dependency_analysis import get_blueprint_deps
-        items = []
-        for key, bp in self._blueprint_manager.blueprints.items():
-            deps = get_blueprint_deps(bp, self._prompt_manager, self._step_manager)
-            items.append(PackItem(
-                key,
-                getattr(bp, "name", key) or key,
-                "blueprints",
-                {
-                    "description": getattr(bp, "description", ""),
-                    "mount_points": getattr(bp, "mount_points", []),
-                    "dep_prompts": deps.prompt_deps,
-                    "dep_steps": deps.step_deps,
-                },
-            ))
-        return items
 
     def _collect_prompts(self) -> List[PackItem]:
         if not self._prompt_manager:
@@ -394,39 +336,6 @@ class PackService(QObject):
             }))
         return items
 
-    def _collect_steps(self) -> List[PackItem]:
-        if not self._step_manager:
-            return []
-        items = []
-        for key, step in self._step_manager.library.items():
-            if any(key.startswith(p) for p in _CORE_STEP_PREFIXES):
-                continue
-            items.append(PackItem(
-                key,
-                getattr(step, "step_id", key) or key,
-                "steps",
-                {"step_type": getattr(step, "step_type", "")},
-            ))
-        return items
-
-    def _collect_analysis_templates(self) -> List[PackItem]:
-        system_ids = _load_system_template_ids()
-        pm = self._project_manager
-        if pm is None:
-            return []
-        db = getattr(pm, "db_docs", None)
-        if db is None:
-            return []
-        try:
-            templates = db.get_analysis_templates()
-        except Exception:
-            return []
-        items = []
-        for t in templates:
-            tid = t.get("id", "")
-            if tid and tid not in system_ids:
-                items.append(PackItem(tid, t.get("title", tid), "analysis_templates", {}))
-        return items
 
     def _collect_shortcuts(self) -> List[PackItem]:
         if not self._keybinding_registry:
@@ -499,19 +408,6 @@ class PackService(QObject):
             written.append(name)
         return written
 
-    def _write_blueprints(self, zf: zipfile.ZipFile, ids: List[str]) -> List[str]:
-        if not self._blueprint_manager:
-            return []
-        written = []
-        for key, bp in self._blueprint_manager.blueprints.items():
-            if ids and key not in ids:
-                continue
-            data = dataclasses.asdict(bp)
-            data["_pack_id"] = key
-            safe = key.replace("/", "_").replace("\\", "_")
-            zf.writestr(f"blueprints/{safe}.json", json.dumps(data, indent=2))
-            written.append(key)
-        return written
 
     def _write_prompts(self, zf: zipfile.ZipFile, ids: List[str]) -> List[str]:
         if not self._prompt_manager:
@@ -526,45 +422,6 @@ class PackService(QObject):
         zf.writestr("prompts/prompts.json", json.dumps(subset, indent=2))
         return list(subset.keys())
 
-    def _write_steps(self, zf: zipfile.ZipFile, ids: List[str]) -> List[str]:
-        if not self._step_manager:
-            return []
-        subset = {
-            k: dataclasses.asdict(v)
-            for k, v in self._step_manager.library.items()
-            if not any(k.startswith(p) for p in _CORE_STEP_PREFIXES)
-            and (not ids or k in ids)
-        }
-        if not subset:
-            return []
-        zf.writestr("steps/steps.json", json.dumps(subset, indent=2))
-        return list(subset.keys())
-
-    def _write_analysis_templates(
-        self, zf: zipfile.ZipFile, ids: List[str]
-    ) -> List[str]:
-        system_ids = _load_system_template_ids()
-        pm = self._project_manager
-        if pm is None:
-            return []
-        db = getattr(pm, "db_docs", None)
-        if db is None:
-            return []
-        try:
-            templates = db.get_analysis_templates()
-        except Exception:
-            return []
-        custom = [
-            t
-            for t in templates
-            if t.get("id") not in system_ids and (not ids or t.get("id") in ids)
-        ]
-        if not custom:
-            return []
-        zf.writestr(
-            "analysis_templates/templates.json", json.dumps(custom, indent=2)
-        )
-        return [t.get("id", "") for t in custom]
 
     def _write_shortcuts(self, zf: zipfile.ZipFile, ids: List[str]) -> List[str]:
         if not self._keybinding_registry:
@@ -675,26 +532,6 @@ class PackService(QObject):
                 pass
         return items
 
-    def _preview_blueprints(self, zf, ids):
-        items = []
-        for info in zf.infolist():
-            if not info.filename.startswith("blueprints/") or not info.filename.endswith(".json"):
-                continue
-            try:
-                data = json.loads(zf.read(info.filename))
-                key = data.get("_pack_id", data.get("name", info.filename))
-                items.append(PackItem(
-                    key,
-                    data.get("name", key),
-                    "blueprints",
-                    {
-                        "description": data.get("description", ""),
-                        "mount_points": data.get("mount_points", []),
-                    },
-                ))
-            except Exception:
-                pass
-        return items
 
     def _preview_prompts(self, zf, ids):
         try:
@@ -707,27 +544,6 @@ class PackService(QObject):
             if not ids or k in ids
         ]
 
-    def _preview_steps(self, zf, ids):
-        try:
-            data = json.loads(zf.read("steps/steps.json"))
-        except Exception:
-            return []
-        return [
-            PackItem(k, k, "steps", {"step_type": v.get("step_type", "")})
-            for k, v in data.items()
-            if not ids or k in ids
-        ]
-
-    def _preview_analysis_templates(self, zf, ids):
-        try:
-            templates = json.loads(zf.read("analysis_templates/templates.json"))
-        except Exception:
-            return []
-        return [
-            PackItem(t.get("id", ""), t.get("title", ""), "analysis_templates", {})
-            for t in templates
-            if not ids or t.get("id") in ids
-        ]
 
     def _preview_shortcuts(self, zf, ids):
         try:
@@ -827,49 +643,6 @@ class PackService(QObject):
                 pass
         return count
 
-    def _apply_blueprints(self, zf, ids, renames=None):
-        renames = renames or {}
-        if not self._blueprint_manager:
-            return 0
-        from core.engine.action_model import AIActionBlueprint
-        count = 0
-        for info in zf.infolist():
-            if not info.filename.startswith("blueprints/") or not info.filename.endswith(".json"):
-                continue
-            try:
-                data = json.loads(zf.read(info.filename))
-                key = data.pop("_pack_id", data.get("name", ""))
-                if not key or (ids and key not in ids):
-                    continue
-                if carries_code(data):
-                    self.left_out.append(data.get("name") or key)
-                    continue
-                new_key = renames.get(key, key)
-                if new_key != key:
-                    data["name"] = new_key
-                bp = AIActionBlueprint.from_dict(data)
-                self._blueprint_manager.blueprints[new_key] = bp
-                count += 1
-            except Exception:
-                pass
-        if count:
-            self._save_blueprints()
-        return count
-
-    def _save_blueprints(self) -> None:
-        if not self._blueprint_manager:
-            return
-        try:
-            out_data = {
-                k: dataclasses.asdict(v)
-                for k, v in self._blueprint_manager.blueprints.items()
-            }
-            with open(self._blueprint_manager.blueprint_file, "w", encoding="utf-8") as f:
-                json.dump(out_data, f, indent=4)
-            if hasattr(self._blueprint_manager, "_register_custom_blueprints"):
-                self._blueprint_manager._register_custom_blueprints()
-        except Exception as exc:
-            self.operation_failed.emit(f"Failed to save blueprints: {exc}")
 
     def _apply_prompts(self, zf, ids, renames=None):
         renames = renames or {}
@@ -888,67 +661,6 @@ class PackService(QObject):
             count += 1
         return count
 
-    def _apply_steps(self, zf, ids, renames=None):
-        renames = renames or {}
-        if not self._step_manager:
-            return 0
-        try:
-            data = json.loads(zf.read("steps/steps.json"))
-        except Exception:
-            return 0
-        from core.engine.action_model import ActionStep
-        count = 0
-        for key, step_data in data.items():
-            if any(key.startswith(p) for p in _CORE_STEP_PREFIXES):
-                continue
-            if ids and key not in ids:
-                continue
-            if carries_code(step_data):
-                self.left_out.append(key)
-                continue
-            new_key = renames.get(key, key)
-            try:
-                self._step_manager.library[new_key] = ActionStep(**step_data)
-                count += 1
-            except Exception:
-                pass
-        if count:
-            self._step_manager.save_library()
-        return count
-
-    def _apply_analysis_templates(self, zf, ids, renames=None):
-        pm = self._project_manager
-        if pm is None:
-            return 0
-        db = getattr(pm, "db_docs", None)
-        if db is None:
-            return 0
-        try:
-            templates = json.loads(zf.read("analysis_templates/templates.json"))
-        except Exception:
-            return 0
-        system_ids = _load_system_template_ids()
-        try:
-            existing = db.get_analysis_templates()
-            existing_ids = {t.get("id") for t in existing}
-        except Exception:
-            existing_ids = set()
-        count = 0
-        for t in templates:
-            tid = t.get("id")
-            if not tid or tid in system_ids:
-                continue
-            if ids and tid not in ids:
-                continue
-            try:
-                all_templates = db.get_analysis_templates()
-                updated = [x for x in all_templates if x.get("id") != tid]
-                updated.append(t)
-                db.save_analysis_templates(updated)
-                count += 1
-            except Exception:
-                pass
-        return count
 
     def _apply_shortcuts(self, zf, ids, renames=None):
         if not self._keybinding_registry:
@@ -1073,20 +785,6 @@ class PackService(QObject):
     # Helpers
     # ─────────────────────────────────────────────────────────────────────
 
-    def _get_custom_templates(self) -> List[dict]:
-        """Return user-custom analysis templates if a project is open, else []."""
-        system_ids = _load_system_template_ids()
-        pm = self._project_manager
-        if pm is None:
-            return []
-        db = getattr(pm, "db_docs", None)
-        if db is None:
-            return []
-        try:
-            all_tmpl = db.get_analysis_templates()
-            return [t for t in all_tmpl if t.get("id") not in system_ids]
-        except Exception:
-            return []
 
     @staticmethod
     def _app_version() -> str:

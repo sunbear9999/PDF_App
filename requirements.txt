@@ -40,14 +40,13 @@ psutil==7.2.2
 requests==2.34.2
 pydantic==2.13.4
 
-# --- Plugins (Local Laws, Zotero) ---
-duckdb==1.5.4
-pyarrow==24.0.0
+# --- Zotero plugin ---
 pyzotero==1.13.1
 
 # --- Build tools ---
 pyinstaller==6.20.0
 pyinstaller-hooks-contrib==2026.5
+duckdb==1.5.4            # release/build_data.py reads the journal data with it; not in the program
 
 # --- Optional, not installed by default ---
 # spacy==3.8.14          # optional language features; the app runs without it

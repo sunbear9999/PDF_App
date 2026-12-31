@@ -1,0 +1,255 @@
+{
+  "model": "nomic-embed-text",
+  "questions": [
+    {
+      "text": "Do trees lower surface temperatures in European cities?",
+      "found": [
+        {
+          "id": "artifact:bcd3aba3-02d7-5ede-8b8a-3e41df80fa02",
+          "distance": 0.1913
+        },
+        {
+          "id": "artifact:6cdbdce7-301d-516e-a12e-6b66452be739",
+          "distance": 0.2226
+        },
+        {
+          "id": "artifact:71f74d3f-5d91-52fa-adb0-61fb00e37717",
+          "distance": 0.2226
+        },
+        {
+          "id": "artifact:09294c34-311c-5161-b8a9-c4cc8435a1b7",
+          "distance": 0.2226
+        },
+        {
+          "id": "artifact:adcd880f-e2b7-5cca-97a8-1a7a6ae5ccd0",
+          "distance": 0.2235
+        }
+      ]
+    },
+    {
+      "text": "How much do cool roofs reduce air temperature?",
+      "found": [
+        {
+          "id": "artifact:8ea9070d-9ce8-5c45-85c7-6eb065c2a758",
+          "distance": 0.2847
+        },
+        {
+          "id": "artifact:42510e3b-b36f-5b9c-9988-f633bd3eb2da",
+          "distance": 0.3245
+        },
+        {
+          "id": "artifact:0c7c429d-8d87-536e-8652-4a03eb3e99f5",
+          "distance": 0.3304
+        },
+        {
+          "id": "artifact:429030d2-00b5-53a1-afe9-870f8c0e2a11",
+          "distance": 0.3381
+        },
+        {
+          "id": "artifact:ff95ea19-c1fd-5068-b09d-baab4c304e06",
+          "distance": 0.3381
+        }
+      ]
+    },
+    {
+      "text": "Does soil moisture change how well trees cool?",
+      "found": [
+        {
+          "id": "artifact:eb496611-1da0-5a40-8f3f-54767c49dddf",
+          "distance": 0.3515
+        },
+        {
+          "id": "artifact:4b27c3a2-444d-59d3-829f-8f867e29d838",
+          "distance": 0.3515
+        },
+        {
+          "id": "artifact:456047f0-443d-5cb5-803e-3c372fa90f7d",
+          "distance": 0.3699
+        },
+        {
+          "id": "artifact:78e8fb5c-41e7-54a5-8970-8fc118ac0e2d",
+          "distance": 0.3727
+        },
+        {
+          "id": "artifact:ac768fea-6629-54d7-a4cc-6fc6d613e726",
+          "distance": 0.3771
+        }
+      ]
+    },
+    {
+      "text": "Which neighborhoods have the least tree cover?",
+      "found": [
+        {
+          "id": "artifact:fe1bc300-bafc-5c7b-b276-d805d136a66a",
+          "distance": 0.3973
+        },
+        {
+          "id": "artifact:60be0776-643a-538a-b86a-09935e375f1d",
+          "distance": 0.3973
+        },
+        {
+          "id": "artifact:e890095e-5713-5814-a6ed-114da202fcfb",
+          "distance": 0.4452
+        },
+        {
+          "id": "artifact:164bf074-e830-5368-99b1-d8f12679325b",
+          "distance": 0.4452
+        },
+        {
+          "id": "artifact:8ce8e714-18ab-56fe-af27-e8727916d4d5",
+          "distance": 0.4537
+        }
+      ]
+    },
+    {
+      "text": "How is income related to heat exposure?",
+      "found": [
+        {
+          "id": "artifact:adf0e64f-5625-5f52-9675-63a26100c4ae",
+          "distance": 0.48
+        },
+        {
+          "id": "artifact:7dc818c9-f197-5c38-8c96-a59f715fe86b",
+          "distance": 0.4928
+        },
+        {
+          "id": "artifact:7270f79b-6f1b-5e02-b620-fd438feb8dfc",
+          "distance": 0.5025
+        },
+        {
+          "id": "artifact:e1686a56-df04-5181-8c95-747e2f028745",
+          "distance": 0.5546
+        },
+        {
+          "id": "artifact:7c98414c-459c-5903-8aa9-ecf09cd178b1",
+          "distance": 0.5652
+        }
+      ]
+    },
+    {
+      "text": "Historical housing policy and urban heat",
+      "found": [
+        {
+          "id": "artifact:0f951a1a-6ae4-5245-ac9e-a9db3959d234",
+          "distance": 0.3855
+        },
+        {
+          "id": "artifact:a941854b-871b-5845-9aee-61a29fb3c167",
+          "distance": 0.3934
+        },
+        {
+          "id": "artifact:223a9f7c-e7ab-561a-b735-759ea930f701",
+          "distance": 0.3938
+        },
+        {
+          "id": "artifact:102e9748-60ee-5a37-b485-f94dd18f8497",
+          "distance": 0.3938
+        },
+        {
+          "id": "artifact:786488ce-49e1-5cfd-96c7-ff869f6be2e5",
+          "distance": 0.4023
+        }
+      ]
+    },
+    {
+      "text": "Are trees less effective at cooling in arid climates?",
+      "found": [
+        {
+          "id": "artifact:4be16ca1-c4ad-5c77-a4ee-f627b4d3b5d8",
+          "distance": 0.2529
+        },
+        {
+          "id": "artifact:93ebad51-fbf9-5708-af38-fe435d794af7",
+          "distance": 0.2651
+        },
+        {
+          "id": "artifact:8f4d612d-4a39-5559-ad01-823a943e7cd2",
+          "distance": 0.3154
+        },
+        {
+          "id": "artifact:5ded16b2-a5a1-5d55-900d-a50bbbda4689",
+          "distance": 0.317
+        },
+        {
+          "id": "artifact:fd332ae3-92a9-5653-971f-c86630cb54b4",
+          "distance": 0.3314
+        }
+      ]
+    },
+    {
+      "text": "What are the limits of satellite measurements of temperature?",
+      "found": [
+        {
+          "id": "artifact:e69f244f-dcbd-5f07-a08a-26b9e2d7314e",
+          "distance": 0.4076
+        },
+        {
+          "id": "artifact:b2ad9945-fe24-5334-8318-9729062a67f9",
+          "distance": 0.4826
+        },
+        {
+          "id": "artifact:8353d14d-ffcc-5305-b40d-90bffde0cf93",
+          "distance": 0.486
+        },
+        {
+          "id": "artifact:6f4541cc-172d-5da9-a7ac-247415db3add",
+          "distance": 0.4883
+        },
+        {
+          "id": "artifact:af480fe1-3af7-52bc-a502-531c2e996992",
+          "distance": 0.4902
+        }
+      ]
+    },
+    {
+      "text": "Evapotranspiration and shading as cooling mechanisms",
+      "found": [
+        {
+          "id": "artifact:5d313fbe-786d-582e-8233-265cc094741c",
+          "distance": 0.4328
+        },
+        {
+          "id": "artifact:6718930c-ff7d-5334-9645-9441a7a0a225",
+          "distance": 0.4328
+        },
+        {
+          "id": "artifact:a15a1a64-9d76-5ea8-83b0-feec72317181",
+          "distance": 0.4331
+        },
+        {
+          "id": "artifact:a9679de1-0730-522a-95fb-149f66ca9101",
+          "distance": 0.4367
+        },
+        {
+          "id": "artifact:a368aa53-254b-54cf-897a-f26355d66b9e",
+          "distance": 0.4367
+        }
+      ]
+    },
+    {
+      "text": "How many heat-related deaths could be avoided?",
+      "found": [
+        {
+          "id": "artifact:b9b46809-85b7-569b-a6eb-511f131f8973",
+          "distance": 0.4025
+        },
+        {
+          "id": "artifact:ee9dbf8c-29f9-5914-8605-ad872efb4ad5",
+          "distance": 0.4025
+        },
+        {
+          "id": "artifact:eaa8a04e-ed42-502c-9b6e-32c2e8a8ecb5",
+          "distance": 0.4532
+        },
+        {
+          "id": "artifact:4e6650e8-d9b6-52dd-aaca-c05bebc25308",
+          "distance": 0.4805
+        },
+        {
+          "id": "artifact:a00fc1a7-8b89-53f5-ab55-494254e6ac5a",
+          "distance": 0.4805
+        }
+      ]
+    }
+  ]
+}

@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable, Dict, Optional, Tuple
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from gui.components.flow_layout import FlowLayout
@@ -186,15 +186,15 @@ def open_place(app_context, item, parent=None) -> bool:
     if not path or bus is None:
         return False
     from core.events.domains.document_events import DocumentIntent, DocumentPayload
-    bus.document_action_requested.emit(DocumentIntent.OPEN, DocumentPayload(path=path))
     page = link.get("page")
     quote = str((item.get("widget") or {}).get("text") or "")[:120]
     if isinstance(page, int):
-        QTimer.singleShot(120, lambda: bus.document_action_requested.emit(
-            DocumentIntent.JUMP_TO_LOCATION, DocumentPayload(path=path, page_num=page)))
+        intent, payload = DocumentIntent.JUMP_TO_LOCATION, DocumentPayload(path=path, page_num=page)
     elif quote:
-        QTimer.singleShot(120, lambda: bus.document_action_requested.emit(
-            DocumentIntent.FIND_TEXT, DocumentPayload(path=path, text=quote)))
+        intent, payload = DocumentIntent.FIND_TEXT, DocumentPayload(path=path, text=quote)
+    else:
+        intent, payload = DocumentIntent.OPEN, DocumentPayload(path=path)
+    bus.document_action_requested.emit(intent, payload)
     return True
 
 

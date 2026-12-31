@@ -236,7 +236,7 @@ class OcrRequiredDialog(QDialog):
     def cancel_ocr(self):
         if self._running:
             self.ctx.bus.ocr_action_requested.emit(OCRIntent.CANCEL, OCRPayload(file_path=self.path))
-            self.status.setText("Cancelling OCR…")
+            self.status.setText("Canceling OCR…")
 
     def _on_ocr_status(self, status, payload):
         if getattr(payload, "file_path", None) != self.path or not self._running:

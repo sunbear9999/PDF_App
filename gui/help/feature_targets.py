@@ -13,7 +13,9 @@ from typing import Any, Optional
 
 from PySide6.QtWidgets import QApplication, QWidget
 
-from core.help.walkthrough_counts import JUMPS, Count
+from core.help.walkthrough_conditions import TAG_FOLDERS
+from core.help.walkthrough_counts import JUMPS, NOTES_OPENED, Count
+from gui.components.note_popover import NotePopover
 
 CONTROLS = {        # target id → (dock id, attributes that lead to the control[, what to press when it is hidden])
     "workspace.new_card": ("workspaces", "btn_add_main_idea"),
@@ -28,6 +30,9 @@ CONTROLS = {        # target id → (dock id, attributes that lead to the contro
     "brainstorm.guidance": ("research", "tab_plan.methodology_bar.grounding"),
     "brainstorm.library": ("research", "tab_plan.methodology_bar.more"),
     "brainstorm.input": ("research", "tab_plan.input_wrapper"),
+    "scratchpad.editor": ("scratchpads", "editor"),
+    "todo.quick": ("todo", "quick"),
+    "todo.list": ("todo", "view_widget"),
     "intelligence.scope": ("intelligence", "scope"),
 }
 WINDOWS = {         # name → class of the window
@@ -42,7 +47,11 @@ def install_feature_targets(registry, main_window) -> None:
     manager = main_window.dock_manager
     toolbar = getattr(main_window, "top_toolbar", None)
     registry.register_resolver("toolbar.settings_btn", lambda: getattr(toolbar, "btn_settings", None))
-    registry.register_resolver("explorer.add_btn", lambda: _explorer(main_window))
+    registry.register_resolver("explorer.add_btn", lambda: _explorer(main_window, "add_pdf_btn"))
+    registry.register_resolver("explorer.tag_folders", lambda: _explorer(main_window, "tag_folder_toggle"))
+    registry.register_condition(TAG_FOLDERS, lambda: _folders_on(_explorer(main_window, "tag_folder_toggle")))
+    registry.register_resolver("reader.note_box", _note_box)
+    registry.register_count(NOTES_OPENED, lambda: Count(NOTES_OPENED, NotePopover.opened))
     for target_id, (dock_id, *paths) in CONTROLS.items():
         registry.register_resolver(target_id, lambda d=dock_id, p=paths: _shown(_content(manager, d), p))
     registry.register_condition_family("window_open", window_open)
@@ -72,7 +81,16 @@ def _inside(widget: Any, path: str) -> Optional[QWidget]:
     return widget
 
 
-def _explorer(main_window: Any) -> Optional[QWidget]:
+def _folders_on(button: Any) -> bool:
+    return button is not None and button.isChecked()
+
+
+def _note_box() -> Optional[QWidget]:
+    """The small note box that is open on a highlight."""
+    return next((box for box in QApplication.allWidgets() if isinstance(box, NotePopover) and box.isVisible()), None)
+
+
+def _explorer(main_window: Any, control: str) -> Optional[QWidget]:
     from gui.components.document_explorer import DocumentExplorer
     explorer = main_window.findChild(DocumentExplorer)
-    return explorer.add_pdf_btn if explorer is not None else None
+    return getattr(explorer, control, None) if explorer is not None else None

@@ -8,7 +8,7 @@ describes one widget format end-to-end:
     so the model knows how to format its output for this widget.
   - A payload_parser callable that converts the raw LLM result string into
     the list of replayable payload dicts consumed by base_tab.receive_ai_payload().
-  - Metadata (label, description, category, icon) used by the blueprint editor
+  - Metadata (label, description, category, icon) used by the prompt editor
     and prompt editor to present the widget to the user.
 
 Built-in widgets are registered in ai_widget_definitions.py at startup.
@@ -33,7 +33,7 @@ class AIWidgetDefinition:
     """Unique key; equals the ui_format string used in ActionStep (e.g. 'live_stream')."""
 
     label: str
-    """Human-readable name shown in the blueprint editor and prompt editor."""
+    """Human-readable name shown in the prompt editor."""
 
     description: str = ""
     """One-sentence description shown below the format picker in the step inspector."""

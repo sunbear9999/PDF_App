@@ -12,7 +12,7 @@ steps:
 - id: what
   title: What a pack is
   text: |
-    A `.ppack` file holds **ways of working**: themes, blueprints, prompts, layouts, to-do templates, methodology profiles, plugins.
+    A `.ppack` file holds **ways of working**: themes, prompts, layouts, to-do templates, methodology profiles, plugins.
 
     It holds no projects, sources or notes. To hand over research, copy the project.
   help: core.project.backup
@@ -38,7 +38,7 @@ steps:
 - id: careful
   title: Before you import someone else's
   text: |
-    Plugins and some workflow steps are **programs**. They can do what any program on your computer can do, and Papyrus warns you when a pack holds one.
+    Plugins are **programs**. They can do what any program on your computer can do, and Papyrus warns you when a pack holds one.
 
     Import them only from people you trust. If something with the same name exists, you choose to skip it, replace yours or keep both.
   help: core.plugins.overview

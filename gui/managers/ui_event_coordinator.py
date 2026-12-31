@@ -12,7 +12,7 @@ from PySide6.QtCore import QObject
 
 from core.events.domains.document_events import (
     DocumentEvent, DocumentEventPayload,
-    DocumentIntent,
+    DocumentIntent, DocumentPayload,
     AnnotationIntent, AnnotationPayload,
     SourceEvent,
 )
@@ -197,8 +197,8 @@ class UIEventCoordinator(QObject):
                 if hasattr(annot_mgr, "redraw"):
                     annot_mgr.redraw()
             elif intent == AnnotationIntent.JUMP_TO_PAGE:
-                if hasattr(viewer, "go_to_page") and payload.page_num is not None:
-                    viewer.go_to_page(payload.page_num)
+                self._w.bus.document_action_requested.emit(DocumentIntent.JUMP_TO_LOCATION, DocumentPayload(
+                    path=payload.source_path or payload.pdf_path, page_num=payload.page_num, annot_id=payload.annot_id))
         except RuntimeError:
             pass
 

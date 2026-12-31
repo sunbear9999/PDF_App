@@ -6,6 +6,7 @@ one is normal: then nothing offers it.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
@@ -62,10 +63,14 @@ def is_text(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip()) and PLACEHOLDER not in value
 
 
+_NOT_IN_NAMES = re.compile(r'[/\\:*?"<>|\x00-\x1f]')
+_WINDOWS_DEVICES = re.compile(r"(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?", re.I)
+
+
 def is_plain_name(value: Any) -> bool:
-    """A file name without any folder, safe on every system."""
-    return (isinstance(value, str) and bool(value.strip()) and value == value.strip()
-            and not any(char in value for char in '/\\:*?"<>|') and value not in (".", ".."))
+    """A file name without any folder, allowed on every system."""
+    return (isinstance(value, str) and bool(value.strip()) and value == value.strip() and not value.endswith(".")
+            and not _NOT_IN_NAMES.search(value) and not _WINDOWS_DEVICES.fullmatch(value))
 
 
 def read_bundle(folder: Optional[Path] = None) -> ExampleBundle:

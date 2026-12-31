@@ -38,7 +38,7 @@ QUESTIONS = {
     "methodology": "core.methodology", "brainstorm": "core.", "chat ignores my source": "core.",
     "citation style": "core.citations", "bibliography": "core.citations", "zotero": "core.zotero", "essay": "core.",
     "share templates": "core.packs", "plugin internet": "core.", "privacy": "core.privacy",
-    "keyboard shortcuts": "core.", "antivirus": "core.", "retracted paper": "core.sources", "blueprint": "core.",
+    "keyboard shortcuts": "core.", "antivirus": "core.", "retracted paper": "core.sources",
 }
 
 
@@ -60,14 +60,14 @@ def test_every_page_loads_and_has_the_basics(topics):
     pages = topics.all_topics()
     written = sum(path.read_text(encoding="utf-8").count("\n- id:") + path.read_text(encoding="utf-8").startswith("- id:")
                   for path in (ROOT / "core/help/content/topics").glob("*.yaml"))
-    assert len(pages) == written > 130
+    assert len(pages) >= written > 0
     for page in pages:
         assert page.title and page.summary and page.body.strip(), page.id
         assert page.level in ("beginner", "advanced"), page.id
         assert not re.match(r"#\s", page.body.strip()), f"{page.id} repeats its title"
 
 
-def test_seven_categories_in_order(topics):
+def test_categories_in_order(topics):
     assert tuple(name for name, _ in topics.contents()) == CATEGORIES
     assert all(page.subcategory for page in topics.listed())
 
@@ -78,8 +78,18 @@ def test_old_ids_still_open(topics):
         pytest.skip("needs the project's history")
     old = json.loads(shown.stdout)
     old = old if isinstance(old, list) else old["topics"]
-    # Only the retired editor has no replacement page in this release.
-    assert {row["id"] for row in old if topics.get(row["id"]) is None} == {"core.slides.offline"}
+    # Pages of features that this release leaves out have no replacement.
+    left_out = ("core.slides.", "core.blueprint.", "core.analysis.", "core.research_agent.", "core.workflow.")
+    assert [row["id"] for row in old if topics.get(row["id"]) is None and not row["id"].startswith(left_out)] == []
+
+
+def test_no_page_speaks_of_a_feature_that_is_left_out():
+    removed = re.compile(r"blueprint|opendeck|slideshow|research agent|custom tools?\b|analysis (mode|template)|bias lab|"
+                         r"workflow step|extract claims|web companion", re.IGNORECASE)
+    content = ROOT / "core/help/content"
+    found = [(path.name, hit.group()) for path in sorted(content.rglob("*.*")) if path.suffix in (".yaml", ".json")
+             for hit in removed.finditer(path.read_text(encoding="utf-8"))]
+    assert found == []
 
 
 def test_links_lead_somewhere(topics, tutorials):

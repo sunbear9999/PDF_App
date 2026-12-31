@@ -60,26 +60,3 @@ def test_an_interrupted_copy_is_retried(tmp_path):
     (tmp_path / "new.incoming" / "a").write_text("comp")
     assert app_paths.copy_once(str(old), str(new)) is True
     assert (new / "a").read_text() == "complete"
-
-
-def test_editable_templates_start_from_the_bundled_ones(tmp_path):
-    path = app_paths.analysis_templates_path(str(tmp_path))
-    assert os.path.dirname(path) == str(tmp_path)
-    with open(path, encoding="utf-8") as mine, open(
-            app_paths.core_resource("analysis_templates.json"), encoding="utf-8") as bundled:
-        assert mine.read() == bundled.read()
-
-
-def test_law_databases_move_to_user_data(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-    from core.plugins.papyrus_api import _PluginStorageNamespace
-    import plugins.locallaws.law_manager as laws
-    plugin = tmp_path / "program" / "locallaws"
-    (plugin / "dbs" / "downloads").mkdir(parents=True)
-    (plugin / "dbs" / "downloads" / "boston_ma.parquet").write_bytes(b"x")
-    monkeypatch.setattr(laws, "__file__", str(plugin / "law_manager.py"))
-    storage = _PluginStorageNamespace(SimpleNamespace(user_data_dir=str(tmp_path / "user")), "locallaws")
-    manager = laws.LocalLawManager(SimpleNamespace(storage=storage))
-    assert manager.download_dir.startswith(str(tmp_path / "user"))
-    assert os.path.isfile(os.path.join(manager.download_dir, "boston_ma.parquet"))
-    assert (plugin / "dbs" / "downloads" / "boston_ma.parquet").exists()

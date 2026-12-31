@@ -3,6 +3,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
+from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QApplication, QGraphicsScene
 
 from core.ontology.registry import OntologyRegistry
@@ -22,8 +23,9 @@ def app():
     return QApplication([])
 
 
-class FakeView:
+class FakeView(QObject):
     def __init__(self):
+        super().__init__()
         self._ctx = type("Ctx", (), {"ontology_registry": OntologyRegistry()})()
         self.scene_obj = QGraphicsScene()
         self.nodes, self.edges = {}, []

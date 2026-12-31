@@ -143,3 +143,15 @@ def test_research_focuses_load_as_concept_rows():
     focus.set_concept_focus("voter turnout", threshold=0.7)
     assert sorted(service.focus_terms(), key=lambda row: row["text"]) == [{"text": "Ranked Choice Voting", "scope": "entities", "threshold": None},
                                      {"text": "voter turnout", "scope": "general", "threshold": 0.7}]
+
+
+def test_a_model_that_does_not_answer_leaves_the_words():
+    """The example project ships vectors; a reader without a model still gets a list."""
+    _pm, _llm, service, _ = _project()
+
+    class NoAnswer:
+        def has_vectors(self): return True
+        def search(self, *_args, **_kwargs): raise RuntimeError("refused")
+    service.entity_index_service = NoAnswer()
+    result = service.build(_request())
+    assert result["ranges"] and "spelling only" in result["matches"][0]["unavailable"]

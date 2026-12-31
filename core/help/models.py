@@ -26,7 +26,7 @@ class HelpTopic:
     namespace: str = "core"              # "core" | "plugin" | "pack"
     plugin_id: str = ""                  # Owner plugin for cleanup; empty for built-ins
     subcategory: str = ""
-    level: str = "beginner"              # "beginner" | "advanced" (listed after the others)
+    level: str = "beginner"              # "beginner" | "advanced" (found later in a search)
     synonyms: list[str] = field(default_factory=list)       # Other words people search for
     capabilities: list[str] = field(default_factory=list)   # CapabilityRegistry ids shown with live status
     browsable: bool = True               # False: opened by F1 or a link only, e.g. one form field

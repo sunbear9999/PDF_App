@@ -224,18 +224,19 @@ def test_tutorial_card_single_step_mode_and_ai_off_search_gate(app, tmp_path, mo
     card = TutorialCard({}, parent=win)
     step = TutorialStep(id="s1", target_id="dock.intelligence", text="Look here")
     card.update_step(step, 0, 1, single_step=True)
-    assert card._next_btn.text() == "Got it"
+    assert card._next_btn.text() == "Finish"
     assert not card._back_btn.isVisible()
     assert not card._skip_btn.isVisible()
     assert not card._exit_btn.isVisible()
 
     # Every tab opens without a model; one that this version leaves out does not.
-    dock = SimpleNamespace(stacked_widget=QStackedWidget(), nav_group=QButtonGroup())
+    dock = SimpleNamespace(stacked_widget=QStackedWidget(), nav_group=QButtonGroup(), tabs={})
     buttons = [QPushButton(str(i), win) for i in range(4)]
     for i, button in enumerate(buttons):
         button.setCheckable(True)
         dock.nav_group.addButton(button, i)
-        dock.stacked_widget.addWidget(QWidget())
+        dock.tabs[i] = QWidget()
+        dock.stacked_widget.addWidget(dock.tabs[i])
     buttons[1].setVisible(False)
     for index, shown in ((0, 0), (3, 3), (1, 3), (2, 2)):
         UnifiedResearchDock.select_tab(dock, index)

@@ -54,17 +54,6 @@ def build_default_blueprint_node_type_registry() -> BlueprintNodeTypeRegistry:
     from core.engine.steps.user_input_step import UserInputStep
     from core.engine.steps.database_write_step import DatabaseWriteStep
     from core.engine.steps.graph_validator_step import GraphValidatorStep
-    from core.engine.steps.analysis_contract_step import AnalysisContractStep
-    from core.engine.steps.document_chunk_step import DocumentChunkStep
-    from core.engine.steps.section_extract_step import SectionExtractStep
-    from core.engine.steps.section_subgraph_merge_step import SectionSubgraphMergeStep
-    from core.engine.steps.section_synthesis_store_step import SectionSynthesisStoreStep
-    from core.engine.steps.analysis_compact_step import AnalysisCompactStep
-    from core.engine.steps.analysis_finalize_step import AnalysisFinalizeStep
-    from core.engine.steps.analysis_send_to_workspace_step import AnalysisSendToWorkspaceStep
-    from core.engine.steps.evidence_store_step import EvidenceStoreStep
-    from core.engine.steps.section_synthesis_step import SectionGroupStep
-    from core.engine.steps.quote_hydration_step import QuoteHydrationStep
     from core.engine.steps.ontology_upsert_step import OntologyUpsertStep
     from core.engine.steps.await_event_step import AwaitEventStep
     from core.engine.steps.dispatch_event_step import DispatchEventStep
@@ -85,18 +74,12 @@ def build_default_blueprint_node_type_registry() -> BlueprintNodeTypeRegistry:
     from core.engine.steps.extract_citations_step import ExtractCitationsStep
     from core.engine.steps.extract_tables_step import ExtractTablesStep
     from core.engine.steps.detect_patterns_step import DetectPatternsStep
-    from core.engine.steps.rank_blocks_step import RankBlocksStep
-    from core.engine.steps.build_deterministic_quotes_step import BuildDeterministicQuotesStep
-    from core.engine.steps.libra_bias_evaluation_step import LibraBiasEvaluationStep
     from core.engine.steps.intelligence_steps import (
         ArtifactRetrieveStep,
         BuildRetrievalPlanStep,
         PackArtifactContextStep,
         SourceStageStep,
         CitationValidateStep,
-        GraphEnrichmentValidateStep,
-        DeterministicGraphAnalysisStep,
-        AnalysisOutputWriteStep,
     )
     from core.engine.steps.artifact_write_step import ArtifactWriteStep
     from core.engine.steps.reading_list_step import ReadingListStep
@@ -107,12 +90,6 @@ def build_default_blueprint_node_type_registry() -> BlueprintNodeTypeRegistry:
 
     registry = BlueprintNodeTypeRegistry()
     defaults = [
-        WorkflowNodeType(
-            "workflow.libra_bias_evaluation", "LIBRA Bias Evaluation", "Evaluation", "LIBRA_BIAS_EVALUATION",
-            LibraBiasEvaluationStep.description, step_cls=LibraBiasEvaluationStep,
-            input_schema=LibraBiasEvaluationStep.input_schema,
-            output_schema=LibraBiasEvaluationStep.output_schema,
-        ),
         WorkflowNodeType(
             "workflow.select_pdf_region", "Select PDF Region", "Interaction", "SELECT_PDF_REGION",
             SelectPdfRegionStep.description, step_cls=SelectPdfRegionStep,
@@ -147,16 +124,6 @@ def build_default_blueprint_node_type_registry() -> BlueprintNodeTypeRegistry:
             "workflow.detect_patterns", "Detect Patterns", "Extraction", "DETECT_PATTERNS",
             DetectPatternsStep.description, step_cls=DetectPatternsStep,
             input_schema=DetectPatternsStep.input_schema, output_schema=DetectPatternsStep.output_schema,
-        ),
-        WorkflowNodeType(
-            "workflow.rank_blocks", "Rank Blocks", "Extraction", "RANK_BLOCKS",
-            RankBlocksStep.description, step_cls=RankBlocksStep,
-            input_schema=RankBlocksStep.input_schema, output_schema=RankBlocksStep.output_schema,
-        ),
-        WorkflowNodeType(
-            "workflow.build_deterministic_quotes", "Build Deterministic Quotes", "Analysis", "BUILD_DETERMINISTIC_QUOTES",
-            BuildDeterministicQuotesStep.description, step_cls=BuildDeterministicQuotesStep,
-            input_schema=BuildDeterministicQuotesStep.input_schema, output_schema=BuildDeterministicQuotesStep.output_schema,
         ),
         WorkflowNodeType(
             "workflow.extract_pdf_grid", "Extract PDF Grid", "Data", "EXTRACT_PDF_GRID",
@@ -271,24 +238,6 @@ def build_default_blueprint_node_type_registry() -> BlueprintNodeTypeRegistry:
             CitationValidateStep.description,
             step_cls=CitationValidateStep,
             input_schema=CitationValidateStep.input_schema,
-        ),
-        WorkflowNodeType(
-            "workflow.graph_enrich_validate", "Validate Graph Enrichment", "Intelligence", "GRAPH_ENRICH_VALIDATE",
-            GraphEnrichmentValidateStep.description,
-            step_cls=GraphEnrichmentValidateStep,
-            input_schema=GraphEnrichmentValidateStep.input_schema,
-        ),
-        WorkflowNodeType(
-            "workflow.deterministic_graph_analysis", "Deterministic Graph Analysis", "Intelligence", "DETERMINISTIC_GRAPH_ANALYSIS",
-            DeterministicGraphAnalysisStep.description,
-            step_cls=DeterministicGraphAnalysisStep,
-            input_schema=DeterministicGraphAnalysisStep.input_schema,
-        ),
-        WorkflowNodeType(
-            "workflow.analysis_output_write", "Write Analysis Result", "Intelligence", "ANALYSIS_OUTPUT_WRITE",
-            AnalysisOutputWriteStep.description,
-            step_cls=AnalysisOutputWriteStep,
-            input_schema=AnalysisOutputWriteStep.input_schema,
         ),
         WorkflowNodeType(
             "workflow.artifact_write", "Write Knowledge Artifacts", "Intelligence", "ARTIFACT_WRITE",
@@ -437,69 +386,6 @@ def build_default_blueprint_node_type_registry() -> BlueprintNodeTypeRegistry:
             step_cls=GraphValidatorStep,
         ),
         WorkflowNodeType(
-            "workflow.analysis_contract", "Analysis Contract", "Analysis", "ANALYSIS_CONTRACT",
-            "Start a multi-chunk document analysis. Defines the expected output structure "
-            "for subsequent Document Chunk → Analysis Compact → Analysis Finalize steps.",
-            step_cls=AnalysisContractStep,
-        ),
-        WorkflowNodeType(
-            "workflow.document_chunk", "Document Chunk", "Analysis", "DOCUMENT_CHUNK",
-            "Split a document into analysis chunks and run the extraction prompt on each. "
-            "Chain after Analysis Contract.",
-            step_cls=DocumentChunkStep,
-        ),
-        WorkflowNodeType(
-            "workflow.section_extract", "Section Extract", "Analysis", "SECTION_EXTRACT",
-            SectionExtractStep.description, step_cls=SectionExtractStep,
-            input_schema=SectionExtractStep.input_schema, output_schema=SectionExtractStep.output_schema,
-        ),
-        WorkflowNodeType(
-            "workflow.section_subgraph_merge", "Section Subgraph Merge", "Analysis", "SECTION_SUBGRAPH_MERGE",
-            SectionSubgraphMergeStep.description, step_cls=SectionSubgraphMergeStep,
-            input_schema=SectionSubgraphMergeStep.input_schema, output_schema=SectionSubgraphMergeStep.output_schema,
-        ),
-        WorkflowNodeType(
-            "workflow.section_synthesis_store", "Section Synthesis Store", "Analysis", "SECTION_SYNTHESIS_STORE",
-            SectionSynthesisStoreStep.description, step_cls=SectionSynthesisStoreStep,
-            input_schema=SectionSynthesisStoreStep.input_schema,
-        ),
-        WorkflowNodeType(
-            "workflow.analysis_compact", "Analysis Compact", "Analysis", "ANALYSIS_COMPACT",
-            "Merge partial chunk results into running summaries that fit the synthesis window. "
-            "Chain after Document Chunk.",
-            step_cls=AnalysisCompactStep,
-        ),
-        WorkflowNodeType(
-            "workflow.analysis_finalize", "Analysis Finalize", "Analysis", "ANALYSIS_FINALIZE",
-            "Run the synthesis and master passes, emit the completed analysis to the workspace. "
-            "Final step in the analysis chain.",
-            step_cls=AnalysisFinalizeStep,
-        ),
-        WorkflowNodeType(
-            "workflow.evidence_store", "Evidence Store", "Analysis", "EVIDENCE_STORE",
-            EvidenceStoreStep.description,
-            step_cls=EvidenceStoreStep,
-            input_schema=EvidenceStoreStep.input_schema,
-        ),
-        WorkflowNodeType(
-            "workflow.section_group", "Section Group", "Analysis", "SECTION_GROUP",
-            SectionGroupStep.description,
-            step_cls=SectionGroupStep,
-            input_schema=SectionGroupStep.input_schema,
-        ),
-        WorkflowNodeType(
-            "workflow.quote_hydration", "Quote Hydration", "Analysis", "QUOTE_HYDRATION",
-            QuoteHydrationStep.description,
-            step_cls=QuoteHydrationStep,
-            input_schema=QuoteHydrationStep.input_schema,
-        ),
-        WorkflowNodeType(
-            "workflow.analysis_send_to_workspace", "Send Analysis to Workspace", "Analysis",
-            "ANALYSIS_SEND_TO_WORKSPACE",
-            "Push a completed analysis result (entities + relations) into the workspace graph.",
-            step_cls=AnalysisSendToWorkspaceStep,
-        ),
-        WorkflowNodeType(
             "workflow.ontology_upsert", "Ontology Upsert", "Persistence", "ONTOLOGY_UPSERT",
             "Validate LLM-extracted entities and relations against the project ontology "
             "and persist them to the GraphDB. Input must be a JSON object with 'entities' and 'relations' lists.",
@@ -638,7 +524,7 @@ def build_default_blueprint_node_type_registry() -> BlueprintNodeTypeRegistry:
                     "type": "text",
                     "label": "Subtitle Key",
                     "description": "For dict items: which key to show as a secondary label below the main text. "
-                                   "Example: type  (shows item['type'] in grey beneath the claim)",
+                                   "Example: type  (shows item['type'] in gray beneath the claim)",
                     "placeholder": "e.g. type or category",
                 },
             },
@@ -784,6 +670,7 @@ def build_default_blueprint_node_type_registry() -> BlueprintNodeTypeRegistry:
             },
         ),
     ]
-    for node_type in defaults:
+    from core.registries import local_features
+    for node_type in [*defaults, *local_features.call("step_types", default=())]:
         registry.register(node_type)
     return registry

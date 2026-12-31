@@ -41,7 +41,7 @@ TYPICAL_PAGE_INCHES = 11.0
 MIN_TESSERACT_DPI, MAX_TESSERACT_DPI = 70, 1200
 PAGE_TIMEOUT_SECONDS = 180    # One unreadable page must not stall the run.
 CANCEL_POLL_SECONDS = 0.5
-CANCELLED_MESSAGE = "OCR Engine Error: OCR was cancelled."
+CANCELLED_MESSAGE = "OCR Engine Error: OCR was canceled."
 ERROR_PREFIX = "OCR Engine Error: "
 
 SKIP, OVERLAY, CLEAN_OVERLAY, RASTER = "skip", "overlay", "clean_overlay", "raster"

@@ -65,8 +65,35 @@ def test_opening_a_dock_is_shown_not_done_and_continues_when_the_user_opens_it(m
     assert not engine.is_single_step and engine.step_count == 2
     state["open"] = True                                                      # the user clicked the button
     assert _wait(lambda: len(shown) == 2) and shown[1] == ("terms", field)
+    done = []
+    engine.last_step_done.connect(lambda: done.append(True))
     field.textEdited.emit("library AND immigration")                          # the user typed
-    assert _wait(lambda: engine.state == TutorialState.IDLE or engine.current_step is None)
+    assert _wait(lambda: done) and engine.current_step.id == "terms"          # the last text waits to be read
+    engine.advance()                                                          # Finish
+    assert engine.current_step is None
+
+
+def test_the_last_text_stays_on_screen_until_finish(monkeypatch):
+    from PySide6.QtWidgets import QMainWindow
+    from gui.help.tutorial_overlay import AUTO_HINT, DONE_NOTE, TutorialOverlay
+    engine, _x, state, _o, _f, _shown, _w = _engine(monkeypatch)
+    window = QMainWindow()
+    window.show()
+    overlay = TutorialOverlay(window, engine, {})
+    card = overlay._card
+    engine.start_single_step(TutorialStep(id="use", target_id="toolbar.research_btn", text="Here you search",
+                                          before_actions=[{"type": "open_dock", "dock_id": "research"}]))
+    engine.note_done()                                                        # noticed while still on the way
+    assert AUTO_HINT in card._step_label.text() and DONE_NOTE not in card._step_label.text()
+    state["open"] = True
+    assert _wait(lambda: "Here you search" in card._step_label.text())
+    QTest.qWait(50)
+    assert card.isVisible() and overlay.isVisible() and card._next_btn.text() == "Finish"
+    engine.note_done()
+    assert card.isVisible() and not overlay.isVisible() and DONE_NOTE in card._step_label.text()
+    card._next_btn.click()
+    assert not card.isVisible() and engine.current_step is None
+    window.close()
 
 
 def test_a_dock_already_open_skips_its_guide_and_click_steps_advance_on_click(monkeypatch):

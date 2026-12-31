@@ -20,14 +20,14 @@ steps:
 - id: highlight
   title: Highlight a passage and say why
   text: |
-    1. Select a sentence with the mouse. Take the one that carries the point, not the whole paragraph.
-    2. Right-click it and choose {ui:Highlight...} and a colour. In sources that are not PDFs it is called {ui:Highlight Selection}.
+    1. Hold the left mouse button and drag over a sentence. Take the one that carries the point, not the whole paragraph.
+    2. Right-click it and choose {ui:Highlight...} and a color. In sources that are not PDFs it is called {ui:Highlight Selection}.
     3. A small box opens. Write one sentence in your own words: what the passage says, or why you need it. Press **Enter**.
 
-    Click the highlight whenever you want to read or change the note. In a few weeks the note will be worth more than the colour.
+    Click the highlight whenever you want to read or change the note. In a few weeks the note will be worth more than the color.
   target: dock.source_viewer
   done_when: {more: project.notes}
-  tip: The colours have no fixed meaning. Some people use one for support and one for doubts.
+  tip: The colors have no fixed meaning. Some people use one for support and one for doubts.
   help: core.annotations.highlights
 - id: list
   title: Find it again

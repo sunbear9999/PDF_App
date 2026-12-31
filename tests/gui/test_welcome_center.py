@@ -29,10 +29,13 @@ class Example(QObject):
     def __init__(self, available=True):
         super().__init__()
         self.available, self.busy, self.copy, self.opened, self.calls = available, False, None, False, []
+        self.kept = []
         self.bundle = SimpleNamespace(summary="About lakes.")
 
     def is_open(self): return self.opened
     def last_copy(self): return self.copy
+    def copies(self): return self.kept
+    def open_this(self, copy): self.calls.append(copy)
     def open(self, then=None): self.calls.append("open"); then and then()
     def open_new(self): self.calls.append("new")
     def reset(self): self.calls.append("reset")
@@ -164,3 +167,23 @@ def test_showing_an_object(desk, monkeypatch):
     assert not example_objects.show_object(context, "gone", parent, said.append) and "no longer" in said[-1]
     service.is_open = lambda: False
     assert not example_objects.show_object(context, "paper", parent, said.append) and "Open the example" in said[-1]
+
+
+def test_another_copy_can_be_chosen_once_there_are_two(desk, tmp_path):
+    example = Example()
+    first, second = tmp_path / "Example" / "p.pdfproj", tmp_path / "Example & more" / "p.pdfproj"
+    for path in (first, second):
+        path.parent.mkdir()
+        path.write_bytes(b"")
+    example.open_copy = lambda: first
+    example.kept = [first]
+    window = desk.make(example)
+    assert not window.others.isVisible()
+    example.kept = [first, second]
+    example.changed.emit()
+    assert window.others.isVisible()
+    window.others.click()
+    here, other = window.copies_menu.actions()
+    assert not here.isEnabled() and other.isEnabled() and other.text().startswith("Example && more")
+    other.trigger()
+    assert example.calls == [second] and not window.isVisible()

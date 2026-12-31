@@ -10,7 +10,6 @@ from core.events.domains.document_events import DocumentIntent, DocumentPayload
 from core.services.example_project import objects as kinds
 from core.services.example_project.objects import ProjectObject
 
-JUMP_DELAY_MS = 120         # the viewer loads the document before it can scroll
 BOARD_TRIES, BOARD_WAIT_MS = 20, 150
 
 NOT_THERE = "This is no longer in your copy of the example project. You can make a fresh copy in the Welcome Center."
@@ -40,10 +39,8 @@ def _document(app_context, found: ProjectObject, _parent, _report) -> None:
 
 
 def _highlight(app_context, found: ProjectObject, _parent, _report) -> None:
-    _open_document(app_context, found.place["path"])
-    viewer = getattr(app_context, "viewer", None)
-    if viewer is not None and found.place["page"] is not None:
-        QTimer.singleShot(JUMP_DELAY_MS, viewer, lambda: viewer.jump_to_annotation(int(found.place["page"]), found.id))
+    app_context.bus.document_action_requested.emit(DocumentIntent.JUMP_TO_LOCATION, DocumentPayload(
+        path=found.place["path"], page_num=found.place["page"], annot_id=found.id))
 
 
 def _card(app_context, found: ProjectObject, _parent, report) -> None:

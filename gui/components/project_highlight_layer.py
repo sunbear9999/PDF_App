@@ -1,5 +1,5 @@
 """Worker-fed PDF overlays for project notes; source PDFs remain unchanged."""
-from PySide6.QtCore import QObject, Qt, QTimer, QRectF
+from PySide6.QtCore import QObject, Qt, QTimer, QRectF, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QGraphicsPixmapItem
 from collections import OrderedDict
@@ -12,6 +12,8 @@ MAX_REQUEST_PAGES = 8
 
 
 class ProjectHighlightLayer(QObject):
+    page_loaded = Signal(int)      # ``hits`` for this page are up to date
+
     def __init__(self, app_context, viewer):
         super().__init__(viewer)
         self.viewer, self.ctx = viewer, app_context
@@ -107,6 +109,7 @@ class ProjectHighlightLayer(QObject):
             pixmaps = getattr(self.viewer, "page_pixmaps", [])
             if page < len(pixmaps) and pixmaps[page] is not None:
                 self.draw(page, pixmaps[page])
+                self.page_loaded.emit(page)
 
     def _busy(self, busy):
         if not busy and self.pending:

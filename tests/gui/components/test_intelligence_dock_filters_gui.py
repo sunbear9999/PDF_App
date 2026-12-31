@@ -291,7 +291,7 @@ def test_tag_menus_narrow_by_any_or_every_tag_and_by_document_tags():
     assert tags.query_values()["tag_logic"] == "AND" and tags.state()["require_all"]
     documents.selected = {"Law"}
     assert documents.query_values() == {"source_tags": ["Law"]} and documents._name("Law") == "Law"
-    assert ChoiceMenu("artifact_type")._name("locallaws.holding") == "Holding"
+    assert ChoiceMenu("artifact_type")._name("my_plugin.holding") == "Holding"
 
 
 def test_reveal_entity_opens_people_and_places_on_the_whole_project_and_selects_it(dock):

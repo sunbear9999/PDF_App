@@ -396,7 +396,7 @@ class ChatMessageWidget(QWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if not self.is_user:
-            QTimer.singleShot(0, self._resize_rendered_content)
+            QTimer.singleShot(0, self, self._resize_rendered_content)
 
     def _resize_rendered_content(self):
         if self.is_user:

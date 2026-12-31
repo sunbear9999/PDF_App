@@ -174,7 +174,7 @@ class ProcessRegistry(QObject):
             job.status = WAITING_FOR_MEMORY
             job.held_since = time.monotonic()
             self.job_updated.emit(job)
-            QTimer.singleShot(MAX_MEMORY_HOLD_S * 1000 + 100, self._process_next)
+            QTimer.singleShot(MAX_MEMORY_HOLD_S * 1000 + 100, self, self._process_next)
         return False
 
     def _process_next(self):

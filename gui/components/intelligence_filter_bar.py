@@ -39,7 +39,7 @@ def _label(field: str, value: str) -> str:
         return ROLE_LABELS.get(value, value.capitalize())
     if field == "research_focus":
         return FOCUS_LABELS.get(value, value)
-    return value.rsplit(".", 1)[-1].replace("_", " ").capitalize()     # "locallaws.holding" -> "Holding"
+    return value.rsplit(".", 1)[-1].replace("_", " ").capitalize()     # "my_plugin.holding" -> "Holding"
 
 
 class ChoiceMenu(QToolButton):

@@ -76,7 +76,7 @@ class SourceCard(QFrame):
         card = self.card
         if card.get("kind") != "methodology":
             return "From this project's sources."
-        parts = [f"Licence: {card['licence']}" if card.get("licence") else "Licence: not recorded",
+        parts = [f"License: {card['licence']}" if card.get("licence") else "License: not recorded",
                  card.get("attribution", ""), f"Found by searching for “{card['search']}”" if card.get("search") else ""]
         return "\n".join(part for part in parts if part)
 

@@ -122,14 +122,14 @@ class DoajListing(_JournalIndicator):
             return self._without_answer(facts, match.status)
         entry = match.item
         since = f" since {entry['added'][:10]}" if entry["added"] else ""
-        licence = f" Licence stated there: {entry['licence']}." if entry["licence"] else ""
+        licence = f" License stated there: {entry['licence']}." if entry["licence"] else ""
         return self._result(facts, J.FOUND, f"Listed as “{entry['title']}”{since}.{licence} "
                                             "DOAJ checks publishing practice, not single articles.")
 
 
 class CoreListing(_JournalIndicator):
     metric_id, label = "core_list", "CWTS core list"
-    description = "Whether the Leiden ranking centre (CWTS) counts it among its core sources, as reported by OpenAlex."
+    description = "Whether the Leiden ranking center (CWTS) counts it among its core sources, as reported by OpenAlex."
 
     def assess(self, facts):
         journal = facts.journal_match.item

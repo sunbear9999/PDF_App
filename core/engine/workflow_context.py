@@ -4,6 +4,7 @@ import json
 import os
 from typing import Any, Iterable
 
+from core.registries import local_features
 from core.api.workspace_ai import WorkspaceAIApi
 from core.ontology.registry import OntologyRegistry
 from core.services.knowledge import board_card_text, project_manifest
@@ -26,7 +27,6 @@ _RESTRICTIVE_CONTEXT_FLAGS = {
     "allow_manifest_updates",
     "include_selected_nodes",
 }
-MAX_SAVED_ANALYSIS_CONTEXT_CHARS = 20_000
 MIN_CARD_TOKENS, MAX_CARD_TOKENS = 700, 3000
 
 
@@ -179,39 +179,8 @@ class WorkflowContextResolver:
             return
         if "analysis_context" in state:
             return
-        state["analysis_context"] = self._saved_analysis_context(
-            state.get("active_rag_docs", [])
-        )
-
-    def _saved_analysis_context(self, allowed_docs: Iterable[str]) -> str:
-        pm = self.project_manager
-        if not all(hasattr(pm, name) for name in (
-            "list_sources", "get_analysis_templates", "get_document_analyses"
-        )):
-            return ""
-        allowed = {os.path.basename(str(name)) for name in allowed_docs if name}
-        pieces: list[str] = []
-        total_chars = 0
-        for source in pm.list_sources():
-            path = source.get("path", "")
-            if allowed and os.path.basename(path) not in allowed:
-                continue
-            for template in pm.get_analysis_templates():
-                template_id = template.get("id")
-                if not template_id:
-                    continue
-                rows = pm.get_document_analyses(path, template_id)
-                if rows:
-                    piece = json.dumps({
-                        "document": os.path.basename(path),
-                        "template": template.get("title", template_id),
-                        "analyses": rows,
-                    }, ensure_ascii=False)
-                    pieces.append(piece)
-                    total_chars += len(piece)
-                if total_chars >= MAX_SAVED_ANALYSIS_CONTEXT_CHARS:
-                    return "\n".join(pieces)[:MAX_SAVED_ANALYSIS_CONTEXT_CHARS]
-        return "\n".join(pieces)[:MAX_SAVED_ANALYSIS_CONTEXT_CHARS]
+        state["analysis_context"] = local_features.call(
+            "saved_analysis_context", self.project_manager, state.get("active_rag_docs", []), default="")
 
     def required_contexts(self, blueprint) -> set[str]:
         required = set(getattr(blueprint, "active_contexts", []) or [])

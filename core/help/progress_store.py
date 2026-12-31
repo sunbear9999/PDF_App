@@ -6,9 +6,11 @@ Stored under: PDFMultitool / Workspace / help/tutorial_progress/<tutorial_id>
 """
 from __future__ import annotations
 
+from typing import Any
+
 from PySide6.QtCore import QSettings
 
-from core.help.walkthrough_models import WalkthroughProgress, WalkthroughSpec
+from core.help.walkthrough_models import EXAMPLE_PROJECT, WalkthroughProgress, WalkthroughSpec
 
 _ORG = "PDFMultitool"
 _APP = "Workspace"
@@ -21,6 +23,15 @@ _OLD_ORDER = {"core.walkthrough.research": (
     "discover_concepts", "hunt_contradictions", "read_iterate", "workspace_map", "draft_verify")}
 
 
+def fitted(spec: WalkthroughSpec, progress: WalkthroughProgress) -> WalkthroughProgress:
+    """Saved progress in ``spec`` as it is now: steps it no longer has are left out."""
+    steps = [step.id for step in spec.steps]
+    progress.done &= set(steps)
+    if progress.step_id and progress.step_id not in steps:      # that step was removed: the first one not done
+        progress.step_id = next((step for step in steps if step not in progress.done), steps[0] if steps else "")
+    return progress
+
+
 class ProgressStore:
     """
     Tracks which tutorials the user has completed.
@@ -29,8 +40,14 @@ class ProgressStore:
     state lives in one place.
     """
 
+    in_project: Any = None          # ProjectProgress (core/help/project_progress.py), set by PapyrusCore
+
     def __init__(self) -> None:
         self._settings = QSettings(_ORG, _APP)
+
+    def place_for(self, spec: WalkthroughSpec) -> Any:
+        """Where progress in ``spec`` is kept: in the copy it is about, or on this computer."""
+        return self.in_project if self.in_project is not None and spec.context == EXAMPLE_PROJECT else self
 
     def mark_completed(self, tutorial_id: str) -> None:
         self._settings.setValue(f"{_PREFIX}{tutorial_id}", True)
@@ -78,12 +95,9 @@ class ProgressStore:
             order = _OLD_ORDER.get(spec.id, steps)
             position = min(max(0, int(old_index)), len(order) - 1)
             step_id, done = order[position], set(order[:position])
-        done &= set(steps)
-        if step_id and step_id not in steps:                # that step was removed: the first one not done
-            step_id = next((step for step in steps if step not in done), steps[0] if steps else "")
         completed = self._settings.value(f"{base}completed", False, type=bool) or self.is_completed(spec.id)
-        return WalkthroughProgress(step_id, done, set(self._list(f"{base}checked_ids")), bool(completed),
-                                   str(self._settings.value(f"{base}version", "") or ""))
+        return fitted(spec, WalkthroughProgress(step_id, done, set(self._list(f"{base}checked_ids")), bool(completed),
+                                                str(self._settings.value(f"{base}version", "") or "")))
 
     def _list(self, key: str) -> list[str]:
         value = self._settings.value(key, [])

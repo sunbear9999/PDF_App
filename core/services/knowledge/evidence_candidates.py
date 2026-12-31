@@ -11,6 +11,8 @@ Runs off the Qt thread through ``ArtifactTaskRunner`` (operation ``find``).
 """
 from __future__ import annotations
 
+import unicodedata
+from dataclasses import replace
 from typing import Any, Dict, Iterable, List, Optional
 
 # Passage-level artifacts only: entities, relations and citations are not quotes.
@@ -26,8 +28,8 @@ def _fold(text: str) -> str:
 
 
 def _letters(text: str) -> str:
-    """Letters and digits only: bullets, zero-width spaces and hyphenation do not make a new passage."""
-    return "".join(ch for ch in str(text or "").lower() if ch.isalnum())
+    """Letters and digits only: bullets, zero-width spaces, hyphenation and joined letters (ﬁ) do not make a new passage."""
+    return "".join(ch for ch in unicodedata.normalize("NFKC", str(text or "")).lower() if ch.isalnum())
 
 
 def _drop_overlaps(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -43,8 +45,22 @@ def _drop_overlaps(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return kept
 
 
+def _by_meaning(row) -> bool:
+    return "embedding" in (getattr(row, "score_breakdown", None) or {})
+
+
+def _matched_text(row) -> str:
+    """The item's text; of a very long one only the part that matched."""
+    text = str(getattr(row, "exact_text", "") or "")
+    first, last = (getattr(row, "metadata", None) or {}).get("matched_range") or (0, len(text))
+    return text[first:last] if 0 <= first < last <= len(text) else text
+
+
 class EvidenceCandidateService:
     """Holds the retrieval service; ``find`` is the runner operation."""
+
+    # Embedding and reranking take a second or two; each statement locks the shared connection itself.
+    manages_project_locks = True
 
     def __init__(self, retrieval, project_manager=None):
         self.retrieval = retrieval
@@ -62,10 +78,12 @@ class EvidenceCandidateService:
             return False
 
     def find(self, query: str, *, board_artifact_ids: Iterable[str] = (), on_board_texts: Iterable[str] = (),
-             limit: int = DEFAULT_LIMIT, allowed_docs: Optional[List[str]] = None, **_ignored) -> Dict[str, Any]:
+             limit: int = DEFAULT_LIMIT, allowed_docs: Optional[List[str]] = None, meaning_first: bool = False,
+             **_ignored) -> Dict[str, Any]:
+        """``meaning_first`` ranks by meaning alone, and falls back to words when that finds nothing."""
         query = " ".join(str(query or "").split())[:MAX_QUERY_CHARS]
         limit = max(1, min(int(limit or DEFAULT_LIMIT), 50))
-        result = {"query": query, "items": [], "searched": 0,
+        result = {"query": query, "items": [], "searched": 0, "by_meaning": False,
                   "reranker": "cross-encoder" if self.reranker_available() else "lexical"}
         if len(query) < 3 or self.retrieval is None:
             return result
@@ -77,8 +95,13 @@ class EvidenceCandidateService:
         plan = self.retrieval.build_plan(query, allowed_docs=allowed_docs, max_results=pool,
                                          artifact_types=list(PASSAGE_TYPES), graph_expansion=0,
                                          use_reranker=encoder is None)
-        rows = list(self.retrieval.retrieve(plan) or [])
+        rows = []
+        if meaning_first:
+            rows = list(self.retrieval.retrieve(replace(plan, use_keyword=False, use_structured=False, use_reranker=False)) or [])
+            rows = [row for row in rows if _by_meaning(row)]
+        rows = rows or list(self.retrieval.retrieve(plan) or [])
         result["searched"] = len(rows)
+        result["by_meaning"] = any(_by_meaning(row) for row in rows)
         items = self._candidates(rows, query, set(board_artifact_ids or ()),
                                  {_fold(t) for t in on_board_texts or () if t}, pool)
         if encoder is not None and items:
@@ -96,7 +119,7 @@ class EvidenceCandidateService:
         paths = self._source_paths()
         own, seen, items = _fold(query), set(), []
         for row in rows:
-            text = " ".join(str(getattr(row, "exact_text", "") or "").split())
+            text = " ".join(_matched_text(row).split())
             folded = _fold(text)
             if len(text) < MIN_CHARS or folded in seen or folded == own:
                 continue

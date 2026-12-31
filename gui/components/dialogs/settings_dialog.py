@@ -573,11 +573,11 @@ class LLMControlsTab(QWidget):
         left = QWidget()
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(8, 8, 8, 8)
-        left_title = QLabel("Registered Blueprints")
+        left_title = QLabel("AI tasks")
         left_title.setStyleSheet(f"color: {fg}; font-weight: 700; padding: 0 2px 4px 2px;")
         left_layout.addWidget(left_title)
         self._search = QLineEdit()
-        self._search.setPlaceholderText("Filter by blueprint name or id...")
+        self._search.setPlaceholderText("Filter by name or id...")
         self._search.textChanged.connect(self._populate_blueprints)
         self._search.setStyleSheet(f"background: {bg_input}; color: {fg}; border: 1px solid {border}; border-radius: 4px; padding: 5px;")
         left_layout.addWidget(self._search)
@@ -600,10 +600,10 @@ class LLMControlsTab(QWidget):
         right = QWidget()
         right_layout = QVBoxLayout(right)
         right_layout.setContentsMargins(0, 0, 0, 0)
-        self._title = QLabel("Select a blueprint")
+        self._title = QLabel("Select an AI task")
         self._title.setStyleSheet(f"color: {fg}; font-weight: 700; padding: 10px 12px 2px 12px; background: {bg};")
         right_layout.addWidget(self._title)
-        self._step_hint = QLabel("Choose a blueprint to edit per-step LLM defaults.")
+        self._step_hint = QLabel("Choose a task to change the model settings of its steps.")
         self._step_hint.setWordWrap(True)
         self._step_hint.setStyleSheet(f"color: {muted}; padding: 0 12px 8px 12px; background: {bg};")
         right_layout.addWidget(self._step_hint)
@@ -658,7 +658,7 @@ class LLMControlsTab(QWidget):
             step_label = f"{count} LLM step" if count == 1 else f"{count} LLM steps"
             label = f"{label_text}\n{bp_id} • {step_label}"
             widget_item = QListWidgetItem(label)
-            widget_item.setToolTip(f"{label_text}\nBlueprint id: {bp_id}\n{step_label}")
+            widget_item.setToolTip(f"{label_text}\nId: {bp_id}\n{step_label}")
             widget_item.setData(Qt.ItemDataRole.UserRole, item)
             self._blueprint_list.addItem(widget_item)
             if bp_id == current:
@@ -670,8 +670,8 @@ class LLMControlsTab(QWidget):
             self._blueprint_list.setCurrentRow(selected_row)
         else:
             self._current_blueprint_id = None
-            self._title.setText("No matching blueprints")
-            self._step_hint.setText("Clear the filter to browse registered blueprints.")
+            self._title.setText("No matching tasks")
+            self._step_hint.setText("Clear the filter to see every task.")
             self._populate_steps([])
 
     def _open_prompt_editor(self) -> None:
@@ -690,12 +690,12 @@ class LLMControlsTab(QWidget):
         self._current_blueprint_id = data.get("id")
         steps = self._service.list_blueprint_steps(self._current_blueprint_id)
         count = len(steps)
-        self._title.setText(data.get("label") or self._current_blueprint_id or "Blueprint")
+        self._title.setText(data.get("label") or self._current_blueprint_id or "AI task")
         if count:
             suffix = "step" if count == 1 else "steps"
-            self._step_hint.setText(f"{count} configurable LLM_QUERY {suffix}. Overrides are saved per project and applied at runtime.")
+            self._step_hint.setText(f"{count} {suffix} with model settings. Changes are saved in this project.")
         else:
-            self._step_hint.setText("This registered blueprint does not contain any configurable LLM_QUERY steps.")
+            self._step_hint.setText("This task has no step with model settings.")
         self._populate_steps(steps)
 
     def _populate_steps(self, steps: list) -> None:

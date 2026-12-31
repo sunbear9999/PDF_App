@@ -133,7 +133,7 @@ class SourceImportService:
         with open(path, "rb") as stream:
             while True:
                 if cancel_check and cancel_check():
-                    raise RuntimeError("Import cancelled.")
+                    raise RuntimeError("Import canceled.")
                 chunk = stream.read(HASH_CHUNK_BYTES)
                 if not chunk:
                     break
@@ -179,7 +179,7 @@ class SourceImportService:
             with open(source, "rb") as src, partial.open("wb") as dst:
                 while True:
                     if cancel_check and cancel_check():
-                        raise RuntimeError("Import cancelled.")
+                        raise RuntimeError("Import canceled.")
                     chunk = src.read(HASH_CHUNK_BYTES)
                     if not chunk:
                         break

@@ -49,4 +49,4 @@ def test_failed_install_is_reported(tmp_path, monkeypatch):
                         lambda: [sys.executable, "-c", "import sys; sys.exit(126)"])
     monkeypatch.setattr(model_installation, "tesseract_path", lambda: "")
     result = ModelDependencyService(models_root=str(tmp_path)).install("tesseract_ocr")
-    assert not result["ok"] and "not authorised" in result["error"]
+    assert not result["ok"] and "not authorized" in result["error"]

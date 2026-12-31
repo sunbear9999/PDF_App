@@ -11,6 +11,11 @@ from core.models.entity_categories import type_label
 from gui.icons import icon
 
 
+def state_text(state):
+    """A stored state as it is shown: words, in American spelling. The stored value never changes."""
+    return str(state or "").replace("_", " ").replace("cancelled", "canceled")
+
+
 def artifact_columns(row):
     metadata = row.get("metadata") or {}
     artifact_type = row.get("artifact_type") or row.get("stage") or ""
@@ -19,7 +24,7 @@ def artifact_columns(row):
         else artifact_type,
         row.get("display_text") or row.get("exact_text") or row.get("normalized_text") or "",
         row.get("source_id") or "",
-        row.get("review_state") or row.get("status") or "",
+        state_text(row.get("review_state") or row.get("status")),
     )
 
 
@@ -34,7 +39,7 @@ def explore_columns(row, source_title):
     value = row.get("display_text") or row.get("exact_text") or row.get("normalized_text") or ""
     if row.get("artifact_type") == "entity" and metadata.get("mention_count") is not None:
         value = f"{value}  ·  {plural(metadata['mention_count'], 'mention')}"
-    state = row.get("review_state") or row.get("status") or ""
+    state = state_text(row.get("review_state") or row.get("status"))
     return kind_label(row), value, source_title(row.get("source_id")) if row.get("source_id") else "Whole project", state
 
 
@@ -181,8 +186,8 @@ def overview_text(snapshot: dict) -> str:
         f"Artifacts: {counts.get('total', len(artifacts))}\n"
         f"Artifact states: {dict(by_status)}\n"
         f"Artifact types: {dict(by_type)}\n"
-        f"Stage runs: {dict(run_status)}\n\n"
-        f"Argument roles are labelled by: {roles.get('active') or 'Built-in heuristic (no model)'}\n\n"
+        f"Stage runs: { {state_text(name): count for name, count in dict(run_status).items()} }\n\n"
+        f"Argument roles are labeled by: {roles.get('active') or 'Built-in heuristic (no model)'}\n\n"
         "Optional local models:\n" + ("\n".join(model_lines) or "- No manifests registered")
     )
 

@@ -4,6 +4,7 @@ import json
 import re
 import uuid
 from PySide6.QtCore import QMutex, QThread, QWaitCondition, Signal
+from core.registries import local_features
 from core.engine.action_model import AIActionBlueprint, ActionStep
 from core.engine.execution_result import ExecutionResult, SystemEvent
 from core.events.domains.workflow_events import WorkflowIntent, WorkflowPayload
@@ -599,19 +600,15 @@ class MasterActionRunner(QThread):
                     parsed_res = healed if success else final_result
 
             if step.step_id == "process_all_chunks" and isinstance(item, dict):
-                parsed_res = self._analysis_runtime().validate_chunk_observation_quotes(
-                    parsed_res,
-                    item.get("text", ""),
-                )
+                parsed_res = local_features.call("chunk_result", self, parsed_res, item.get("text", ""), default=parsed_res)
 
             if isinstance(parsed_res, list):
                 aggregated_results.extend(parsed_res)
             else:
                 aggregated_results.append(parsed_res)
 
-            # Analysis-pipeline chunk progress events
             if step.step_id == "process_all_chunks":
-                self._emit_chunk_progress(idx, len(target_list), parsed_res)
+                local_features.call("chunk_done", self, idx, len(target_list), parsed_res)
 
             self.step_complete.emit(
                 f"{step.step_id}_item_{idx}", str(final_result), sub_state.copy()
@@ -658,71 +655,6 @@ class MasterActionRunner(QThread):
         sub_state.setdefault("selected_model", self.state.get("selected_model"))
         sub_state.setdefault("target_id", self.state.get("target_id"))
         return sub_state
-
-    def _emit_chunk_progress(self, idx: int, total: int, parsed_res) -> None:
-        """Emit per-chunk analysis progress events (used by the analysis pipeline FOREACH)."""
-        try:
-            from core.events.event_bus import EventBus
-            from core.events.domains.analysis_events import AnalysisEvent, AnalysisPayload
-            bus = EventBus.get_instance()
-
-            # Hierarchical pipeline: EvidenceStoreStep already emitted CHUNK_EVIDENCE_READY.
-            # The compact-refs dict {chunk_id, refs} is not a chunk observation — skip CHUNK_RESULT.
-            if isinstance(parsed_res, dict) and "refs" in parsed_res and "chunk_id" in parsed_res:
-                bus.analysis_result_changed.emit(
-                    AnalysisEvent.PROGRESS,
-                    AnalysisPayload(
-                        doc_path=self.state.get("analysis_doc_path"),
-                        template_id=self.state.get("analysis_template_id"),
-                        run_id=self.state.get("analysis_run_id"),
-                        result={"message": f"Extracted evidence from chunk {idx + 1}/{total}"},
-                    ),
-                )
-                return
-
-            runtime = self._analysis_runtime()
-            contract = self.state.get("analysis_contract") or {}
-            if isinstance(parsed_res, dict) and runtime._is_chunk_observation(parsed_res):
-                chunk_norm = runtime._normalize_chunk_observation(parsed_res, idx)
-            else:
-                chunk_norm = runtime.normalize_graph_object(
-                    parsed_res if isinstance(parsed_res, dict) else {}, f"chunk{idx}", contract
-                )
-
-            bus.analysis_result_changed.emit(
-                AnalysisEvent.CHUNK_RESULT,
-                AnalysisPayload(
-                    doc_path=self.state.get("analysis_doc_path"),
-                    template_id=self.state.get("analysis_template_id"),
-                    run_id=self.state.get("analysis_run_id"),
-                    result={
-                        "chunk_number": idx + 1,
-                        "total_chunks": total,
-                        "doc_path": self.state.get("analysis_doc_path"),
-                        "chunk": chunk_norm,
-                    },
-                ),
-            )
-            bus.analysis_result_changed.emit(
-                AnalysisEvent.PROGRESS,
-                AnalysisPayload(
-                    doc_path=self.state.get("analysis_doc_path"),
-                    template_id=self.state.get("analysis_template_id"),
-                    run_id=self.state.get("analysis_run_id"),
-                    result={"message": f"Completed chunk {idx + 1}/{total}."},
-                ),
-            )
-        except Exception:
-            pass
-
-    def _analysis_runtime(self):
-        from core.engine.analysis_runtime import AnalysisRuntime
-        return AnalysisRuntime(
-            self.project_manager,
-            self.prompt_manager,
-            self.ontology_registry,
-        )
-
 
 # Backward-compat alias
 MasterWorkflowRunner = MasterActionRunner

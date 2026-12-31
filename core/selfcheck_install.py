@@ -71,12 +71,12 @@ class _Trial:
         self.queue.cancel(MODEL)
         until(lambda: not self.queue.job(MODEL).active)
         took = time.monotonic() - began
-        expect(self.queue.job(MODEL).state.value == "cancelled", "the job was not cancelled")
-        expect(took <= CANCEL_SECONDS, f"cancelling took {took:.1f} seconds")
+        expect(self.queue.job(MODEL).state.value == "cancelled", "the job was not canceled")
+        expect(took <= CANCEL_SECONDS, f"canceling took {took:.1f} seconds")
         until(lambda: not self.queue.busy())
         expect(self.queue.job(OTHER).state.value == "done", f"the next one failed: {self.queue.job(OTHER).error}")
         self.works(MODEL, 1.0)
-        return f"cancelled in {took:.1f} s and the next one ran"
+        return f"canceled in {took:.1f} s and the next one ran"
 
     def bad_files_keep_the_old_model(self) -> str:
         self.offer(MODEL, 2.0, published=b"x" * len(_model(2.0)))

@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from gui.base.core import UnifiedThemedMixin
+from gui.help.help_links import follow_link
 from gui.help.help_page import HelpPage
 from gui.icons import with_icon
 
@@ -117,7 +118,7 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
         store = getattr(hs, "progress_store", None)
         if spec is None or store is None:
             return "Open Walkthrough"
-        progress = store.load_walkthrough(spec)
+        progress = store.place_for(spec).load_walkthrough(spec)
         if progress.completed:
             return "Review Walkthrough"
         if progress.started:
@@ -201,7 +202,7 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
         if reg is None:
             return
         for tut in reg.listed():
-            done = store.load_walkthrough(tut).completed if store else False
+            done = store.place_for(tut).load_walkthrough(tut).completed if store else False
             facts = [f"{tut.minutes} min"] * bool(tut.minutes) + [tut.category] + ["finished"] * done
             item = QListWidgetItem(f"{tut.title}  ({', '.join(facts)})")
             if done:
@@ -325,19 +326,10 @@ class HelpCenterDialog(QDialog, UnifiedThemedMixin):
 
     def _follow(self, kind: str, target: str) -> None:
         """Links in a page; only these kinds do anything."""
-        from core.events.domains.help_events import HelpIntent, HelpPayload
         if kind == "topic":
             self.show_topic(target)
-        elif kind == "settings":
-            from gui.components.capability_gate import open_ai_setup
-            open_ai_setup(self._ctx, target, self)
-        elif kind == "tutorial":
-            self._ctx.bus.help_action_requested.emit(HelpIntent.START_TUTORIAL, HelpPayload(tutorial_id=target))
+        elif follow_link(self._ctx, f"{kind}:{target}", self) and kind in ("tutorial", "walkthrough"):
             self.accept()
-        elif kind == "walkthrough":
-            self._on_open_walkthrough()
-        elif kind == "dock":
-            self._ctx.bus.help_action_requested.emit(HelpIntent.OPEN_DOCK, HelpPayload(dock_id=target))
 
     # ------------------------------------------------------------------
     # Public API

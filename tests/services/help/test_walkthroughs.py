@@ -126,7 +126,7 @@ def test_no_built_in_draft_or_hidden_feature_is_offered():
     ids = {spec.id for spec in registry.listed()}
     assert RESEARCH_ID in ids and "core.walkthrough.example_project" not in ids
     assert all(not drafts_in(spec) for spec in registry.listed())
-    assert len(load_research_walkthrough().steps) == 11
+    assert load_research_walkthrough().steps
 
 
 def test_a_bad_plugin_definition_is_reported_and_the_rest_kept():

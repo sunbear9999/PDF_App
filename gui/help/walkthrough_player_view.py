@@ -9,7 +9,8 @@ from PySide6.QtWidgets import (
 from gui.components.action_tooltips import tooltip
 from gui.components.capability_gate import CapabilityNotice
 from gui.components.flow_layout import FlowLayout
-from gui.help.walkthrough_cards import CalloutCard, CollapsibleCard, HooksBar
+from gui.help.help_images import LINKS_ONLY, HelpText
+from gui.help.walkthrough_cards import CalloutCard, CollapsibleCard, HooksBar, TickRow
 from gui.icons import with_icon
 
 
@@ -18,6 +19,7 @@ def _text(parent: QWidget, markdown: bool = False) -> QLabel:
     label.setWordWrap(True)
     if markdown:
         label.setTextFormat(Qt.TextFormat.MarkdownText)
+        label.setTextInteractionFlags(LINKS_ONLY)
     return label
 
 
@@ -87,12 +89,13 @@ class PlayerView(QWidget):
             body.addWidget(card)
         self.needs = CapabilityNotice(self._ctx, page)             # what the whole walkthrough needs
         self.context_box = CalloutCard(page)
-        self.step_title, self.step_body = _text(page), _text(page, markdown=True)
-        self.step_body.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard)
+        self.step_title, self.step_body = _text(page), HelpText(page)
+        self.step_needs = _text(page)                               # "No models needed · Internet needed"
+        self.step_needs.setObjectName("WalkthroughNeeds")
         self.habit_box, self.ai_off_box = CalloutCard(page), CalloutCard(page)
         self.contradiction_box, self.loop_box = CalloutCard(page), CalloutCard(page)
-        for widget in (self.needs, self.context_box, self.step_title, self.habit_box, self.step_body, self.ai_off_box):
+        self.missing = CapabilityNotice(self._ctx, page)            # high up: its button must not lie below the edge
+        for widget in (self.needs, self.context_box, self.step_title, self.step_needs, self.missing, self.habit_box, self.step_body, self.ai_off_box):
             body.addWidget(widget)
         self._build_other_way(page, body)
         body.addWidget(self.contradiction_box)
@@ -105,11 +108,16 @@ class PlayerView(QWidget):
         self.hooks_bar = HooksBar(page)
         self.show_object = with_icon(QPushButton("", page), "select_target")
         self.tip = _text(page, markdown=True)
+        self.hints = _text(page, markdown=True)
+        self.hint_button = with_icon(QPushButton("", page), "idea")
+        self.hint_button.setToolTip("Hints open one at a time. None of them says what to conclude.")
         self.help_button = with_icon(QPushButton("Read more in Help", page), "help")
         self.completed_box = CalloutCard(page)
         for widget in (self.check_header, self.check_box, self.hooks_bar, self.tip):
             body.addWidget(widget)
         body.insertWidget(body.indexOf(self.hooks_bar), self.show_object, 0, Qt.AlignmentFlag.AlignLeft)
+        body.insertWidget(body.indexOf(self.tip), self.hints)
+        body.insertWidget(body.indexOf(self.tip), self.hint_button, 0, Qt.AlignmentFlag.AlignLeft)
         body.addWidget(self.help_button, 0, Qt.AlignmentFlag.AlignLeft)
         body.addWidget(self.completed_box)
         body.addStretch(1)
@@ -118,10 +126,8 @@ class PlayerView(QWidget):
 
     def _build_other_way(self, page: QWidget, body: QVBoxLayout) -> None:
         """Shown when the step needs something that is not installed."""
-        self.missing = CapabilityNotice(self._ctx, page)
         self.missing_text = _text(page, markdown=True)
         self.other_way = QPushButton("", page)
-        body.addWidget(self.missing)
         body.addWidget(self.missing_text)
         body.addWidget(self.other_way, 0, Qt.AlignmentFlag.AlignLeft)
 
@@ -142,7 +148,8 @@ class PlayerView(QWidget):
         self.skip = QPushButton(self._spec.label("skip", "Skip this step"), self)
         self.reset = QPushButton(self._spec.label("reset", "Reset"), self)
         self.reset.setToolTip("Clear your progress in this walkthrough. Your research is not touched.")
-        for button in (self.show_where, self.prev, self.next, self.skip, self.reset):
+        self.go_on = with_icon(QPushButton("Next walkthrough", self), "play")       # on the last step only
+        for button in (self.show_where, self.prev, self.next, self.go_on, self.skip, self.reset):
             row.addWidget(button)
         root.addLayout(row)
 
@@ -155,9 +162,9 @@ class PlayerView(QWidget):
         self.check_box.setVisible(bool(items))
         boxes = []
         for item in items:
-            box = QCheckBox(item.label, self.check_box)
-            box.setChecked(is_checked(item.id))
-            box.toggled.connect(lambda checked, key=item.id: on_toggled(key, checked))
-            self.check_layout.addWidget(box)
-            boxes.append(box)
+            row = TickRow(item.label, self.check_box)
+            row.box.setChecked(is_checked(item.id))
+            row.box.toggled.connect(lambda checked, key=item.id: on_toggled(key, checked))
+            self.check_layout.addWidget(row)
+            boxes.append(row.box)
         return boxes

@@ -497,7 +497,7 @@ class WorkspaceProcessOverlay(QFrame):
             self._reposition()
             
             from PySide6.QtCore import QTimer
-            QTimer.singleShot(2500, lambda: self._cleanup_job(job_id))
+            QTimer.singleShot(2500, self, lambda: self._cleanup_job(job_id))
     def _cleanup_job(self, job_id):
         if job_id in self.active_jobs:
             del self.active_jobs[job_id]
@@ -522,7 +522,7 @@ class WorkspaceProcessOverlay(QFrame):
             self.registry.kill_job(latest_job.id)
             
             from PySide6.QtCore import QTimer
-            QTimer.singleShot(1500, self._reset_btn)
+            QTimer.singleShot(1500, self, self._reset_btn)
 
     def _reset_btn(self):
         with_icon(self.btn_stop, "stop", "Stop")

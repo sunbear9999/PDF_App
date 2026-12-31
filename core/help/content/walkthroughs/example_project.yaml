@@ -1,90 +1,257 @@
 # =============================================================================
-# Papyrus — Guided Example Project Tutorial (SCAFFOLD, hidden from users)
+# The example project, part 1 of 4: from a claim to better evidence
 # =============================================================================
+# The other parts are example_look_wider.yaml, example_new_literature.yaml and
+# example_write_up.yaml. They link to each other: hide (`status: draft`) or publish all four at once.
 #
-# Every step here is a placeholder for the author of the example project to write.
-# Users see nothing of this file until
-#   1. the example project is built (assets/example_project/README.md),
-#   2. the `status: draft` line of a finished step is deleted, and
-#   3. the `status: draft` line of the whole tutorial, just below, is deleted.
-# Steps that are still drafts stay hidden then; the finished ones are shown.
+# Only the example project has these papers, notes and cards, so:
+#   context: example_project   the reader is asked to open the example first
+#   object: main-claim         a name from assets/example_project/objects.json; gives a "Show …" button
+# Three fields a step may also have:
+#   needs: []                  shown as "No models needed"; or a list of capabilities
+#   internet: true             shown as "Internet needed"
+#   hints: [...]               opened one at a time. Say where to look, never what to conclude.
 #
-# A step can point at a thing in the example project:
-#   object: main-claim        a name from assets/example_project/objects.json
-# The user gets a button "Show <its label>" that opens the document, card or finding.
-# Nothing is opened or changed until the user clicks it.
-#
-# The other fields are explained at the top of research_walkthrough.yaml.
+# The rest is explained at the top of research_walkthrough.yaml.
 # Look at the drafts:  PAPYRUS_WALKTHROUGH_DRAFTS=1 python main.py
 # Check this file:     python -m tools.walkthroughs check core/help/content/walkthroughs/example_project.yaml
 # =============================================================================
 id: core.walkthrough.example_project
-version: "1"
-status: draft
-title: "Guided Example Project Tutorial"
-category: "Getting started"
+version: "2"
+title: "Example project 1: find evidence for a claim"
+subtitle: Help finish an incomplete research project
+category: Getting started
 order: 4
+minutes: 25
+level: beginner
 context: example_project
-outcome: "TO WRITE: what the user can do afterwards."
-help: [core.help.example_project]
+outcome: You learned how to find evidence for a claim, create and edit highlights, and use the workspace
+help: [core.help.example_project, core.workspace.argument_map, core.integrity]
 steps:
-  - id: prepared_results
-    status: draft
-    title: "What Was Prepared for You"
-    # These facts are true of every example Papyrus ships; keep them when you edit the wording.
-    body: |
-      The sources in this project were processed ahead of time, on another computer. You can read all results now, without installing anything.
+- id: start
+  title: Introduction
+  needs: []
+  text: |
+    This project contains the question: **how should cities reduce urban heat?** It includes six published papers, notes on one of them, and a map with four claims (only one has evidence connected).
 
-      Your own sources need processing before their results appear. Search by meaning needs an embedding model, some recognition needs small models, and chat needs a chat model. Prepared results do not include those.
-    help: core.help.example_project
+    The rest is unfinished. Help fill in evidence for the remaining claims.
 
-  - id: explore_map
-    status: draft
-    title: "Look at the Research Map"
-    body: "TO WRITE: what the map shows and what to look for first."
-    # object: a card, for example the main claim
+    This is the first of four parts: **1** find evidence for a claim, **2** discover more in the sources, **3** find new sources, **4** write it up. All parts are recommended, but you can stop after any of them and come back later.
 
-  - id: unsupported_claims
-    status: draft
-    title: "Find a Claim without Evidence"
-    body: "TO WRITE"
-    # object: a claim without evidence
+    This is a fresh copy; edit it however you want, you can always {ui:Start over…} in the Welcome Center.
+  help: core.help.example_project
+- id: prepared
+  title: What's Already Completed
+  needs: []
+  text: |
+    These six papers have already been processed with small ML models and generated embeddings. You can see all extracted artifacts now, without installing anything. **Your own sources need processing first.**
 
-  - id: find_evidence
-    status: draft
-    title: "Find Evidence for It"
-    body: "TO WRITE. Find Evidence also works without any model, by words."
+    Three different types of models can be used in Papyrus to make research easier. **None are needed to use the app.**
 
-  - id: connect_evidence
-    status: draft
-    title: "Connect and Judge a Passage"
-    body: "TO WRITE: support, challenge or neither."
-    done_when: {more: project.links}
+    - An **embedding model** helps sort information by meaning, instead of just keywords.
+    - **Extraction models** help recognize people, places, concepts, and what a passage does.
+    - A **generative model** is a chatbot. It can help brainstorm, synthesize information, and give suggestions. *It won't write for you.*
 
-  - id: discover_concepts
-    status: draft
-    title: "Discover a Concept in the Intelligence Dock"
-    body: "TO WRITE"
+    You can install them at any time in [AI Setup](settings:model:nomic-embed-text). The full tutorial can be completed without any models, however some steps optionally include them. Any step that can include models says so, with a button to install them. 
 
-  - id: other_explanations
-    status: draft
-    title: "Consider Other Explanations"
-    body: "TO WRITE"
+    Click {ui:Intelligence} to see what has already been extracted from these papers. **All generated results, including those in the intelligence dock, should be treated as a starting point for research, not taken as the absolute truth. Always double check the source.**
+  target: dock.intelligence
+  before_actions: [{type: open_dock, dock_id: intelligence}]
+  done_when: {condition: dock_open.intelligence}
+  help: core.setup.kinds_of_processing
+- id: folders
+  title: Sorting Sources
+  needs: []
+  text: |
+    Above the list of sources, switch on {ui:Tags as folders}. Open both folders.
 
-  - id: methods_library
-    status: draft
-    title: "Use the Methodology Library"
-    body: "TO WRITE. The books can be read and searched by words without any model."
+    These papers have already been grouped into two categories: papers about trees, and papers about other things that matter for heat. A source can have several tags, and then it is in several folders.
+  target: explorer.tag_folders
+  done_when: {condition: explorer.tag_folders_on}
+  tip: Would one of these papers fit in both? Right-click it and choose "Manage Tags for This Document".
+  help: core.tags.overview
+- id: question
+  title: Read the question
+  needs: []
+  text: |
+    Open {ui:Other Tools} → {ui:Scratchpad}. It contains the researcher's question and goal. 
 
-  - id: brainstorm
-    status: draft
-    title: "Ask the Brainstorm Assistant for Open Questions"
-    body: "TO WRITE"
-    without:
-      capability: ai.chat
-      text: "TO WRITE: how to look for open questions by hand. The user can also skip this step."
+    Use the scratchpad for thinking, finished text goes somewhere else. Try adding your own line: an additional question you have, something you doubt, or other things you need to research to answer the question fully.
+  target: scratchpad.editor
+  before_actions: [{type: open_dock, dock_id: scratchpads}]
+  done_when: {changed: scratchpad.text}
+  hints:
+  - The question speaks of "communities" and of "strategies". Does the map cover both?
+  - Which word in the question could two people understand differently?
+  help: core.notes.scratchpads
+- id: read_note
+  title: Read a note
+  needs: []
+  text: |
+    Press the button below to go to a highlight in the European cities paper. Then **click the highlight**: a small box opens with the note.
 
-  - id: own_findings
-    status: draft
-    title: "Add a Finding of Your Own"
-    body: "TO WRITE"
+    The highlighted words are the paper's. The note is what the researcher made of them. Do they agree?
+  object: trees-lower-lst
+  target: reader.note_box
+  done_when: {more: reader.notes_opened}
+  help: core.annotations.highlights
+- id: edit_note
+  title: Edit the note
+  needs: []
+  text: |
+    In the box, rewrite the note in your own words or add to it. Press **Enter** to save.
+
+    A note is your interpretation of the section. A good one still makes sense when you no longer remember the page.
+  object: trees-lower-lst
+  target: reader.note_box
+  done_when: {changed: note.texts}
+  hints:
+  - Read the whole highlighted sentence. Does it name exceptions?
+  - What was measured, and where?
+  help: core.notes.overview
+- id: own_note
+  title: Create your own notes
+  needs: []
+  text: |
+    1. Select a sentence in any of the papers: hold the left mouse button and drag over it.
+    2. Right-click it, choose {ui:Highlight...} and a color.
+    3. In the box that opens, write why the passage matters. Press **Enter**.
+  target: dock.source_viewer
+  done_when: {more: project.notes}
+  hints: ["Most papers have an abstract at the beginning that states what it's about and what it claims. They also generally contain a section on its limitations, so you know where it is and isn't useful."]
+  help: core.annotations.highlights
+- id: map
+  title: Open the workspace
+  needs: []
+  text: |
+    Click {ui:Workspace}. The board contains a question, four claims, and quotes from the notes. Lines say how cards connect: evidence can support, contradict, or critique a claim.
+
+    Look at the claim **Trees are associated with cooler temperatures**. Then right-click one of the quotes connected to it and choose {ui:Jump to Source}.
+  object: main-claim
+  target: dock.workspace
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {more: reader.jumps}
+  help: core.workspace.nodes_edges
+- id: strength
+  title: How well supported is it?
+  needs: []
+  text: |
+    The claim has seven things connected to it. Its label says **1 source · not corroborated**.
+
+    All the evidence comes from the same paper, so they share its data, its method and its limits. Several findings of one study are not several studies.
+
+    Three of the seven are critiques. Read them: does each one refute the claim, or say where it holds?
+  object: main-claim
+  target: dock.workspace
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  tip: Highlights don't automatically populate the board. One highlight is currently missing, press "More tools" → "Inbox" to see it. If you think it is relevant, click add to board and connect it.
+  help: core.workspace.argument_map
+- id: gap
+  title: Decide what's missing
+  needs: []
+  text: |
+    1. On the board, **right-click** the claim **Trees are associated with cooler temperatures**.
+    2. Choose {ui:Add to To-do} → **Agreement and disagreement**.
+
+    This creates an item in your to-do list with three steps: find a source that agrees, find one that disagrees, compare the two. Don't only look for agreement, instead aim to see the whole picture. Press **Show** in the message that appears to see it in your list.
+
+    Adding things to your to-do list can help you remember what to come back to while focusing on other parts of your research.
+  object: main-claim
+  target: dock.workspace
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  tip: Papyrus can autofill the to-do list from multiple different spots. If you have your own task to add, type it in "Other Tools" → "To-do".
+  done_when: {more: project.todos}
+  help: core.todo
+- id: find
+  title: Look for evidence
+  needs: []
+  text: |
+    1. Select the claim about trees and press {ui:Find Evidence} on the board.
+    2. Press {ui:Jump to Source} on a passage from **another** paper. Read the surrounding context.
+    3. Do that with a second passage. 
+
+    These are candidates. A passage is listed because it is about the same thing, not because it agrees.
+
+    **An embedding model gives better results here.** It sorts passages by meaning, so sources that say things in different words will still match. Without one, Papyrus uses keywords, and you can still do this step, but the results won't be as strong.
+  object: main-claim
+  without:
+    capability: search.meaning
+    text: |
+      **Would you like to search by meaning?** The button {ui:Set up in AI Setup}, at the top of this step, opens the right place. Install **Ollama**, a free program that runs models, and the model **Nomic Embed Text** (about 270 MB).
+
+      The six papers were prepared with this model, so nothing has to be processed again. You need the internet only to download it; after that everything runs on this computer. Other embedding models exist, but the papers will need to be reprocessed to work with them.
+
+      **Not now?** Go on with this step as it is.
+  tip: 'More about embedding models: [Search by meaning](topic:core.setup.embeddings)'
+  target: workspace.find_evidence
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {all: [{condition: window_open.find_evidence}, {more: reader.jumps}]}
+  hints:
+  - Each passage starts with the name of its paper. Skip those from "Schwaab 2021"; that is the paper you have.
+  - Try a paper from the Trees folder that looks at more than one part of the world.
+  - In the cooling efficacy paper, look for a passage about climates or about "large variations".
+  help: core.evidence.connect
+- id: connect
+  title: Determine the Evidence's role
+  needs: []
+  text: |
+    In the {ui:Find Evidence} window, press what fits the passage you read:
+
+    - {ui:Supports}: a reason to believe the claim.
+    - {ui:Contradicts}: a reason against it.
+    - {ui:Add}: it belongs to the subject, but does neither.
+
+    Find evidence may return large sections where only parts relate to what you're looking for. If you don't want to add the whole passage, just click jump to source and highlight the parts that matter. 
+
+    Before you choose, check three things. Is it the authors' own result, or do they cite somebody? Do they measure the temperature of surfaces or of the air? Which places does it cover? The passages provided may lack important context needed to fully understand the meaning. Always jump to source and read more before making a decision. 
+
+    **Nothing fits?** That is a result as well. Press "I did this".
+  hints: ['If you choose to highlight just part of a passage, first add the highlight from your inbox. Then you can connect it to the claim either by using the connect tool, or right-clicking the claim with the highlight selected and choosing connect.']
+  target: workspace.find_evidence
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {more: project.evidence_sources}
+  help: core.integrity
+- id: close
+  title: See what changed
+  needs: []
+  text: |
+    Look at the claim again.
+
+    - A second paper that supports it: the label now says **2 sources support**.
+    - A second paper that contradicts it: the label still shows one supporting source, and more against the claim.
+
+    A label such as **Suggested: Settled** is based solely on counting what's currently connected. It does not weigh the critiques for you, and shouldn't be taken as definitive proof a claim is true.
+
+    If your reading changed your mind, change the wording of the claim.
+
+    Then open {ui:Other Tools} → {ui:To-do} and tick what you finished, or keep looking if you think you need more evidence.
+  object: main-claim
+  target: todo.list
+  before_actions: [{type: open_dock, dock_id: todo}]
+  done_when: {more: project.todos_done}
+  help: core.workspace.argument_map
+- id: your_turn
+  title: Same thing, different claims
+  needs: []
+  text: |
+    Three claims on the board have no evidence at all: about climate, about income, and about whether planting trees should come first.
+
+    Choose one and do the same: {ui:Find Evidence}, read, decide, connect. Two passages from different papers are a good start.
+  target: workspace.find_evidence
+  before_actions: [{type: open_dock, dock_id: workspaces}]
+  done_when: {more: project.evidence_links}
+  hints:
+  - The claim about income has two papers that deal with neighborhoods in the United States.
+  - The claim about climate has a review of many studies, and the paper you already know.
+  - The claim about planting trees says "should". Which papers compare trees with something else?
+- id: end
+  title: Conclusion
+  needs: []
+  text: |
+    You read an incomplete argument map, and began finishing it by finding and adding more evidence.
+
+    Your copy keeps everything.
+
+    **Part 2** shows the **Reading list**: it tells you which pages of your papers cover a concept, and which works they cite that you do not have. It also covers names and concepts, search by meaning, and the included books on method.
+
+    Go on with [Example project 2: look wider](tutorial:core.walkthrough.example_look_wider), or [start your own project](tutorial:core.walkthrough.first_project).

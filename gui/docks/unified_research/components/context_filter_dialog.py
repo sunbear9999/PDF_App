@@ -9,6 +9,7 @@ from core.events.domains.project_events import ProjectEvent
 from core.events.event_bus import EventBus
 from gui.utils.document_helpers import active_pdf_paths, document_labels, prune_doc_names
 from core.engine.workflow_context import load_global_ai_settings
+from core.registries import local_features
 from gui.icons import with_icon
 
 class ContextFilterDialog(QDialog):
@@ -63,12 +64,12 @@ class ContextFilterDialog(QDialog):
                                       "cards you selected. A Review button in the chat shows them; nothing is added until you approve it.")
         self.chk_workspace.setChecked(self.global_settings.get("output_workspace", False))
         
-        self.chk_analyses = QCheckBox("Search Saved Document Analyses")
-        self.chk_analyses.setChecked(self.global_settings.get("search_analyses", False))
+        self.chk_analyses = local_features.call("saved_analyses_option", self.global_settings, package=local_features.GUI)
         
         layout.addWidget(self.chk_rag)
         layout.addWidget(self.chk_workspace)
-        layout.addWidget(self.chk_analyses)
+        if self.chk_analyses is not None:
+            layout.addWidget(self.chk_analyses)
         
         sep1 = QFrame()
         sep1.setFrameShape(QFrame.Shape.HLine)
@@ -203,7 +204,8 @@ class ContextFilterDialog(QDialog):
             self.chk_include_manifest, self.chk_allow_manifest_updates, self.chk_include_selected_nodes
         ]
         for chk in targets:
-            chk.setEnabled(not checked)
+            if chk is not None:
+                chk.setEnabled(not checked)
 
     def _set_all(self, list_widget, state):
         for i in range(list_widget.count()):
@@ -214,7 +216,7 @@ class ContextFilterDialog(QDialog):
             "autopilot_enabled": self.chk_autopilot.isChecked(),
             "rag_enabled": self.chk_rag.isChecked(),
             "output_workspace": self.chk_workspace.isChecked(),
-            "search_analyses": self.chk_analyses.isChecked(),
+            "search_analyses": bool(self.chk_analyses is not None and self.chk_analyses.isChecked()),
             "include_manifest": self.chk_include_manifest.isChecked(),
             "allow_manifest_updates": self.chk_allow_manifest_updates.isChecked(),
             "include_selected_nodes": self.chk_include_selected_nodes.isChecked()

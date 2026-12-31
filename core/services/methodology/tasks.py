@@ -85,7 +85,7 @@ class MethodologyTasks:
         self.jobs.submit("pack", "Indexing imported methodology documents", work)
 
     def recognise_text(self, source_id: str) -> None:
-        self.jobs.submit("ocr", "Recognising text in a methodology document",
+        self.jobs.submit("ocr", "Recognizing text in a methodology document",
                          lambda progress, cancelled: self._recognise(source_id, progress, cancelled))
 
     # ------------------------------------------------------------ worker side
@@ -133,7 +133,7 @@ class MethodologyTasks:
             target = os.path.join(folder, os.path.basename(source["metadata"].get("original_name") or "document.pdf"))
             report: Dict[str, Any] = {}
             outcome = run_pdf_ocr(source["path"], mode="pdf", save_path=target, cancel_check=cancelled, report=report,
-                                  progress_callback=lambda done, total: progress("Recognising text", done, total),
+                                  progress_callback=lambda done, total: progress("Recognizing text", done, total),
                                   reserve_workers=self._reserve_workers)
             if cancelled() or outcome == CANCELLED_MESSAGE:
                 raise Cancelled()

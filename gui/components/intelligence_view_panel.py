@@ -59,6 +59,8 @@ class IntelligenceViewPanel(QWidget):
         self._action(actions, "Expand inspector…", "intelligence.expand_inspector", self.expand_inspector)
         if view_id in {"entities", "citations"}:
             self._action(actions, "Browse all occurrences…", "intelligence.browse_occurrences", self.browse_occurrences)
+        if view_id == "citations":
+            self._action(actions, "Open DOI", "intelligence.open_doi", self.open_doi)
         self._action(actions, "Browsing help", "intelligence.browsing_guide", self.show_guide)
         self._action(actions, "Reset view layout", "intelligence.reset_view_layout", self.reset_layout)
         if view_id in {'timeline','artifacts'}:
@@ -298,6 +300,9 @@ class IntelligenceViewPanel(QWidget):
 
     def browse_occurrences(self):
         self._call("_browse_occurrences", self.view_id)
+
+    def open_doi(self):
+        self._call("_open_reference_doi", self.view_id)
 
     def show_guide(self):
         bus = getattr(self.ctx, "bus", None)

@@ -17,6 +17,7 @@ from core.models.producer_contract import (
 from core.registries.intelligence_producer_registry import IntelligenceProducerRegistry
 from core.services.intelligence.producers.builtin import register_builtin_producers
 from core.services.intelligence.scheduler_accounting import SchedulerAccounting
+from core.services.intelligence.embedding_identity import same_model
 from core.services.intelligence.stage_fingerprint import matches_older_form, stage_fingerprint
 from core.services.intelligence.processing_policy_service import queue_priority
 
@@ -149,7 +150,8 @@ class IntelligenceScheduler(SchedulerAccounting):
         fingerprint = self._stage_fingerprint(source_id, stage, compute_hash=compute_hash)
         changed = [key for key in ("input_hash", "settings_hash", "dependency_hash",
                                    "producer_version", "model_name")
-                   if (latest.get(key) or "") != (fingerprint.get(key) or "")]
+                   if (latest.get(key) or "") != (fingerprint.get(key) or "")
+                   and not (key == "model_name" and same_model(latest.get(key), fingerprint.get(key)))]
         return not changed or (changed == ["dependency_hash"] and matches_older_form(
             self, self._source_by_id(source_id) or {}, stage, latest.get("dependency_hash") or ""))
 
@@ -261,7 +263,7 @@ class IntelligenceScheduler(SchedulerAccounting):
         if worker is not None and getattr(worker, "generation", self._generation) != self._generation:
             return _outcome(source_id, stage, StageStatus.CANCELLED.value, "Project closed")
         if cancel_check():
-            return _outcome(source_id, stage, StageStatus.CANCELLED.value, "Cancelled")
+            return _outcome(source_id, stage, StageStatus.CANCELLED.value, "Canceled")
         self._mark_running(source_id, stage, worker)
         if self.memory_manager is not None and stage not in _LIGHT_STAGES:
             # Frees idle models/caches first if the stage would not fit (worker thread).
@@ -302,7 +304,7 @@ class IntelligenceScheduler(SchedulerAccounting):
         run = _InlineRun(source_id, stage)
         generation = self._generation
         if cancel_check and cancel_check():
-            return _outcome(source_id, stage, StageStatus.CANCELLED.value, "Cancelled")
+            return _outcome(source_id, stage, StageStatus.CANCELLED.value, "Canceled")
         self._record_stage_run(run, StageStatus.RUNNING.value,
                                fingerprint=self._stage_fingerprint(source_id, stage))
         try:
@@ -411,7 +413,7 @@ class IntelligenceScheduler(SchedulerAccounting):
                 self._jobs_by_key.pop(key, None)
                 if record:
                     self._record_stage_status(key[0], key[1], StageStatus.CANCELLED.value,
-                                              error_text="Cancelled before it started")
+                                              error_text="Canceled before it started")
         return count
 
 

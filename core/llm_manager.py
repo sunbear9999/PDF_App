@@ -38,6 +38,10 @@ import fitz
 import requests
 from chromadb.config import Settings
 
+from core.backends.embedding_errors import EmbeddingServerUnavailable, refused
+from core.registries.embedding_profile_registry import profile_for
+from core.services.ai.embedding_batches import DEFAULT_TOKEN_LIMIT, one_vector_each
+
 
 # ---------------------------------------------------------------------------
 # Provider protocol
@@ -595,44 +599,39 @@ class OllamaProvider:
         return None
 
     def embed(self, text: str) -> List[float]:
-        payload = {
-            "model": self.EMBEDDING_MODEL,
-            "prompt": text,
-            "keep_alive": self._embedding_keep_alive(),
-            "options": {"num_ctx": 8192},
-        }
+        return self.embed_batch([text])[0]
+
+    def embed_batch(self, texts: List[str]) -> List[List[float]]:
+        """One vector per text. A text the model cannot read whole is refused, never shortened."""
         self._begin_use(self.EMBEDDING_MODEL)
         try:
-            response = requests.post(
-                f"{self.api_base}/embeddings", json=payload, timeout=(10, 300)
-            )
-            if response.status_code == 200:
-                return response.json().get("embedding")
-            raise RuntimeError(f"Server returned {response.status_code}: {response.text}")
-        except Exception as exc:
-            raise RuntimeError(f"Embedding failed: {exc}") from exc
+            response = self._embedding_request("embed", {"input": texts, "truncate": False})
+            if response.status_code == 404 and "model" not in response.text.lower():
+                return [self._embed_old_server(text) for text in texts]     # Ollama before 0.3
+            if response.status_code != 200:
+                raise refused(response.status_code, response.text, "Ollama")
+            return response.json().get("embeddings")
         finally:
             self._end_use(self.EMBEDDING_MODEL)
 
-    def embed_batch(self, texts: List[str]) -> List[List[float]]:
-        payload = {
-            "model": self.EMBEDDING_MODEL,
-            "input": texts,
-            "keep_alive": self._embedding_keep_alive(),
-            "options": {"num_ctx": 8192},
-        }
-        self._begin_use(self.EMBEDDING_MODEL)
+    def _embed_old_server(self, text: str) -> List[float]:
+        response = self._embedding_request("embeddings", {"prompt": text})
+        if response.status_code != 200:
+            raise refused(response.status_code, response.text, "Ollama")
+        return response.json().get("embedding")
+
+    def _embedding_request(self, route: str, content: dict):
+        payload = {"model": self.EMBEDDING_MODEL, "keep_alive": self._embedding_keep_alive(),
+                   "options": {"num_ctx": self.embedding_token_limit()}, **content}
         try:
-            response = requests.post(
-                f"{self.api_base}/embed", json=payload, timeout=(15, 600)
-            )
-            if response.status_code == 200:
-                return response.json().get("embeddings")
-        except Exception as exc:
-            print(f"[OllamaProvider] Batch embed failed, falling back to sequential: {exc}")
-        finally:
-            self._end_use(self.EMBEDDING_MODEL)
-        return [self.embed(t) for t in texts]
+            return requests.post(f"{self.api_base}/{route}", json=payload, timeout=(15, 600))
+        except requests.RequestException as exc:
+            raise EmbeddingServerUnavailable(f"Embedding failed: {exc}") from exc
+
+    def embedding_token_limit(self) -> int:
+        """What the installed model reports, else what is known about it."""
+        return (self.model_context_limit(self.EMBEDDING_MODEL)
+                or profile_for(self.EMBEDDING_MODEL).max_tokens or DEFAULT_TOKEN_LIMIT)
 
     def available_models(self) -> List[str]:
         try:
@@ -1367,21 +1366,25 @@ class LocalLLMManager:
         return scorer(prefix, completion, model)
 
     def get_embedding(self, text: str) -> List[float]:
-        return self._provider.embed(text)
+        return one_vector_each(self.get_batch_embeddings, [text], token_limit=self.embedding_token_limit())[0]
 
     def get_batch_embeddings(self, texts: List[str]) -> List[List[float]]:
+        """The plain request: raises EmbeddingTextTooLong when a text does not fit the model."""
         return self._provider.embed_batch(texts)
+
+    def embedding_token_limit(self) -> int:
+        limit = getattr(self._provider, "embedding_token_limit", None)
+        return (limit() if callable(limit) else 0) or profile_for(self._embedding_model_name()).max_tokens or DEFAULT_TOKEN_LIMIT
 
     def get_query_embedding(self, text: str) -> List[float]:
         """Embed a search query with the active model's query prefix (see EmbeddingProfileRegistry)."""
-        from core.registries.embedding_profile_registry import profile_for
-        return self.get_embedding(profile_for(self._embedding_model_name()).query(text))
+        return one_vector_each(self.get_batch_embeddings, [text], profile_for(self._embedding_model_name()).query,
+                               self.embedding_token_limit())[0]
 
     def get_document_embeddings(self, texts: List[str]) -> List[List[float]]:
-        """Embed indexed text with the active model's document prefix."""
-        from core.registries.embedding_profile_registry import profile_for
-        profile = profile_for(self._embedding_model_name())
-        return self.get_batch_embeddings([profile.document(text) for text in texts])
+        """Embed indexed text with the active model's document prefix: one vector per text, whatever its length."""
+        return one_vector_each(self.get_batch_embeddings, texts, profile_for(self._embedding_model_name()).document,
+                               self.embedding_token_limit())
 
     # -- ChromaDB management -------------------------------------------------
 
@@ -1429,6 +1432,7 @@ class LocalLLMManager:
     ):
         from core.models.intelligence_models import RetrievalPlan, SourceScope
         from core.services.intelligence.vector_filters import vector_where, filter_vector_payload
+        from core.services.intelligence.vector_parts import collapse
         plan = RetrievalPlan(
             query="", allowed_source_ids=list(allowed_source_ids or []),
             source_scope=SourceScope(display_names=[os.path.basename(value) for value in allowed_docs or []]),
@@ -1449,6 +1453,7 @@ class LocalLLMManager:
                         where=where_clause,
                         include=["documents", "metadatas", "distances"],
                     )
+                    results = collapse(results)
             except Exception as exc:
                 print(f"[LocalLLMManager] Centroid query failed: {exc}")
 

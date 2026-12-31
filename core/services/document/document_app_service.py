@@ -196,7 +196,8 @@ class DocumentAppService(QObject):
             if doc:
                 needs_ocr = self._check_needs_ocr(doc)
                 # We emit the raw doc object to the bus. The PDFViewer will catch this and render it.
-                payload = DocumentEventPayload(path=path, source_id=source_id, source_type="pdf", doc=doc, needs_ocr=needs_ocr)
+                payload = DocumentEventPayload(path=path, source_id=source_id, source_type="pdf", doc=doc, needs_ocr=needs_ocr,
+                                               context=dict(context or {}))
                 self.bus.source_opened.emit(SourceEvent.OPENED, payload)
                 self.bus.source_switched.emit(SourceEvent.SWITCHED, payload)
                 self.bus.document_opened.emit(DocumentEvent.DOCUMENT_OPENED, payload)

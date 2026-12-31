@@ -83,7 +83,7 @@ class BaseTab(QWidget):
             else: self.chat_layout.addWidget(widget)
 
             if hasattr(self, 'scroll_area'):
-                QTimer.singleShot(50, self._scroll_to_bottom_if_alive)
+                QTimer.singleShot(50, self, self._scroll_to_bottom_if_alive)
         elif hasattr(self, 'results_layout'):
             count = self.results_layout.count()
             if count > 0:
@@ -312,7 +312,7 @@ class BaseTab(QWidget):
                         )
                     except Exception:
                         pass
-                QTimer.singleShot(50, self._scroll_to_bottom_if_alive)
+                QTimer.singleShot(50, self, self._scroll_to_bottom_if_alive)
             elif hasattr(self, "status_lbl"):
                 with_icon(self.status_lbl, "error", f"Pipeline Failed: {msg}")
                 self.status_lbl.setStyleSheet("font-weight: bold; color: #ff4444;")

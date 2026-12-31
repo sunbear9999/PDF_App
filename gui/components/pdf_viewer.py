@@ -106,9 +106,11 @@ class PDFViewer(QGraphicsView):
         from gui.components.project_highlight_layer import ProjectHighlightLayer
         self.project_highlights = ProjectHighlightLayer(app_context, self)
         from gui.components.note_hit_controller import NoteHitController
+        from gui.components.text_drag import TextDragController
         self.note_hits = NoteHitController(app_context, self, self.project_highlights)
         from gui.components.document_link_layer import DocumentLinkLayer
         from gui.components.link_hover_controller import LinkHoverController
+        self.text_drag = TextDragController(self)
         self.document_links = DocumentLinkLayer(app_context, self)
         self.link_hover = LinkHoverController(app_context, self, self.document_links)
         from gui.components.reading_position import ReadingPositionReporter
@@ -121,7 +123,9 @@ class PDFViewer(QGraphicsView):
         self._data_select_request_id = None
         self.bus.data_dock_action_requested.connect(self._handle_data_dock_intent)
 
-        self.pending_jump = None
+        self.pdf_path = None                        # no paper yet
+        from gui.components.pdf_jump import PdfJump
+        self.places = PdfJump(self)
 
         self.search_bar = SearchBarWidget(self.viewport())
         self.search_bar.hide()
@@ -129,7 +133,6 @@ class PDFViewer(QGraphicsView):
         self.search_phrase_hits = []    # grouped list of {pdf, page, quads} (for navigation/count)
         self.current_hit_index = -1
         self.search_highlight_items = []
-        self.pending_search_jump = None
         self.current_links = []
         self.page_links = {}
 
@@ -240,7 +243,7 @@ class PDFViewer(QGraphicsView):
             if payload.page_num is not None:
                 self.reload_page(payload.page_num)
         elif intent == DocumentIntent.JUMP_TO_LOCATION:
-            self._jump_to_location(payload.page_num, payload.rects)
+            self.places.handle(payload)
 
     def _on_document_opened_event(self, event: DocumentEvent, payload: DocumentEventPayload):
         if event == DocumentEvent.DOCUMENT_OPENED and (payload.source_type or "pdf") == "pdf":
@@ -248,6 +251,7 @@ class PDFViewer(QGraphicsView):
 
     def _on_document_opened(self, path: str, doc: object, needs_ocr: bool):
         """Catches the document from the background service and renders it."""
+        self.link_hover.remember()                  # where the reader was, before the new paper takes over
         self.pdf_path = path
         self.load_document(doc)
 
@@ -490,34 +494,26 @@ class PDFViewer(QGraphicsView):
         if not self.search_phrase_hits: return
         self.current_hit_index = (self.current_hit_index + 1) % len(self.search_phrase_hits)
         self.search_bar.update_hits(self.current_hit_index + 1, len(self.search_phrase_hits))
-        self.navigate_to_current_hit()
+        self.navigate_to_current_hit(remember=False)
 
     def prev_search_hit(self):
         if not self.search_phrase_hits: return
         self.current_hit_index = (self.current_hit_index - 1) % len(self.search_phrase_hits)
         self.search_bar.update_hits(self.current_hit_index + 1, len(self.search_phrase_hits))
-        self.navigate_to_current_hit()
+        self.navigate_to_current_hit(remember=False)
 
-    def navigate_to_current_hit(self):
+    def navigate_to_current_hit(self, remember=True):
         if not self.search_phrase_hits or self.current_hit_index < 0: return
 
         phrase = self.search_phrase_hits[self.current_hit_index]
         self._current_hit_indices = set(phrase['hit_indices'])
         hit = {'pdf': phrase['pdf'], 'page': phrase['page'], 'rect': phrase['first_rect']}
 
-        if hit['pdf'] != getattr(self, "pdf_path", None):
-            self.pending_search_jump = hit
-            self.bus.document_action_requested.emit(
-                DocumentIntent.OPEN,
-                DocumentPayload(path=hit['pdf'])
-            )
-        else:
-            self.render_search_highlights()
-            page_num = hit['page']
-            if page_num < len(self.page_pixmaps):
-                self._execute_search_jump(hit)
-            else:
-                self.pending_search_jump = hit
+        self.places.to(hit['pdf'], lambda: self._show_search_hit(hit), remember=remember)
+
+    def _show_search_hit(self, hit):
+        self.render_search_highlights()
+        self._execute_search_jump(hit)
 
     def clear_search_highlights(self):
         for h in self.search_highlight_items:
@@ -560,18 +556,18 @@ class PDFViewer(QGraphicsView):
         if doc is None:
             return
         self.project_highlights.clear()
-        self.document_links.clear()
+        self.document_links.clear(history=False)
         if self.worker and self.worker.isRunning():
             self.worker.stop()
             self.worker.wait()
 
         self.doc = doc
+        self.text_drag.forget()
         self.annot_manager.clear_selection()
         self.clear_search_highlights()
         self.scene.clear()
         self.page_placeholders.clear()
         self.page_pixmaps.clear()
-        self.pending_jump = None
         self.current_links = []
         self.page_links = {}
 
@@ -622,7 +618,7 @@ class PDFViewer(QGraphicsView):
         self.worker.start()
 
         self.verticalScrollBar().valueChanged.connect(self._on_scroll)
-        QTimer.singleShot(0, self._on_scroll)
+        QTimer.singleShot(0, self, self._on_scroll)
         # Failsafe: force call to _on_scroll to ensure render_queue is filled
         self._on_scroll()
 
@@ -639,7 +635,9 @@ class PDFViewer(QGraphicsView):
         if hasattr(self, "reading_widget"):
             self.reading_controller.pause()
             self.reading_widget.hide()
+        self.places.document_loaded()
         return True
+
     def swap_document_handle(self, new_doc):
         """Safely updates the document handle and restarts the background thread."""
         # 1. Stop the active render thread safely
@@ -648,6 +646,7 @@ class PDFViewer(QGraphicsView):
             self.worker.wait()
 
         self.doc = new_doc
+        self.text_drag.forget()
 
         # 2. Clear out the old render queue to prevent stale requests
         while not self.render_queue.empty():
@@ -681,7 +680,6 @@ class PDFViewer(QGraphicsView):
 
         try:
             from PySide6.QtGui import QPixmap
-            from PySide6.QtCore import QTimer
             if getattr(self, 'dark_mode_enabled', False):
                 qimage.invertPixels(QImage.InvertMode.InvertRgb)
             pixmap = QPixmap.fromImage(qimage)
@@ -699,33 +697,16 @@ class PDFViewer(QGraphicsView):
             # 🔥 Cleanly render highlights using the new memory manager
             self._draw_standard_highlights(page_num, self.page_pixmaps[page_num])
 
-            # Check if there is a pending jump waiting for this page to finish rendering
-            if getattr(self, 'pending_jump', None) and self.pending_jump[0] == page_num:
-                p_num, a_id = self.pending_jump
-                self.pending_jump = None
-                QTimer.singleShot(100, lambda: self._execute_jump(p_num, a_id))
-
-            # Check if there is a pending search jump waiting for this page to finish rendering
-            if getattr(self, 'pending_search_jump', None) and self.pending_search_jump['page'] == page_num:
-                s_hit = self.pending_search_jump
-                self.pending_search_jump = None
-                QTimer.singleShot(100, lambda: self._execute_search_jump(s_hit))
-
         except Exception as e:
             print(f"Error handling ready page {page_num}: {e}")
 
         if self.search_hits:       # a citation's rectangles have no search text
-            self._apply_search_highlights_to_page(page_num, self.page_pixmaps[page_num])
+            page_item = self.page_pixmaps[page_num]
+            for item in [each for each in self.search_highlight_items if each.parentItem() is page_item]:
+                self.scene.removeItem(item)             # drawn again: marks must not pile up
+                self.search_highlight_items.remove(item)
+            self._apply_search_highlights_to_page(page_num, page_item)
 
-        if self.pending_jump and self.pending_jump[0] == page_num:
-            p_num, a_id = self.pending_jump
-            self.pending_jump = None
-            QTimer.singleShot(100, lambda: self._execute_jump(p_num, a_id))
-
-        if self.pending_search_jump and self.pending_search_jump['page'] == page_num:
-            s_hit = self.pending_search_jump
-            self.pending_search_jump = None
-            QTimer.singleShot(100, lambda: self._execute_search_jump(s_hit))
     def _on_scroll(self, *args):
         # Determine which pages are visible in the viewport
         if not self.page_rects:
@@ -793,7 +774,7 @@ class PDFViewer(QGraphicsView):
                 page = len(self.doc) - 1
             self.jump_to_page(page)
             # Force scroll bar to update and HUD to refresh
-            QTimer.singleShot(0, self._on_scroll)
+            QTimer.singleShot(0, self, self._on_scroll)
         except Exception:
             pass
 
@@ -1132,27 +1113,14 @@ class PDFViewer(QGraphicsView):
                 event.accept()
             return
 
-        # Handle PDF links before selection/annotation behavior.
-        if is_left and self._doc_valid():
-            scene_pos = self._event_scene_pos(event)
-            if self.link_hover.click(scene_pos):
-                event.accept()
-                return
-            link = self._get_link_at_scene_pos(scene_pos)
-            if link:
-                if self._open_link_target(link):
-                    return
-            if not is_shift and self.note_hits.press(scene_pos):
-                event.accept()
-                return
-
-        if is_right and self.annot_manager.has_selection():
-            scene_pos = self._event_scene_pos(event)
-            if self.annot_manager.is_pos_in_selection(scene_pos):
+        if is_right:
+            if self.annot_manager.has_selection():
                 self.annot_manager.show_context_menu(event.globalPosition().toPoint())
-                return
+            else:
+                self._status_tip("Drag over text with the left mouse button to select it, then right-click.")
+            return
 
-        if is_right or (is_left and is_shift):
+        if is_left and is_shift:                    # selects from anywhere, also from beside the text
             self.setDragMode(QGraphicsView.DragMode.NoDrag)
             self.viewport().setCursor(Qt.CursorShape.IBeamCursor)
             self.annot_manager.start_selection(event)
@@ -1160,32 +1128,45 @@ class PDFViewer(QGraphicsView):
 
         if is_left:
             scene_pos = self._event_scene_pos(event)
-
-            if self.annot_manager.has_selection() and not self.annot_manager.is_pos_in_selection(scene_pos):
-                self.annot_manager.clear_selection()
-
+            if self._doc_valid() and (self.text_drag.is_text(scene_pos) or self._is_clickable(scene_pos)):
+                self.text_drag.press(event, scene_pos)      # a click or a selection: the next move tells
+                event.accept()
+                return
+            self.annot_manager.clear_selection()
             self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
-            page_idx, page_item = self.annot_manager._get_page_at_pos(scene_pos)
-
-            if page_idx != -1 and self._doc_valid():
-                local_pos = page_item.mapFromScene(scene_pos)
-                pdf_x, pdf_y = local_pos.x() / self.base_zoom, local_pos.y() / self.base_zoom
-                point = fitz.Point(pdf_x, pdf_y)
-                try:
-                    page = self.doc.load_page(page_idx)
-                    for annot in page.annots():
-                        # 🔥 Expand the hitbox slightly to make thin lines easier to click
-                        hitbox = annot.rect + (-2, -2, 2, 2)
-
-                        if hitbox.contains(point) and annot.info:
-                                title = annot.info.get("title", "")
-                                if title.startswith("UserNote") or title.startswith("AINote"):
-                                    self._adopt_physical_note(annot, page_idx)
-                                    return
-                except Exception as e:
-                    print(f"Ignoring PyMuPDF annot error: {e}")
-
             super().mousePressEvent(event)
+
+    def _is_clickable(self, scene_pos):
+        return bool(self.document_links.hit_at(scene_pos) or self._get_link_at_scene_pos(scene_pos)
+                    or self.note_hits.is_over(scene_pos) or self._physical_note_at(scene_pos))
+
+    def _click(self, scene_pos):
+        """Links first, then notes; a click on plain text only takes the selection away."""
+        self.annot_manager.clear_selection()
+        if self.link_hover.click(scene_pos):
+            return
+        link = self._get_link_at_scene_pos(scene_pos)
+        if (link and self._open_link_target(link)) or self.note_hits.press(scene_pos):
+            return
+        found = self._physical_note_at(scene_pos)
+        if found:
+            self._adopt_physical_note(*found)
+
+    def _physical_note_at(self, scene_pos):
+        """(annotation, page) of a note stored inside the PDF file itself."""
+        page_idx, page_item = self.annot_manager._get_page_at_pos(scene_pos)
+        if page_idx == -1 or not self._doc_valid():
+            return None
+        local_pos = page_item.mapFromScene(scene_pos)
+        point = fitz.Point(local_pos.x() / self.base_zoom, local_pos.y() / self.base_zoom)
+        try:
+            for annot in self.doc.load_page(page_idx).annots():
+                hitbox = annot.rect + (-2, -2, 2, 2)        # thin lines are easier to click
+                if hitbox.contains(point) and (annot.info or {}).get("title", "").startswith(("UserNote", "AINote")):
+                    return annot, page_idx
+        except Exception as e:
+            print(f"Ignoring PyMuPDF annot error: {e}")
+        return None
 
     def _adopt_physical_note(self, annot, page_idx):
         """A note stored inside the PDF file opens the guarded adoption preview (the file is never changed)."""
@@ -1201,6 +1182,8 @@ class PDFViewer(QGraphicsView):
             event.accept()
         elif self.annot_manager.is_selecting:
             self.annot_manager.update_selection(event)
+        elif self.text_drag.move(event):
+            event.accept()
         else:
             super().mouseMoveEvent(event)
             if self._doc_valid():
@@ -1219,7 +1202,10 @@ class PDFViewer(QGraphicsView):
                 elif self.note_hits.move(scene_pos, event.position().toPoint()):
                     self.viewport().setToolTip("")
                 else:
-                    self.viewport().unsetCursor()
+                    if not event.buttons() and self.text_drag.is_text(scene_pos):
+                        self.viewport().setCursor(Qt.CursorShape.IBeamCursor)
+                    else:
+                        self.viewport().unsetCursor()
                     self.viewport().setToolTip(self.annot_manager.selection_tooltip(scene_pos))
 
     def mouseReleaseEvent(self, event):
@@ -1227,6 +1213,11 @@ class PDFViewer(QGraphicsView):
             self._finish_data_rect_selection(event)
             if getattr(self, "data_select_btn", None):
                 self.data_select_btn.setChecked(False)
+            event.accept()
+            return
+        clicked = self.text_drag.release() if event.button() == Qt.MouseButton.LeftButton else None
+        if clicked is not None:
+            self._click(clicked)
             event.accept()
             return
         if self.annot_manager.is_selecting:
@@ -1269,14 +1260,11 @@ class PDFViewer(QGraphicsView):
     def jump_to_page(self, page_num):
         if 0 <= page_num < len(self.page_rects):
             self._scroll_to_scene_y(self.page_rects[page_num].top())
-            QTimer.singleShot(0, self._on_scroll)
+            QTimer.singleShot(0, self, self._on_scroll)
             # Scroll event will reposition HUD and trigger buffer update
 
     def jump_to_annotation(self, page_num, annot_id):
-        if page_num >= len(self.page_placeholders):
-            self.pending_jump = (page_num, annot_id)
-        else:
-            self._execute_jump(page_num, annot_id)
+        self._execute_jump(page_num, annot_id)
 
     def _jump_to_location(self, page_num, rects=None):
         """Scroll the viewer to a page, optionally framing a specific PDF-coordinate bbox."""
@@ -1390,6 +1378,7 @@ class PDFViewer(QGraphicsView):
                         self.page_hud.update_hud(page_num + 1, len(self.doc))
                     return
             self.jump_to_page(page_num)
+            self.places.project_highlight(page_num, annot_id)
 
     def _execute_search_jump(self, hit):
         page_num = hit['page']
@@ -1461,7 +1450,7 @@ class PDFViewer(QGraphicsView):
         self.load_document(self.doc)
 
         # 6. Restore our scroll position (using a tiny delay to let the UI update first)
-        QTimer.singleShot(50, lambda: vbar.setValue(int(scroll_ratio * vbar.maximum())))
+        QTimer.singleShot(50, self, lambda: vbar.setValue(int(scroll_ratio * vbar.maximum())))
     def _get_dpi_scale(self):
         try:
             w = self.window()

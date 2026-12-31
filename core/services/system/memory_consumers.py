@@ -47,7 +47,7 @@ def register_core_consumers(memory, core) -> None:
         ("onnx:nli_relations", "NLI relation scorer", getattr(core, "nli_relation_scorer", None)),
         ("onnx:sentence_classifier", "Custom sentence-role model",
          getattr(core, "sentence_classifier_service", None)),
-        ("onnx:gliner", "Multilingual entity recogniser (GLiNER)", getattr(core, "gliner_runtime", None)),
+        ("onnx:gliner", "Multilingual entity recognizer (GLiNER)", getattr(core, "gliner_runtime", None)),
         ("onnx:sentence_encoder", "Sentence encoder", getattr(core, "sentence_encoder", None)),
     ):
         runtime = getattr(service, "runtime", None)

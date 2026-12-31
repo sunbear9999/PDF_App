@@ -23,6 +23,7 @@ from PySide6.QtCore import QObject
 from core.events.domains.help_events import HelpEvent, HelpIntent
 from core.help.walkthrough_loader import RESEARCH_ID
 from core.utils.managed_signal_mixin import _ManagedSignalMixin
+from gui.help.example_opener import ExampleTutorialOpener
 from gui.help.whats_this_handler import WhatsThisHandler
 from gui.help.f1_help_handler import handle_f1_help
 
@@ -53,6 +54,7 @@ class HelpGUICoordinator(QObject, _ManagedSignalMixin):
         self._mw = main_window
         self._ctx = app_context
         self._overlay = None  # TutorialOverlay — created lazily
+        self._example_opener: Optional[ExampleTutorialOpener] = None
 
         hs = getattr(app_context, "help_service", None)
         if hs is None:
@@ -72,6 +74,7 @@ class HelpGUICoordinator(QObject, _ManagedSignalMixin):
         self._track_connection(app_context.bus.help_action_requested, self._handle_intent)
         self._track_connection(app_context.bus.help_event_occurred, self._handle_event)
         self._track_connection(app_context.bus.theme_changed, self._on_theme_changed)
+        self._example_opener = ExampleTutorialOpener(app_context, self._open_walkthrough, parent=self)
 
     # ------------------------------------------------------------------
     # Intent dispatch
@@ -154,6 +157,8 @@ class HelpGUICoordinator(QObject, _ManagedSignalMixin):
         manager = getattr(self._mw, "dock_manager", None)
         if manager is None:
             return
+        if self._example_opener is not None:
+            self._example_opener.forget()
         page = manager.spawn("walkthrough").widget()
         if not walkthrough_id:
             page.show_list()
@@ -212,5 +217,7 @@ class HelpGUICoordinator(QObject, _ManagedSignalMixin):
 
     def shutdown(self) -> None:
         self._disconnect_all_tracked()
+        if self._example_opener is not None:
+            self._example_opener.shutdown()
         if self._whats_this and self._whats_this.is_active():
             self._whats_this.deactivate()

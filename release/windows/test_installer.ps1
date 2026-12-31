@@ -40,6 +40,10 @@ $entries = @(Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\U
 Assert ($entries.Count -eq 1) "Windows lists Papyrus once"
 Assert ($entries[0].DisplayVersion -eq $Version) "Windows lists the new version"
 
+$classes = "HKCU:\Software\Classes"
+Assert ((Get-Item "$classes\.pdfproj").GetValue("") -eq "Papyrus.Project") "project files belong to Papyrus"
+Assert ((Get-Item "$classes\Papyrus.Project\shell\open\command").GetValue("") -eq "`"$app\Papyrus.exe`" `"%1`"") "a double-click passes the project to Papyrus"
+
 foreach ($name in "openalex_journals.sqlite", "doaj_journals.sqlite", "retraction_watch.sqlite") {
     $installed = Get-ChildItem "$app\_internal\assets\journal_data\$name" -ErrorAction SilentlyContinue
     $source = "assets\journal_data\$name"
@@ -75,5 +79,6 @@ $uninstaller = Get-ChildItem "$app\unins*.exe" | Select-Object -First 1
 Assert ((Run $uninstaller.FullName @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")) -eq 0) "it uninstalls"
 Start-Sleep -Seconds 5
 Assert (-not (Test-Path "$app\Papyrus.exe")) "the program is gone"
+Assert (-not (Test-Path "$classes\Papyrus.Project")) "project files no longer point to the removed program"
 Assert ((Get-Content $keep) -eq "mine") "settings survive the uninstall"
 Assert ((Get-Content $project) -eq "mine") "projects survive the uninstall"

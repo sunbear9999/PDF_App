@@ -60,6 +60,23 @@ def _source_chip(node):
     return f"{title} p. {page}" if page not in (None, "") else title
 
 
+def corroboration_text(metrics):
+    """How many documents support the claim: a separate fact from how strong the evidence is."""
+    count = metrics.get(C.METRIC_SUPPORTING_SOURCES) or 0
+    if not count:
+        return "", ""
+    if count >= C.CORROBORATED_AT:
+        return f"{count} sources support", "badge_for"
+    only = (metrics.get(C.METRIC_SOURCES) or 0) <= 1
+    return f"1 {'source' if only else 'supporting source'} · not corroborated", "badge_gap"
+
+
+def corroboration_tip(node):
+    from gui.workspace.card_badges import tooltip_for
+    return (tooltip_for(node, C.METRIC_SOURCES) + "<br>Several findings from one source are not independent of each other. "
+            "Strength says how strong the connected evidence is; this says how many sources agree.")
+
+
 def _chip_text(node, block):
     metrics, props, key = _metrics(node), _props(node), block.id
     source = block.source
@@ -67,6 +84,8 @@ def _chip_text(node, block):
         return _source_chip(node), "badge_neutral"
     value = metrics.get(source.split(".", 1)[1]) if source.startswith("metrics.") else (
         props.get(source.split(".", 1)[1]) if source.startswith("properties.") else None)
+    if source.endswith(C.METRIC_SUPPORTING_SOURCES):
+        return corroboration_text(metrics)
     if source.endswith(C.METRIC_ASSUMPTIONS):
         if not value:
             return "", ""
@@ -126,7 +145,8 @@ def collect(node, blueprint):
         elif kind == "chip":
             text, role = _chip_text(node, block)
             if text:
-                rows.append({"type": kind, "text": text, "role": role, "tip": block.label})
+                tip = corroboration_tip(node) if block.source.endswith(C.METRIC_SUPPORTING_SOURCES) else block.label
+                rows.append({"type": kind, "text": text, "role": role, "tip": tip})
         elif kind == "headline":
             text = benchmark_headline(props)
             if text:

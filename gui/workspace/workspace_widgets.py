@@ -5,7 +5,7 @@ from PySide6.QtWidgets import (QMenu, QPushButton, QFrame, QHBoxLayout, QLabel,
                                QComboBox, QDialog, QVBoxLayout, QListWidget, QListWidgetItem,
                                QTabWidget, QWidget, QMessageBox, QScrollArea, QSizePolicy)
 from PySide6.QtGui import QPainterPath, QPainterPathStroker, QStandardItemModel, QStandardItem, QCursor
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGraphicsLineItem
 from core.utils.workspace_utils import format_highlight_item_label
 from gui.icons import with_icon
@@ -406,11 +406,7 @@ class EntityRefsDialog(QDialog):
             if _p:
                 from core.events.domains.document_events import DocumentIntent, DocumentPayload
                 self._bus.document_action_requested.emit(
-                    DocumentIntent.OPEN, DocumentPayload(path=_p, source_type="pdf")
-                )
-                QTimer.singleShot(120, lambda: self._bus.document_action_requested.emit(
-                    DocumentIntent.JUMP_TO_LOCATION, DocumentPayload(path=_p, page_num=_pg)
-                ))
+                    DocumentIntent.JUMP_TO_LOCATION, DocumentPayload(path=_p, page_num=_pg))
 
         btn_open.clicked.connect(_open)
         footer.addWidget(btn_open)

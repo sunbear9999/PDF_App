@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QTimer
 from core.events.domains.metadata_events import PromptIntent, PromptPayload
+from core.registries import local_features
 from gui.icons import add_item, with_icon
 class PromptEditorDialog(QDialog):
     def __init__(self, prompt_manager, parent=None, app_context=None, trace_id=None, trace_record=None):
@@ -71,8 +72,9 @@ class PromptEditorDialog(QDialog):
 
         # View Mode Switcher
         self.view_mode_combo = QComboBox()
-        for name, label in (("folder_open", "View by Category"), ("mapping", "View by Blueprint Pipeline"),
-                            ("chart", "View by Analysis Mode"), ("puzzle", "View by Widget")):
+        self._local_views = local_features.call("prompt_views", package=local_features.GUI, default=[])
+        for name, label in (("folder_open", "View by Category"), ("mapping", "View by Task"),
+                            ("puzzle", "View by Widget"), *((icon, text) for icon, text, _fill in self._local_views)):
             add_item(self.view_mode_combo, name, label)
         self.view_mode_combo.currentIndexChanged.connect(self._on_view_mode_changed)
         left_layout.addWidget(self.view_mode_combo)
@@ -153,7 +155,7 @@ class PromptEditorDialog(QDialog):
         self._load_blueprint_dropdown()
         self._populate_tree()
         if self.trace_id or self.trace_record:
-            QTimer.singleShot(0, self.open_trace)
+            QTimer.singleShot(0, self, self.open_trace)
 
     def _apply_theme(self):
         self.setStyleSheet(f"""
@@ -213,7 +215,7 @@ class PromptEditorDialog(QDialog):
             for label in sorted(self._all_blueprints_cache.keys()):
                 self.blueprint_combo.addItem(label, self._blueprint_ids_by_label.get(label))
         else:
-            self.blueprint_combo.addItem("No blueprints available.")
+            self.blueprint_combo.addItem("No tasks available.")
 
         self.blueprint_combo.blockSignals(False)
 
@@ -227,9 +229,9 @@ class PromptEditorDialog(QDialog):
         elif idx == 1:
             self._populate_blueprint_tree()
         elif idx == 2:
-            self._populate_analysis_mode_tree()
-        else:
             self._populate_widget_tree()
+        else:
+            self._local_views[idx - 3][2](self)
 
         self.tree.blockSignals(False)
 
@@ -268,7 +270,7 @@ class PromptEditorDialog(QDialog):
         blueprint = self._all_blueprints_cache.get(bp_name)
         if not blueprint:
             if not self._trace_as_dict():
-                empty_item = QTreeWidgetItem(self.tree, ["No blueprints loaded — check app_context wiring"])
+                empty_item = QTreeWidgetItem(self.tree, ["No tasks found"])
                 empty_item.setFlags(empty_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
                 empty_item.setForeground(0, Qt.GlobalColor.red)
             return
@@ -286,7 +288,7 @@ class PromptEditorDialog(QDialog):
                 p_item.setData(0, Qt.ItemDataRole.UserRole, p_key)
                 p_item.setForeground(0, Qt.GlobalColor.cyan)
         else:
-            empty_item = QTreeWidgetItem(global_node, ["No context injectors used by this blueprint"])
+            empty_item = QTreeWidgetItem(global_node, ["No context is added for this task"])
             empty_item.setFlags(empty_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
 
         for step_data in prompt_usage["steps"]:
@@ -357,51 +359,6 @@ class PromptEditorDialog(QDialog):
             })
             details_item.setForeground(0, Qt.GlobalColor.cyan)
     
-    def _populate_analysis_mode_tree(self):
-        project_manager = (
-            getattr(self._ctx, 'project_manager', None)
-            or getattr(self.parent(), 'project_manager', None)
-        )
-        templates = project_manager.get_analysis_templates() if project_manager and hasattr(project_manager, "get_analysis_templates") else []
-        usage_rows = self.prompt_service.get_analysis_template_prompt_usage(templates)
-        if not usage_rows:
-            empty = QTreeWidgetItem(self.tree, ["No analysis modes found"])
-            empty.setFlags(empty.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-            return
-
-        for row in usage_rows:
-            mode_node = with_icon(QTreeWidgetItem(self.tree, [f"{row['title']} via {row.get('blueprint', 'Document Analysis blueprint')}"]), "chart")
-            mode_node.setFlags(mode_node.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-            mode_node.setExpanded(True)
-
-            pipeline_node = QTreeWidgetItem(mode_node, ["Blueprint pipeline: analysis_contract -> chunk_document -> quote selection per section -> compact numbered quotes -> synthesis pass -> final graph builder -> finalize_analysis"])
-            pipeline_node.setFlags(pipeline_node.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-
-            editable_node = QTreeWidgetItem(mode_node, ["Editable shared PromptManager keys used by this mode"])
-            editable_node.setFlags(editable_node.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-            editable_node.setExpanded(True)
-            for prompt_key in dict.fromkeys(row["prompts"]):
-                prompt_item = QTreeWidgetItem(editable_node, [prompt_key])
-                prompt_item.setData(0, Qt.ItemDataRole.UserRole, prompt_key)
-
-            rendered_node = QTreeWidgetItem(mode_node, ["Rendered LLM prompts/previews"])
-            rendered_node.setFlags(rendered_node.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-            rendered_node.setExpanded(True)
-            for preview in row.get("rendered", []):
-                title = preview.get("title") or "Rendered prompt"
-                prompt_item = QTreeWidgetItem(rendered_node, [title])
-                prompt_item.setData(0, Qt.ItemDataRole.UserRole, {
-                    "preview": True,
-                    "title": title,
-                    "content": preview.get("content", ""),
-                })
-                prompt_item.setForeground(0, Qt.GlobalColor.cyan)
-
-            detail = QTreeWidgetItem(mode_node, [f"Nodes: {', '.join(row['node_types']) or 'registry defaults'}"])
-            detail.setFlags(detail.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-            detail = QTreeWidgetItem(mode_node, [f"Relations: {', '.join(row['relation_types']) or 'registry defaults'}"])
-            detail.setFlags(detail.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-
     def _populate_widget_tree(self):
         """'By Widget' view — groups prompts under their widget type."""
         from core.registries.ai_widget_registry import AIWidgetRegistry
@@ -469,7 +426,7 @@ class PromptEditorDialog(QDialog):
             is_core = self.prompt_service.is_core_prompt(prompt_key)
             is_customized = self.prompt_service.is_customized_prompt(prompt_key)
             if is_customized:
-                label = f"<b>Editing:</b> {prompt_key} <span style='color:#f0a030;font-size:11px;'>[customised — differs from default]</span>"
+                label = f"<b>Editing:</b> {prompt_key} <span style='color:#f0a030;font-size:11px;'>[customized — differs from default]</span>"
             elif is_core:
                 label = f"<b>Editing:</b> {prompt_key} <span style='color:#aaa;font-size:11px;'>[using default]</span>"
             else:
@@ -543,8 +500,8 @@ class PromptEditorDialog(QDialog):
         return (
             f"Trace ID: {trace.get('trace_id')}\n"
             f"Job ID: {trace.get('job_id')}\n"
-            f"Blueprint ID: {trace.get('blueprint_id')}\n"
-            f"Blueprint Name: {trace.get('blueprint_name')}\n"
+            f"Task id: {trace.get('blueprint_id')}\n"
+            f"Task: {trace.get('blueprint_name')}\n"
             f"Target: {trace.get('target_id')}\n"
             f"Created: {trace.get('created_at')}\n"
             f"LLM Calls: {len(trace.get('calls') or [])}"
@@ -600,7 +557,7 @@ class PromptEditorDialog(QDialog):
         if not self.current_prompt_key: return
         if not self.prompt_service.is_customized_prompt(self.current_prompt_key):
             QMessageBox.information(self, "Already at Default",
-                                    f"'{self.current_prompt_key}' has not been customised — it is already at its default.")
+                                    f"'{self.current_prompt_key}' has not been customized — it is already at its default.")
             return
         if QMessageBox.question(self, "Confirm Restore", f"Revert '{self.current_prompt_key}' to default?") == QMessageBox.StandardButton.Yes:
             from core.events.event_bus import EventBus

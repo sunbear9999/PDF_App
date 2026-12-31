@@ -34,6 +34,8 @@ _STRONG = [
     r"this opinion is subject to (?:formal )?revision|notify the reporter of decisions",
     r"^\s*cite as:|rightslink|check for updates",
     r"(?:this|the text of this) work is licen[cs]ed under|^\s*licen[cs]ed under (?:a |the )?(?:cc|creative commons)",
+    r"^\W*(?:this\s+)?article\s+(?:is\s+an\s+open\s+access\s+article\s+)?distributed\s+under\s+the\s+terms\s+and\s+conditions\s+of",
+    r"^\W*\(?cc[ -]by[a-z\d. -]*\)?\s+licen[cs]e\s+\(https?://creativecommons",
     r"^\s*vol\.:\(0123456789\)|for publications enquiries|^\s*published online:",
     r"^\s*received:.*accepted:",
     r"^\s*(?:not\s+)?for\s+publication\s*$",   # slip-opinion stamp
@@ -61,8 +63,9 @@ _WATERMARK = re.compile(r"^\W*(?:draft(?: copy)?|confidential|preprint|sample|do
                         r"not for (?:distribution|citation)|uncorrected proof|review copy)\W*$", re.I)
 _REPEAT_SHARE = 0.3
 _MIN_REPEAT_PAGES = 3
-_MAX_LINE = 120
+_MAX_LINE = 160          # a journal footer with volume, DOI and website
 _STRONG_MAX_LINE = 240
+_STAMP_MAX_LINE = 500    # a download stamp names the library, the date and the terms
 
 
 def register_phrase(pattern: str) -> None:
@@ -227,6 +230,9 @@ def _line_label(line, position, count, block, repeated, edges) -> Optional[str]:
     stripped = line.strip()
     if not stripped:
         return None
+    if len(stripped) <= _STAMP_MAX_LINE and re.search(r"\bdownloaded from\s+https?://", stripped, re.I) \
+            and re.search(r"\bterms\b|\bwiley online library\b", stripped, re.I):
+        return "download_stamp"
     if len(stripped) <= _STRONG_MAX_LINE and (_STRONG_RE.search(stripped) or any(p.search(stripped) for p in _EXTRA)):
         return next((label for label, pattern in _STRONG_LABELS if pattern.search(stripped)), "boilerplate")
     if len(stripped) <= _MAX_LINE and shape(stripped) in repeated and (_WATERMARK.match(stripped) or block.block_id in edges or position == 0 and count > 2):

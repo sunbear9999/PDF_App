@@ -1,5 +1,7 @@
 """Opening, resuming and resetting through the real project service."""
 import os
+import shutil
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -124,3 +126,74 @@ def test_without_an_example_nothing_happens(qapp, tmp_path):
     assert not service.available and "not included" in service.unavailable
     service.open()
     assert not service.busy and service.last_copy() is None
+
+
+def _contents(folder):
+    return {path.relative_to(folder): path.read_bytes() for path in sorted(folder.rglob("*")) if path.is_file()}
+
+
+def test_starting_over_and_going_back_leaves_every_other_copy_as_it_was(app):
+    app.service.open()
+    wait(app.service.is_open)
+    from core.services.project.source_relink_service import SourceRelinkService
+    links = SourceRelinkService(app.pm, EventBus.get_instance())    # as in the program: a kept copy has another folder name
+    first = app.service.open_copy()
+    app.pm.set_metadata("note", "first")
+    app.service.open_new()
+    wait(lambda: app.service.is_open() and app.service.open_copy() != first and not app.service.busy)
+    second, before = app.service.open_copy(), _contents(first.parent)
+    app.pm.set_metadata("note", "second")
+    app.service.reset()
+    wait(lambda: not second.exists())
+    assert _contents(first.parent) == before                    # nothing in the first copy was touched
+    assert len(app.service.copies()) == 3
+    kept = next(copy for copy in app.service.copies() if " - kept " in copy.parent.name)
+    for copy, note in ((first, "first"), (kept, "second")):
+        app.service.open_this(copy)
+        assert app.service.open_copy() == copy and app.pm.get_metadata("note") == note
+        wait(lambda: all(os.path.isfile(source["path"]) for source in app.pm.list_sources()))
+    links.shutdown()
+
+
+def test_a_newer_example_leaves_older_copies_alone(app, bundle_dir, tmp_path):
+    app.service.open()
+    wait(app.service.is_open)
+    old = app.service.open_copy()
+    app.pm.set_metadata("note", "mine")
+    newer = tmp_path / "newer"
+    shutil.copytree(bundle_dir, newer)
+    example.edit_json(newer / "manifest.json", version="2")
+    app.service.bundle = module.read_bundle(newer)
+    app.projects._create_project(str(tmp_path / "other.pdfproj"))
+    app.service.open()
+    assert app.service.open_copy() == old and app.pm.get_metadata("note") == "mine"
+    app.service.open_new()
+    wait(lambda: app.service.is_open() and app.service.open_copy() != old and not app.service.busy)
+    from core.services.example_project import files
+    assert files.read_mark(app.pm.get_metadata("example_project"))["version"] == "2" and old.exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32" or getattr(os, "geteuid", lambda: 1)() == 0, reason="needs folder permissions")
+def test_a_program_folder_nobody_may_write_to_is_enough(app, bundle_dir):
+    try:
+        for path in bundle_dir.iterdir():
+            path.chmod(0o444)
+        bundle_dir.chmod(0o555)
+        app.service.open()
+        wait(app.service.is_open)
+        app.pm.set_metadata("note", "mine")
+        assert app.pm.get_metadata("note") == "mine" and os.access(app.service.open_copy(), os.W_OK)
+    finally:
+        bundle_dir.chmod(0o755)
+        for path in bundle_dir.iterdir():
+            path.chmod(0o644)
+
+
+def test_without_its_index_a_copy_still_opens_with_everything_else(app):
+    app.service.open()
+    wait(app.service.is_open)
+    copy = app.service.open_copy()
+    app.projects._create_project(str(app.service.root.parent / "other.pdfproj"))
+    shutil.rmtree(f"{copy}_chroma_db")
+    app.service.open_this(copy)
+    assert app.service.is_open() and app.service.find("main-claim") and app.service.find("a-passage")

@@ -23,7 +23,7 @@ DESCRIPTION_CHARS = 58
 MEANINGS = {            # shorter than the registry's descriptions, which are written for the inspector
     E.TEXT.value: "anything else", E.QUESTION.value: "an open research question", E.FINDING.value: "a result or synthesis",
     E.CONCEPT.value: "a topic or idea", E.LANGUAGE.value: "a language", E.TIMELINE_EVENT.value: "something that happened",
-    E.PERSON_ORG.value: "a person or organisation", E.METHOD.value: "a research method",
+    E.PERSON_ORG.value: "a person or organization", E.METHOD.value: "a research method",
     E.ASSUMPTION.value: "a condition a claim depends on", E.BENCHMARK.value: "one measured result",
     E.SECTION.value: "a part of the paper", E.GAP.value: "missing evidence or data", E.CLAIM.value: "a statement to argue for",
 }

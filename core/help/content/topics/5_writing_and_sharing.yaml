@@ -17,11 +17,11 @@
     - The bar above the text has fonts, sizes, lists, quotes and links.
     - {ui:Export PDF} saves the essay as a PDF on Letter paper.
 
-    What you write is saved in the project every few seconds, and at once when you press **Save Project**.
+    Your text is saved every few seconds.
 
     ## Start from your board
 
-    In the workspace, right-click a section card → *Send Outline to Essay Writer*. You get its claims in order, with their strongest evidence and citations. No AI is used.
+    In the workspace, right-click a section card → {ui:Send Outline to Essay Writer}. You get its claims in order, with their strongest evidence and citations.
 
     ## Add a citation
 
@@ -40,15 +40,12 @@
     Open {ui:Other Tools} → {ui:Citations}.
 
     1. Choose the {ui:Citation Style:} APA, MLA or Chicago.
-    2. Check each source's title, authors and year. Papyrus reads them from the file and they are often incomplete.
+    2. Check each source's title, authors and year. Papyrus reads them from the file, and many PDFs have none or a wrong title.
     3. {ui:Generate Works Cited} makes the list.
 
     {ui:Citation Analysis} looks at the citations *inside* the selected source. {ui:Cited works to To-do} then lists works you do not have yet.
 
     Compare the finished list with your style guide. Unusual sources are not always formatted correctly.
-
-    <!-- more -->
-    The details come from the file itself; Papyrus does not look anything up online. Many PDFs store no authors or a wrong title, so check each entry and correct it, or bring the details from Zotero.
 
 - id: core.zotero
   title: Using your Zotero library
@@ -61,34 +58,30 @@
   body: |
     Zotero support is a plugin that comes with Papyrus. Open its panel from {ui:Other Tools}.
 
-    It first asks the Zotero program on this computer. If Zotero is not running, it reads your local Zotero library file instead.
+    It works with the Zotero program on this computer. If Zotero is not running, it reads your local Zotero library instead.
 
-    Reading your library stays on this computer. Sending PDFs to your Zotero account uses the internet, so it stays off until you allow it for the Zotero plugin in the Plugin Manager.
+    Sending PDFs to your Zotero account uses the internet. It stays off until you allow it for the Zotero plugin in the Plugin Manager.
 
-    If nothing appears, start Zotero, and check in Zotero's own settings that other programs on this computer may talk to it.
+    If nothing appears, start Zotero, and check in Zotero's settings that other programs on this computer may talk to it.
 
 - id: core.notes.scratchpads
   title: Scratchpads
-  summary: Free notes saved with the project; the To find pad collects works from the Reading list.
+  summary: Free notes that are saved with the project.
   category: Writing and Sharing
   subcategory: Writing
   level: beginner
-  keywords: [scratchpad, notes, to find, todo, list]
-  related_topics: [core.intelligence.reading_list]
+  keywords: [scratchpad, notes, draft, rough notes, ideas]
+  related_topics: [core.notes.overview, core.essay.overview, core.todo]
   body: |
-    Open one from {ui:Other Tools} ({icon:write} {ui:Scratchpad}). Everything you type is saved with the project after a short pause, and again when the project is saved. A scratchpad reopens in its dock the next time you open the project.
+    Open {ui:Other Tools} → {ui:Scratchpad} and type. Everything is saved with the project.
 
-    - **Open saved…** shows another saved scratchpad in this dock.
-    - **New** starts a blank one; **Delete** removes the one shown (after you confirm).
-    - The title field names it.
-
-    ## To find
-
-    The Reading list's **Add to To find** appends a line per work ({icon:todo} author, year, title, DOI, where it was cited) to a scratchpad called “To find”, creating it the first time. Papyrus only adds lines and skips a work that is already listed, so your own notes and edits stay as they are, even if the pad is open while lines arrive.
+    - {ui:New} starts a blank one. The field at the top names it.
+    - {ui:Open saved…} shows another one.
+    - {ui:Delete} removes the one you see, after asking.
 
 - id: core.packs.overview
   title: Sharing templates and settings (PPacks)
-  summary: A .ppack file carries blueprints, prompts, templates, themes and methodology profiles, not your research.
+  summary: A .ppack file carries themes, prompts, layouts, to-do templates and methodology profiles, not your research.
   category: Writing and Sharing
   subcategory: Sharing
   level: beginner
@@ -96,17 +89,17 @@
   related_topics: [core.methodology.sharing, core.project.backup, core.plugins.overview]
   tutorial_ids: [core.walkthrough.share_ppack]
   body: |
-    Open **Settings → Import / Export**.
+    Open Settings → {ui:Import / Export}.
 
     **Export:** give the pack a name, tick what goes in, and click {ui:Export Pack…} If something you ticked needs another item, Papyrus offers to include it.
 
-    **Import:** {ui:Browse…} to the file, look at what it contains, tick what you want, and click {ui:Import Selected}. If you already have something with the same name, you choose to skip it, replace yours or keep both.
+    **Import:** {ui:Browse…} to the file, tick what you want, and click {ui:Import Selected}. If you already have something with the same name, you choose to skip it, replace yours or keep both.
 
-    A pack can hold themes, blueprints, prompts, workflow steps, analysis templates, shortcuts, layouts, to-do templates, methodology profiles and plugins.
+    A pack can hold themes, prompts, shortcuts, layouts, to-do templates, methodology profiles, research focuses, and plugins with their settings.
 
     **It does not hold projects, sources or notes.** For those, [copy the project](topic:core.project.backup).
 
-    Plugins in a pack are programs. Papyrus warns you; import them only from people you trust. Blueprints and steps that contain program code are not imported, and Papyrus names them.
+    Plugins in a pack are programs. Import them only from people you trust.
 
 - id: core.methodology.sharing
   title: Sharing methodology profiles
@@ -119,22 +112,16 @@
   related_topics: [core.methodology.profiles, core.methodology.documents]
   feature_id: dock.research
   body: |
-    In the **Profiles** tab choose **Export…** to save the selected profile as a `.ppack`. To export several, use **Settings → Import/Export**.
+    ## Export
 
-    ## What goes into the pack
+    In the {ui:Profiles} tab choose {ui:Export…} To export several, use Settings → {ui:Import / Export}.
 
-    - The profile's name, guidance, books, priorities and on/off settings.
-    - The files of the openly licensed books that come with Papyrus, with their licence notices.
-    - For your own books: title, authors, licence and a fingerprint of the file, but **not the file**.
+    - The pack holds the profile's name, guidance, books and priorities.
+    - The books that come with Papyrus are included.
+    - Of your own books, only the title, authors and license are included. To add the files, tick them and confirm that you may share them. Files over 60 MB are left out.
 
-    To include your own files, tick them and confirm that you have the right to share them. You are asked each time. Files over 60 MB are never included.
+    ## Import
 
-    Packs hold no folder paths, search indexes or passwords.
+    Choose {ui:Import…} in the {ui:Profiles} tab. If you already have a different version of the profile, you choose to skip it, replace yours or import a copy.
 
-    ## Importing
-
-    Choose **Import…** in the **Profiles** tab. If a profile here has the same identity but different content, you choose to skip it, replace yours, or import a copy. The included profile is never overwritten; you get a copy.
-
-    If a book came without its file, its status is **File missing**. Select it and choose **Attach file…**. Papyrus tells you if your file differs from the one in the pack.
-
-    A damaged or unsafe pack is refused and changes nothing.
+    If a book came without its file, its status is **File missing**. Select it and choose {ui:Attach file…}

@@ -173,7 +173,7 @@ class ReadingListPanel(QWidget):
 
     def cancel(self) -> None:
         self._runners["build"].cancel()
-        self._idle("Cancelled.")
+        self._idle("Canceled.")
 
     def clear(self) -> None:
         self.boxes.set_terms([])
@@ -381,7 +381,7 @@ class ReadingListPanel(QWidget):
 
     # ------------------------------------------------------------- plumbing
     def _failed(self, error: str) -> None:
-        self._idle("Cancelled." if "cancelled" in str(error).lower() else f"Could not finish: {error}")
+        self._idle("Canceled." if "cancelled" in str(error).lower() else f"Could not finish: {error}")
 
     def _idle(self, message: str) -> None:
         with_icon(self.status, "", message)

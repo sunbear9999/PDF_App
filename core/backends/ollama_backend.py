@@ -265,7 +265,7 @@ def _run_installer(command: List[str], by_hand: str) -> None:
     if result.still_running:
         raise InstallerStillRunning("Ollama's installer", result.still_running)
     if result.cancelled:
-        raise OperationCancelled("Cancelled. Ollama's installer was stopped before it finished; "
+        raise OperationCancelled("Canceled. Ollama's installer was stopped before it finished; "
                                  "press Install to run it again.")
     if not result.ok:
         reason = "took too long" if result.timed_out else (result.output[-1500:] or f"code {result.returncode}")
@@ -373,6 +373,16 @@ def _list_installed_models() -> List[ModelInfo]:
     return []
 
 
+def installed_digest(model: str) -> str:
+    """Ollama's fingerprint of an installed model; empty when it is not installed or Ollama does not answer."""
+    from core.services.intelligence.embedding_identity import same_model
+    try:
+        listed = requests.get(f"{_API_BASE}/tags", timeout=3).json().get("models") or []
+    except (requests.RequestException, ValueError):
+        return ""
+    return next((str(item.get("digest") or "") for item in listed if same_model(item.get("name"), model)), "")
+
+
 def _pull_model(model_id: str, progress_cb: Callable[[str, int], None]) -> None:
     progress_cb(f"Starting download of {model_id}...", 0)
     _ensure_server_running()
@@ -386,7 +396,7 @@ def _pull_model(model_id: str, progress_cb: Callable[[str, int], None]) -> None:
             text = f"Downloading {model_id}: {meter.text(done, total)}" if total else status.capitalize()
             progress_cb(text or f"Downloading {model_id}...", int(done / total * 100) if total else 0)
     except OperationCancelled:
-        raise OperationCancelled("Cancelled. Ollama keeps what it already downloaded and continues from there next time.")
+        raise OperationCancelled("Canceled. Ollama keeps what it already downloaded and continues from there next time.")
     except Exception as exc:
         raise RuntimeError(f"Ollama could not download {model_id}: {exc}") from exc
     if not finished:

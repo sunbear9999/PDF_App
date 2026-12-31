@@ -91,6 +91,15 @@ def test_installer_keeps_user_data():
     assert "not UninstallSilent()" in SCRIPT and "MB_DEFBUTTON2" in SCRIPT
 
 
+def test_a_double_clicked_project_reaches_the_program(tmp_path, monkeypatch):
+    from main import project_to_open
+    assert r'""{app}\Papyrus.exe"" ""%1""' in SCRIPT and "ChangesAssociations=yes" in SCRIPT
+    monkeypatch.chdir(tmp_path)
+    file = tmp_path / "My Tést.pdfproj"
+    assert project_to_open([str(file)]) == project_to_open([file.name]) == project_to_open([file.as_uri()]) == str(file)
+    assert project_to_open([]) == project_to_open(["--style", "fusion"]) == ""
+
+
 def test_exe_details_and_icon(tmp_path):
     import make_windows_files
     from PIL import Image
@@ -118,6 +127,9 @@ def test_linux_menu_entry(tmp_path):
     command = [sys.executable, str(tmp_path / "app" / "installer.py")]
     subprocess.run(command, env=environment, check=True)
     entry = tmp_path / "share" / "applications" / "papyrus_research.desktop"
-    assert f'Exec="{program}"' in entry.read_text(encoding="utf-8")
+    text = entry.read_text(encoding="utf-8")
+    assert f'Exec="{program}" %f' in text and "MimeType=application/x-papyrus-project;" in text
+    project_type = tmp_path / "share" / "mime" / "packages" / "papyrus_research.xml"
+    assert "*.pdfproj" in project_type.read_text(encoding="utf-8")
     subprocess.run([*command, "--remove"], env=environment, check=True)
-    assert not entry.exists() and program.exists()
+    assert not entry.exists() and not project_type.exists() and program.exists()

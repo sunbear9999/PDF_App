@@ -2,11 +2,23 @@ import os
 from html import escape
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QScrollArea, QWidget, QFrame, QMessageBox, QSizePolicy)
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt
 from core.events.event_bus import EventBus
-from core.events.domains.document_events import AnnotationIntent, AnnotationPayload, DocumentIntent, DocumentPayload
+from core.events.domains.document_events import DocumentIntent, DocumentPayload
 from gui.utils.document_helpers import active_pdf_paths
 from gui.icons import with_icon
+
+
+def _page(match):
+    """Counted from 0; None for a source without pages. Search results keep it in their locator."""
+    page = match.get("page")
+    page = (match.get("source_locator") or {}).get("page") if page is None else page
+    return page if isinstance(page, int) else None
+
+
+def _place(match) -> str:
+    return "" if _page(match) is None else f"(Page {_page(match) + 1})"
+
 
 class AIResultsDialog(QDialog):
     def __init__(self, window_title, matches, app_context, parent=None):
@@ -33,6 +45,8 @@ class AIResultsDialog(QDialog):
 
         for match in matches:
             self._build_bubble(match, theme_dict)
+        if not matches:
+            self.content_layout.addWidget(QLabel("No passages found."))
 
         self.content_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         scroll.setWidget(content_widget)
@@ -55,7 +69,7 @@ class AIResultsDialog(QDialog):
         """)
         b_layout = QVBoxLayout(bubble)
 
-        header = with_icon(QLabel(f"<b>{escape(str(match['doc_name']))}</b> (Page {match['page'] + 1})"), "document")
+        header = with_icon(QLabel(f"<b>{escape(str(match['doc_name']))}</b> {_place(match)}"), "document")
         header.setStyleSheet("border: none; background: transparent;")
         b_layout.addWidget(header)
 
@@ -100,16 +114,7 @@ class AIResultsDialog(QDialog):
             return
 
         self.bus.document_action_requested.emit(
-            DocumentIntent.OPEN,
-            DocumentPayload(path=pdf_path),
-        )
-        QTimer.singleShot(
-            150,
-            lambda: self.bus.annotation_action_requested.emit(
-                AnnotationIntent.JUMP_TO_PAGE,
-                AnnotationPayload(page_num=match["page"], pdf_path=pdf_path),
-            ),
-        )
+            DocumentIntent.JUMP_TO_LOCATION, DocumentPayload(path=pdf_path, page_num=_page(match)))
 
     def _save_as_note(self, match):
         from gui.components.dialogs.reference_note_dialog import open_reference_note

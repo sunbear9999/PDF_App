@@ -7,7 +7,7 @@ import zipfile
 import pytest
 
 import example_project_helpers as example
-from core.services.example_project import builder, files, objects, validator, working_copy
+from core.services.example_project import builder, files, objects, release_checks, validator, working_copy
 from core.services.example_project.__main__ import main
 from core.services.example_project.bundle import ExampleError, read_bundle
 
@@ -28,6 +28,17 @@ def test_a_finished_example_passes_and_reports_what_it_holds(bundle_dir, capsys)
     assert any("1 vectors of 8 numbers" in fact for fact in report.facts)
     assert main(["--folder", str(bundle_dir), "validate"]) == 0
     assert "Ready for release" in capsys.readouterr().out
+
+
+def test_the_manifest_says_how_the_index_was_made(bundle_dir):
+    recorded = json.loads((bundle_dir / "manifest.json").read_text(encoding="utf-8"))["embedding"]
+    assert recorded["model"] == example.MODEL and recorded["lowercase"] is True
+    assert recorded["query_prefix"] == "search_query: " and recorded["split_version"]
+    assert recorded["distances"] == {"pdf_workspace": "l2"} and recorded["made_by"].startswith("chromadb ")
+    example.edit_json(bundle_dir / "manifest.json", embedding={**recorded, "query_prefix": "query: ", "digest": ""})
+    report = validator.validate(bundle_dir)
+    assert any("other rules" in problem for problem in report.problems)
+    assert any("exact copy" in warning for warning in report.warnings)
 
 
 def test_packing_leaves_the_authors_project_alone_and_private_things_out(tmp_path):
@@ -119,7 +130,7 @@ def test_personal_folders_are_found_also_inside_ids(text, personal):
     conn = sqlite3.connect(":memory:")
     conn.execute("CREATE TABLE t (a TEXT, b BLOB)")
     conn.execute("INSERT INTO t VALUES (?, ?)", (text, text.encode()))
-    assert len(list(validator.personal_paths(conn))) == (2 if personal else 0)
+    assert len(list(release_checks.personal_paths(conn))) == (2 if personal else 0)
 
 
 def test_a_folder_without_an_example_or_an_unbuilt_one_says_so(tmp_path):

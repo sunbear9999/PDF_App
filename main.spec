@@ -8,6 +8,7 @@
 # there. `Papyrus --self-check` in the finished build reports anything that is missing.
 
 import os
+import subprocess
 import sys
 from importlib.util import find_spec
 
@@ -51,16 +52,23 @@ def plugin_imports():
     return sorted(name for name in found if name.split('.')[0] not in ('plugins', '__future__'))
 
 
+def local_only():
+    """Modules that git ignores: features still being built, which are only on a developer's computer."""
+    listed = subprocess.run(['git', 'ls-files', '-oi', '--exclude-standard', '-z', 'core', 'gui'],
+                            cwd=SPECPATH, capture_output=True, text=True).stdout
+    return {path[:-3].replace('/', '.').removesuffix('.__init__') for path in listed.split('\0') if path.endswith('.py')}
+
+
+LOCAL_ONLY = local_only()
 datas = [
     ('icon.png', '.'),
     ('LICENSE', '.'),
     (NOTICES, '.'),
     ('core/pdf_worker.py', 'core'),
-    ('core/analysis_templates.json', 'core'),
-    ('core/bias_datasets/*.json', 'core/bias_datasets'),
     ('core/help/content/*.json', 'core/help/content'),
     ('core/help/content/walkthroughs/*.yaml', 'core/help/content/walkthroughs'),
     ('core/help/content/topics/*.yaml', 'core/help/content/topics'),
+    ('core/help/content/images', 'core/help/content/images'),
     ('assets', 'assets'),
     ('qtwebengine_dictionaries', 'qtwebengine_dictionaries'),
     ('gui/components/examples/*.gif', 'gui/components/examples'),
@@ -75,9 +83,9 @@ hiddenimports = [
     # onnxruntime adds while running, so PyInstaller has to be told about them.
     'onnxruntime.quantization', 'sympy', 'fusion_utils', 'onnx_model', 'float16',
     'shape_infer_helper', 'symbolic_shape_infer',
-    'huggingface_hub', 'duckdb', 'pyarrow', 'pandas', 'pyzotero', 'pyzotero.zotero',
+    'huggingface_hub', 'pandas', 'pyzotero', 'pyzotero.zotero',
 ] + plugin_imports() \
-  + [name for package in ('core', 'gui') for name in collect_submodules(package)] \
+  + [name for package in ('core', 'gui') for name in collect_submodules(package) if name not in LOCAL_ONLY] \
   + collect_submodules('tokenizers')
 
 # Never shipped: development tools, and packages the app only uses when a developer installed them.
@@ -85,7 +93,7 @@ excludes = ['tests', 'tools', 'release', 'pytest', '_pytest', 'tkinter', 'PyInst
             'pymupdf.layout', 'pymupdf_layout', 'spacy', 'torch', 'IPython', 'matplotlib', 'py',
             'jinja2', 'markupsafe', 'pydot', 'simplejson', 'uvloop', 'httptools',
             'fastapi', 'starlette', 'multipart', 'python_multipart', 'qrcode', 'websockets',
-            'watchfiles', 'itsdangerous', 'tzlocal']
+            'watchfiles', 'itsdangerous', 'tzlocal', 'duckdb', 'pyarrow', *sorted(LOCAL_ONLY)]
 
 a = Analysis(
     ['main.py'],

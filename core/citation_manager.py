@@ -1,5 +1,6 @@
 import re
 from core.citation_formatter import CitationFormatter
+from core.evaluation.document_identity import document_doi, journal, publication_year
 from core.evaluation.identifiers import normalize_doi
 
 class CitationManager:
@@ -48,19 +49,10 @@ class CitationManager:
             "doc_id": doc_path,
             "title": meta.get("title", ""),
             "authors": meta.get("author", ""),
-            "year": meta.get("creationDate", "")[2:6] if meta.get("creationDate") else "",
-            "journal": "",
+            "year": publication_year(doc),
+            "journal": journal(doc),
             "vol_issue": "",
             "publisher": "",
             "doi": ""
         }
-
-        # Fast DOI regex scan (first 3 pages)
-        doi = None
-        for i in range(min(3, len(doc))):
-            match = re.search(r'(10\.\d{4,9}/[-._;()/:A-Z0-9]+)', doc.load_page(i).get_text(), re.IGNORECASE)
-            if match:
-                doi = match.group(1)
-                break
-
-        return result, doi
+        return result, document_doi(doc)

@@ -28,7 +28,7 @@ from core.llm_manager import (
     fetch_openai_next_token_logprobs,
     normalize_top_logprobs,
 )
-from core.backends.llamacpp_embeddings import EmbeddingServer
+from core.backends.llamacpp_embeddings import CONTEXT_TOKENS as EMBEDDING_CONTEXT_TOKENS, EmbeddingServer
 from core.registries.llm_backend_registry import BackendSpec, ModelInfo
 from core.utils import app_paths, subprocess_utils as subprocess
 from core.utils.local_services import LOOPBACK, free_port
@@ -452,6 +452,9 @@ class LlamaCppProvider:
 
     def embed_batch(self, texts: List[str]) -> List[List[float]]:
         return self._embeddings.embed_batch(texts)
+
+    def embedding_token_limit(self) -> int:
+        return EMBEDDING_CONTEXT_TOKENS
 
     def _embedding_file(self) -> str:
         return next((path for path in self._find_gguf_files() if is_embedding_file(path)), "")

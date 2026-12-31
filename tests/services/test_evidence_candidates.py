@@ -63,7 +63,20 @@ def test_plan_asks_for_passages_and_reranks_the_whole_pool():
     plan = retrieval.plans[0]
     assert retrieval.kwargs["artifact_types"] == PASSAGE_TYPES and retrieval.kwargs["graph_expansion"] == 0
     assert plan.max_results == 12 and retrieval.kwargs["use_reranker"] is True   # lexical rerank in retrieval
-    assert result == {"query": "Does pretraining help?", "items": [], "searched": 0, "reranker": "lexical"}
+    assert result == {"query": "Does pretraining help?", "items": [], "searched": 0, "by_meaning": False,
+                      "reranker": "lexical"}
+
+
+def test_meaning_first_falls_back_to_words():
+    by_word, by_meaning = _row("a1", LONG, score_breakdown={"keyword": 1.0}), _row("a2", LONG, score_breakdown={"embedding": 1.0})
+    retrieval = FakeRetrieval([by_word, by_meaning])
+    result = EvidenceCandidateService(retrieval).find("benchmark gains", meaning_first=True)
+    assert [item["artifact_id"] for item in result["items"]] == ["a2"] and result["by_meaning"]
+    assert [plan.use_keyword for plan in retrieval.plans] == [False]
+    retrieval = FakeRetrieval([by_word])
+    result = EvidenceCandidateService(retrieval).find("benchmark gains", meaning_first=True)
+    assert [item["artifact_id"] for item in result["items"]] == ["a1"] and not result["by_meaning"]
+    assert [plan.use_keyword for plan in retrieval.plans] == [False, True]
 
 
 def test_empty_query_does_not_search():

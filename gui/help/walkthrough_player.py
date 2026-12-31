@@ -17,13 +17,16 @@ from PySide6.QtWidgets import QMessageBox, QVBoxLayout, QWidget
 
 from core.events.domains.help_events import HelpIntent, HelpPayload
 from core.help.completion_watcher import CompletionWatcher
+from core.help.markup import LINK
 from core.help.walkthrough_conditions import EXAMPLE_OPEN, PROJECT_OPEN
 from core.help.walkthrough_guides import hook_guide, step_guide
 from core.help.walkthrough_models import (
     ANY_PROJECT, EXAMPLE_PROJECT, WalkthroughHook, WalkthroughSpec, WalkthroughStep,
 )
 from core.help.walkthrough_session import WalkthroughSession
+from core.models.capability_models import join_words
 from gui.components.capability_gate import capability_state
+from gui.help.help_links import follow_link
 from gui.help.walkthrough_player_view import PlayerView
 
 AI = "ai.chat"
@@ -45,6 +48,10 @@ class WalkthroughPlayer(QWidget):
         self._engine = getattr(self._hs, "tutorial_engine", None)
         self._targets = getattr(self._hs, "ui_target_registry", None)
         self._bus = getattr(app_context, "bus", None)
+        self._hints_open = 0
+        self._shown = False
+        self._copy = self._open_copy()              # the example copy this progress belongs to
+        self.blocked = False                        # the step on screen needs something that is not here
         self._guiding = False                       # a highlight this page started is on screen
         self._ai_matters = any(step.ai_off_note or any(hook.ai_only for hook in step.hooks) for step in spec.steps)
         self.session = WalkthroughSession(spec, getattr(self._hs, "progress_store", None), self)
@@ -70,6 +77,10 @@ class WalkthroughPlayer(QWidget):
         view.other_way.clicked.connect(self._take_other_way)
         view.help_button.clicked.connect(self._open_help)
         view.show_object.clicked.connect(self._show_object)
+        view.hint_button.clicked.connect(self._open_hint)
+        view.go_on.clicked.connect(lambda: self._follow_link(self._go_on_to))
+        for text in (view.step_body, view.tip, view.hints, view.missing_text):
+            text.linkActivated.connect(self._follow_link)
         self.session.step_changed.connect(self._show_step)
         self.session.progress_changed.connect(self._show_progress)
         self.session.finished.connect(self._finished)
@@ -86,14 +97,13 @@ class WalkthroughPlayer(QWidget):
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
-        self._watch()
-
-    def hideEvent(self, event) -> None:
-        super().hideEvent(event)
-        self.watcher.disarm()                       # nothing polls while nobody looks
+        self._shown = True
+        if not self.watcher.armed:                  # watching goes on while another tab covers this panel:
+            self._watch()                           # that is where the user does what the step asks
 
     def shutdown(self) -> None:
-        """Called before the page is replaced."""
+        """Called before the page is replaced, and when the panel is closed."""
+        self._shown = False
         self.watcher.disarm()
         self._stop_guide()
 
@@ -109,12 +119,21 @@ class WalkthroughPlayer(QWidget):
 
     def _show_step(self) -> None:
         self._set_status("")
+        self._hints_open = 0
         self._render_step()
         self.view.scroll.verticalScrollBar().setValue(0)
         self._watch()
 
     def _surroundings_changed(self, *_args) -> None:
-        self._render_step()
+        if self._spec.context == EXAMPLE_PROJECT and self._open_copy() != self._copy:
+            self._copy = self._open_copy()
+            self.session.reload()                   # each copy has its own place
+        else:
+            self._render_step()
+
+    def _open_copy(self) -> str:
+        service = getattr(self._ctx, "example_project_service", None)
+        return str(service.open_copy() or "") if service is not None else ""
 
     def _render_step(self) -> None:
         step, view, spec, index = self.session.step, self.view, self._spec, self.session.index
@@ -136,9 +155,50 @@ class WalkthroughPlayer(QWidget):
         view.tip.setText(f"**{spec.label('tip_heading', 'Tip')}:** {step.tip}")
         view.help_button.setVisible(bool(step.help))
         self._render_needs(step)
+        self._render_hints(step)
         self._check_boxes = view.fill_checklist(step.checklist, self.session.is_checked, self.session.set_checked)
         self._render_guides(step)
+        self._render_go_on(step)
         self._show_progress()
+
+    def _render_go_on(self, step: WalkthroughStep) -> None:
+        """The first walkthrough the last step links to also gets a button beside Finish."""
+        registry = getattr(self._hs, "walkthroughs", None)
+        links = [target for kind, target in LINK.findall(step.body) if kind == "tutorial"] if self.session.is_last else []
+        spec = next(filter(None, (registry.get(target) for target in links)), None) if registry is not None else None
+        self._go_on_to = f"tutorial:{spec.id}" if spec is not None else ""
+        self.view.go_on.setVisible(spec is not None)
+        self.view.go_on.setToolTip(spec.title if spec is not None else "")
+
+    def _follow_link(self, address: str) -> None:
+        if address.startswith("tutorial:") and self.session.is_last:
+            self.go_next()                          # going on from the last step finishes this walkthrough
+        follow_link(self._ctx, address, self)
+
+    def _render_hints(self, step: WalkthroughStep) -> None:
+        shown, view = step.hints[:self._hints_open], self.view
+        view.hints.setText("\n\n".join(f"**Hint {number}:** {hint}" for number, hint in enumerate(shown, start=1)))
+        view.hints.setVisible(bool(shown))
+        view.hint_button.setVisible(len(shown) < len(step.hints))
+        view.hint_button.setText("Show another hint" if shown else "Show a hint")
+
+    def _open_hint(self) -> None:
+        self._hints_open += 1
+        self._render_hints(self.session.step)
+
+    def _needs_line(self, step: WalkthroughStep, states: list) -> str:
+        """Models and internet apart: an installed model works offline, and a browser needs no model."""
+        parts = []
+        wanted = {item.by_name: item.met for state in states for item in state.requirements}
+        if wanted:
+            parts.append("Needs: " + "; ".join(f"{name} ({'ready' if met else 'not set up'})" for name, met in wanted.items()))
+        elif step.required:                                 # never "none" because it could not be found out
+            parts.append("Needs something from AI Setup")
+        elif step.needs is not None:
+            parts.append("No models needed")
+        if step.internet:
+            parts.append("Internet needed")
+        return " · ".join(parts)
 
     def _render_needs(self, step: WalkthroughStep) -> None:
         """What is missing for this walkthrough or step, and the way round it."""
@@ -156,12 +216,33 @@ class WalkthroughPlayer(QWidget):
         without = step.without
         state = capability_state(self._ctx, without.capability) if without is not None else None
         blocked = state is not None and not state.available
-        view.missing.show_state(state if blocked else None)
+        needed = [found for found in (capability_state(self._ctx, name) for name in step.required) if found is not None]
+        view.step_needs.setText(self._needs_line(step, needed))
+        view.step_needs.setVisible(bool(view.step_needs.text()))
+        absent = next((found for found in needed if not found.available), None)
+        self.blocked = blocked
+        if blocked or absent is not None:
+            view.missing.show_state(state if blocked else absent)
+        else:
+            self._say_ready(step, [*needed, *([state] if state is not None else [])])
         view.missing_text.setText(without.text if blocked else "")
         view.missing_text.setVisible(bool(blocked and without.text))
-        view.other_way.setVisible(bool(blocked and without.go_to))
-        if blocked:
+        # The way without a model is open to everybody, also to those who have one.
+        view.other_way.setVisible(without is not None and bool(without.go_to))
+        if without is not None:
             view.other_way.setText(without.label or "Do it another way")
+
+    def _say_ready(self, step: WalkthroughStep, states: list) -> None:
+        """Somebody who has the model still learns that the step uses it, and where models are managed."""
+        names = join_words([item.by_name for state in states for item in state.requirements])
+        if not names:
+            self.view.missing.show_state(None)
+        elif step.required:                                 # the line above names them already
+            self.view.missing.show_ready("Installed and ready on this computer.")
+        elif step.without is not None and not step.without.go_to:
+            self.view.missing.show_ready(f"Works better with {names}. Installed and ready on this computer.")
+        else:
+            self.view.missing.show_ready(f"This uses {names}. Installed and ready on this computer.")
 
     def _render_guides(self, step: WalkthroughStep) -> None:
         spec, view = self._spec, self.view
@@ -211,13 +292,14 @@ class WalkthroughPlayer(QWidget):
     # ------------------------------------------------------------- doing a step
 
     def _watch(self) -> None:
-        if self.isVisible() and self._targets is not None and not self.session.is_done():
+        if self._shown and self._targets is not None and not self.session.is_done():
             self.watcher.arm(self.session.step.done_when)
         else:
             self.watcher.disarm()
 
     def _step_was_done(self) -> None:
-        self._stop_guide()
+        if self._guiding and self._engine is not None:
+            self._engine.note_done()                # its last text stays until the user has read it
         self.session.mark_done()
 
     def go_next(self) -> None:

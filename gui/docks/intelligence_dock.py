@@ -331,8 +331,11 @@ class IntelligenceDockWidget(IntelligenceDockCommands, QWidget):
             self.refresh()
 
     def closeEvent(self, event):
+        self.shutdown()
+        super().closeEvent(event)
+
+    def shutdown(self) -> None:
         if self._closing:
-            super().closeEvent(event)
             return
         self._closing = True
         self.browser_state.shutdown()
@@ -361,7 +364,6 @@ class IntelligenceDockWidget(IntelligenceDockCommands, QWidget):
         self._navigator.shutdown()
         if self._refresh_worker and self._refresh_worker.isRunning():
             self._refresh_worker.requestInterruption()
-        super().closeEvent(event)
 
     def _fill(self, view_id, rows, columns):
         fill_rows(self, view_id, rows, columns)

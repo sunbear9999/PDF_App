@@ -1,0 +1,20 @@
+{
+  "help": [
+    "Getting Started",
+    "Sources and Reading",
+    "Finding and Connecting Evidence",
+    "Methods and AI Assistance",
+    "Writing and Sharing",
+    "AI Setup and Settings",
+    "Advanced and Support"
+  ],
+  "plugin_pages": "Advanced and Support",
+  "walkthroughs": [
+    "Getting started",
+    "Reading and sources",
+    "Finding and connecting evidence",
+    "Methods and AI",
+    "Writing and sharing",
+    "Advanced"
+  ]
+}

@@ -73,12 +73,11 @@ class HelpRegistry:
         return [t for t in self._topics.values() if self.is_listed(t)]
 
     def contents(self) -> list[tuple[str, list[tuple[str, list[HelpTopic]]]]]:
-        """[(category, [(subcategory, topics)])] in reading order, beginner pages first."""
+        """[(category, [(subcategory, topics)])] in reading order: that of the files."""
         tree: dict[str, dict[str, list[HelpTopic]]] = {}
         for topic in self.listed():
             tree.setdefault(topic.category, {}).setdefault(topic.subcategory, []).append(topic)
-        return [(category, [(sub, sorted(topics, key=lambda t: t.level != "beginner"))
-                            for sub, topics in tree[category].items()])
+        return [(category, list(tree[category].items()))
                 for category in sorted(tree, key=category_order)]
 
     def lookup_by_feature(self, feature_id: str) -> Optional[HelpTopic]:

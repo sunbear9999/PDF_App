@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
+from core.registries import local_features
+
 
 @dataclass
 class BlueprintPromptUsage:
@@ -20,20 +22,6 @@ class BlueprintPromptUsage:
             "explicit": list(self.explicit),
             "implicit": list(self.implicit),
         }
-
-
-ANALYSIS_STATE_PROMPTS = {
-    "{analysis_chunk_system_prompt}": ["Graph Analysis Chunk Observations System"],
-    "{analysis_synthesis_system_prompt}": ["Graph Analysis Synthesis System"],
-    "{analysis_master_system_prompt}": [
-        "Graph Analysis Master System",
-        "Graph Analysis Compact Output Contract",
-        "Graph Analysis Argument Chain Directive",
-    ],
-    "{analysis_chunk_query_prompt}": ["Graph Analysis Chunk Observations Query"],
-    "{analysis_synthesis_query_prompt}": ["Graph Analysis Synthesis Query"],
-    "{analysis_master_query_prompt}": ["Graph Analysis Master Query"],
-}
 
 
 def collect_step_prompt_usage(step: Any) -> BlueprintPromptUsage:
@@ -55,7 +43,7 @@ def collect_step_prompt_usage(step: Any) -> BlueprintPromptUsage:
     for text in texts_to_scan:
         if text:
             explicit.update(re.findall(r"\{prompt:(.*?)\}", text))
-            for state_token, prompt_keys in ANALYSIS_STATE_PROMPTS.items():
+            for state_token, prompt_keys in local_features.call("state_prompts", default={}).items():
                 if state_token in text:
                     explicit.update(prompt_keys)
 

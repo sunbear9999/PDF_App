@@ -329,14 +329,14 @@ def _licences(documents: List[Dict[str, Any]]) -> str:
             continue
         details = document["metadata"]
         parts.append(document["title"])
-        for label, key in (("Authors", "authors"), ("Licence", "licence"), ("Licence text", "licence_url"),
+        for label, key in (("Authors", "authors"), ("License", "licence"), ("License text", "licence_url"),
                            ("Attribution", "attribution"), ("Source", "source_url"), ("Changes made", "modifications"),
                            ("Left out", "excluded_documents"), ("Third-party material", "third_party")):
             value = details.get(key)
             if value:
                 parts.append(f"  {label}: {'; '.join(map(str, value)) if isinstance(value, list) else value}")
         if details.get("share_alike"):
-            parts.append("  Share-alike: pass this document on under the same licence.")
+            parts.append("  Share-alike: pass this document on under the same license.")
         if document["shared_by_user"]:
             parts.append("  Included by the maker of this pack, who confirmed they may share it.")
         parts.append("")

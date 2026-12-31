@@ -88,7 +88,7 @@ def save_selection(service, source_id, selection, expected=None):
 
 def check_project(service, expected):
     if expected is not None and tuple(map(int, expected)) != project_token(service):
-        raise ValueError("Project changed; processing was cancelled.")
+        raise ValueError("Project changed; processing was canceled.")
 
 
 def process_source(service, source_id, mode, stages, expected, cancelled):

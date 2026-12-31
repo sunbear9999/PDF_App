@@ -80,8 +80,3 @@ def test_plugin_settings_are_packed_from_where_the_app_saves_them(monkeypatch, t
     from core.services.packs import pack_service
     PluginConfig("demo", app_paths.user_data_dir()).set("colour", "blå")
     assert [item.item_id for item in pack_service.PackService()._collect_plugin_configs()] == ["demo"]
-
-
-def test_builtin_templates_are_recognised():
-    from core.services.packs.pack_service import _load_system_template_ids
-    assert _load_system_template_ids()

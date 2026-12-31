@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTableWidget,
 from PySide6.QtCore import Qt, QThread, Signal
 from core.events.event_bus import EventBus
 from core.events.domains.tool_events import CitationEvent, CitationEventPayload, CitationIntent, CitationPayload
+from gui.components import open_doi
 from gui.icons import with_icon, with_spec
 from gui.components.flow_layout import FlowLayout
 
@@ -242,6 +243,12 @@ class CitationDock(QWidget):
 
         copy_action = menu.addAction("Copy Formatted Citation")
         copy_action.triggered.connect(lambda checked=False, r=record: self._copy_record_citation(r))
+        doi = self.table.item(row, 7).text() if self.table.item(row, 7) else ""
+        doi_action = with_icon(menu.addAction(open_doi.LABEL), "link")
+        doi_action.setEnabled(bool(open_doi.doi_url(doi)))
+        doi_action.setToolTip(open_doi.tooltip(doi))
+        doi_action.triggered.connect(lambda checked=False, value=doi: open_doi.open_doi(value))
+        menu.setToolTipsVisible(True)
 
         action_registry = getattr(self.app_context, "action_registry", None) if self.app_context else None
         if action_registry:

@@ -13,6 +13,8 @@ import logging
 import os
 from typing import TYPE_CHECKING
 
+from core.registries import local_features
+
 if TYPE_CHECKING:
     from core.help.help_registry import HelpRegistry
     from core.help.tutorial_registry import TutorialRegistry
@@ -31,6 +33,8 @@ def load_builtin_topics(registry: "HelpRegistry") -> None:
     for name in sorted(os.listdir(TOPICS_DIR)):
         if name.endswith(".yaml"):
             _load_topics_from_file(os.path.join(TOPICS_DIR, name), registry, owner="")
+    for path in local_features.call("help_topic_files", default=()):
+        _load_topics_from_file(path, registry, owner="")
 
 
 def load_topics_from_file(path: str, registry: "HelpRegistry", owner: str = "") -> int:
@@ -61,7 +65,7 @@ def _load_topics_from_file(path: str, registry: "HelpRegistry", owner: str) -> i
         log.debug("HelpLoader: topics file not found: %s", path)
         return 0
     try:
-        data = _read(path)
+        data = _read(path) or []
         count = 0
         for item in data:
             try:

@@ -108,8 +108,10 @@ class AnnotationManager(QObject):
         return self.viewer.mapToScene(event.pos())
 
     def start_selection(self, event):
+        self.start_selection_at(self._event_scene_pos(event))
+
+    def start_selection_at(self, scene_pos):
         self.clear_selection()
-        scene_pos = self._event_scene_pos(event)
         self.current_page_idx, self.active_page_item = self._get_page_at_pos(scene_pos)
 
         if self.current_page_idx != -1 and self.viewer.doc and self.active_page_item is not None:

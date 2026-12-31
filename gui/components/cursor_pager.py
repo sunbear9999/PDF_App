@@ -38,6 +38,13 @@ class CursorPager(QWidget):
             self._update_buttons()
             self.requested.emit()
 
+    def skip_page(self, cursor):
+        """Read on past a page without matches; it is not kept, so Previous never leads back to it."""
+        if cursor and cursor == self.next_cursor:
+            self.cursor, self.next_cursor = cursor, ""
+            self._update_buttons()
+            self.requested.emit()
+
     def previous_page(self, *_):
         if self.history:
             self.cursor, self.next_cursor = self.history.pop(), ""

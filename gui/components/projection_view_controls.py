@@ -171,7 +171,7 @@ class ProjectionViewControls(QWidget):
         for row in controller._selected_rows('timeline'):
             self.filters.included.add(row['artifact_id']); self.filters.excluded.discard(row['artifact_id'])
         self.filters.apply()
-        self.status.setText('Personally included observations remain labelled as observations. Save to retain this choice.')
+        self.status.setText('Personally included observations remain labeled as observations. Save to retain this choice.')
 
     def check_ids(self):
         self.writer.start('check_projection_ids', filters=asdict(self.filters.current_filter()))

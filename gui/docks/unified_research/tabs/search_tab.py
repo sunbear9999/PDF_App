@@ -1,15 +1,18 @@
 # gui/docks/unified_research/tabs/search_tab.py
 import os
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QPushButton,
     QScrollArea, QSlider, QTextEdit, QVBoxLayout, QWidget,
 )
 
+from gui.components.artifact_actions import bind_artifact_action
 from gui.components.artifact_tasks import ArtifactTaskRunner
+from gui.components.capability_gate import CapabilityGate
 from gui.components.external_search import EXTERNAL_SEARCH_BUTTONS, custom_template, external_search_url
 from gui.components.flow_layout import FlowLayout
+from gui.components.passage_search import passage_runner
 from gui.docks.unified_research.components.universal_search_components import (
     ReusableCitationCard, ReusableTermCard, UniversalSearchBar,
 )
@@ -21,7 +24,9 @@ MIN_QUERY_COUNT = 1
 MAX_QUERY_COUNT = 12
 DEFAULT_QUERY_COUNT = 5
 CARD_SPACING = 8
-
+SOURCE_SEARCH = "rag"
+MIN_SEARCH_CHARS = 3
+RESULTS_HEIGHT = 260             # room for a passage and its buttons
 
 
 def extract_search_term_items(terms_list):
@@ -46,8 +51,14 @@ class SearchTab(BaseTab):
         self.citation_runner = ArtifactTaskRunner(app_context, self, service_name="hybrid_retrieval_service")
         self.citation_runner.completed.connect(self._citations_ready)
         self.citation_runner.failed.connect(lambda error: with_icon(self.status_lbl, "", f"Citation search: {error}"))
+        self.passage_cards: list = []
+        self.passage_runner = passage_runner(app_context, self)
+        self.passage_runner.completed.connect(self._passages_ready)
+        self.passage_runner.failed.connect(lambda error: with_icon(self.status_lbl, "error", f"The search failed: {error}"))
         self.destroyed.connect(self._on_destroyed)
-        bus = getattr(app_context, "bus", None)
+        closing = getattr(getattr(app_context, "bus", None), "project_clearing_started", None)
+        if closing is not None:
+            closing.connect(self._project_closing)
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
@@ -55,7 +66,7 @@ class SearchTab(BaseTab):
         layout.setSpacing(8)
 
         # 1. Manual search (always works — no AI required)
-        manual_buttons = [*EXTERNAL_SEARCH_BUTTONS, ("RAG Search", "rag")]
+        manual_buttons = [*EXTERNAL_SEARCH_BUTTONS, ("RAG Search", SOURCE_SEARCH)]
         self.manual_search = UniversalSearchBar(
             title="Write Your Own Search Terms (Works Without AI):",
             placeholder='e.g. ("public libraries" OR "reading rooms") AND immigration',
@@ -64,6 +75,7 @@ class SearchTab(BaseTab):
         )
         self.manual_search.search_requested.connect(self._handle_manual_search)
         layout.addWidget(self.manual_search)
+        self._gate_source_search(layout)
 
         self.sep = QFrame()
         self.sep.setFrameShape(QFrame.Shape.HLine)
@@ -73,9 +85,14 @@ class SearchTab(BaseTab):
         # 2. Optional AI Query Generator
         self._build_ai_block(layout)
 
+        self.status_lbl = QLabel("")
+        self.status_lbl.setWordWrap(True)
+        layout.addWidget(self.status_lbl)
+
         # 3. Scrollable cards output area (gracefully handles any number of cards)
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setMinimumHeight(RESULTS_HEIGHT)
         self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
         self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.results_container = QWidget()
@@ -86,9 +103,14 @@ class SearchTab(BaseTab):
         self.scroll_area.setWidget(self.results_container)
         layout.addWidget(self.scroll_area, 1)
 
-        self.status_lbl = QLabel("")
-        self.status_lbl.setWordWrap(True)
-        layout.addWidget(self.status_lbl)
+    def _gate_source_search(self, layout: QVBoxLayout) -> None:
+        """Only the search by meaning needs a model; the websites beside it do not."""
+        button = next(button for button, (_label, engine) in
+                      zip(self.manual_search.action_buttons, self.manual_search.buttons_config) if engine == SOURCE_SEARCH)
+        button.setToolTip(bind_artifact_action(self.app_context, self, "research.search_sources", "RAG Search",
+                                               self.search_sources, "toolbar:research"))
+        self.source_gate = CapabilityGate(self.app_context, "search.meaning", [button], self)
+        layout.addWidget(self.source_gate.notice)
 
     def _build_ai_block(self, layout: QVBoxLayout) -> None:
         header_layout = QHBoxLayout()
@@ -148,15 +170,61 @@ class SearchTab(BaseTab):
         self.btn_generate.setText(f"Generate {value} Search {noun}")
 
     def _handle_manual_search(self, engine, text):
-        if not text:
-            return
-        if engine == "rag":
-            from core.events.domains.document_events import DocumentIntent, DocumentPayload
-            self.app_context.bus.document_action_requested.emit(
-                DocumentIntent.FIND_SIMILAR, DocumentPayload(text=text)
-            )
-        else:
+        if engine == SOURCE_SEARCH:
+            self.search_sources()
+        elif text:
             self._execute_external_search(engine, text)
+
+    def search_sources(self) -> None:
+        """Passages of this project that mean what was typed; the newest search replaces the one before."""
+        text = self.manual_search.input_field.text().strip()
+        if not self.source_gate.available:
+            return
+        self._clear_passages()
+        if len(text) < MIN_SEARCH_CHARS:
+            with_icon(self.status_lbl, "info", "Type a sentence or a few words first.")
+        elif self.passage_runner.start("find", query=text, meaning_first=True):
+            with_icon(self.status_lbl, "hourglass", "Searching your sources…")
+        else:
+            with_icon(self.status_lbl, "info", "Open a project first.")
+
+    def _passages_ready(self, _operation: str) -> None:
+        result, self.passage_runner.result = self.passage_runner.result or {}, None
+        items = result.get("items") or []
+        for place, item in enumerate(items):
+            self.passage_cards.append(self._add_citation_card(item["source_title"], item["text"], None, item, place))
+        if not items:
+            with_icon(self.status_lbl, "info", "Nothing found. Try other words, or check in Intelligence → Processing "
+                                               "that your sources are indexed.")
+            return
+        sources = len({item["source_id"] or item["source_title"] for item in items})
+        found = f"{len(items)} passage{'s' if len(items) != 1 else ''} from {sources} source{'s' if sources != 1 else ''}"
+        how = "" if result.get("by_meaning") else ", found by their words only: nothing was matched by meaning"
+        with_icon(self.status_lbl, "success", f"{found}{how}.")
+        self.scroll_area.verticalScrollBar().setValue(0)
+        QTimer.singleShot(0, self, self._bring_results_up)
+
+    def _bring_results_up(self) -> None:
+        """In a low panel the results lie below its edge, where a finished search looks like none."""
+        place = self.parentWidget()
+        while place is not None and not isinstance(place, QScrollArea):
+            place = place.parentWidget()
+        if place is not None:
+            top = self.status_lbl.mapTo(place.widget(), self.status_lbl.rect().topLeft()).y()
+            place.verticalScrollBar().setValue(top - CARD_SPACING)
+
+    def _clear_passages(self) -> None:
+        self.passage_runner.cancel()
+        for card in self.passage_cards:
+            self.results_layout.removeWidget(card)
+            card.hide()
+            card.deleteLater()
+        self.passage_cards = []
+
+    def _project_closing(self, *_args) -> None:
+        """Passages of the project that is closing say nothing about the next one."""
+        self._clear_passages()
+        with_icon(self.status_lbl, "", "")
 
     def _execute_external_search(self, engine, text):
         url = external_search_url(engine, text, custom_template(self.project_manager))
@@ -178,6 +246,7 @@ class SearchTab(BaseTab):
 
     def _clear_results(self):
         self.citation_runner.cancel()
+        self._clear_passages()
         while self.results_layout.count() > 1:
             item = self.results_layout.takeAt(0)
             if item.widget():
@@ -230,7 +299,8 @@ class SearchTab(BaseTab):
             return
         super().receive_ai_payload(payload)
 
-    def _add_citation_card(self, doc_name, text, score, metadata=None):
+    def _add_citation_card(self, doc_name, text, score, metadata=None, place=None):
+        """Above the spacer at the end, or at ``place``."""
         card = ReusableCitationCard(
             doc_name, text, score, metadata=metadata, theme=self.theme, app_context=self.app_context
         )
@@ -238,7 +308,8 @@ class SearchTab(BaseTab):
             lambda action, data: self._jump_to_source(data["doc_name"], data["text"])
             if action == "jump" else None
         )
-        self.results_layout.insertWidget(self.results_layout.count() - 1, card)
+        self.results_layout.insertWidget(self.results_layout.count() - 1 if place is None else place, card)
+        return card
 
     def _citations_ready(self, operation):
         if not self.citation_runner.result:
@@ -274,12 +345,12 @@ class SearchTab(BaseTab):
         target_path = next((p for p in active_pdf_paths(pm) if doc_name in os.path.basename(p)), None)
         if target_path:
             from core.events.domains.document_events import DocumentIntent, DocumentPayload
-            bus = self.app_context.bus
-            bus.document_action_requested.emit(DocumentIntent.OPEN, DocumentPayload(path=target_path))
-            bus.document_action_requested.emit(DocumentIntent.FIND_TEXT, DocumentPayload(text=text))
+            self.app_context.bus.document_action_requested.emit(
+                DocumentIntent.FIND_TEXT, DocumentPayload(path=target_path, text=text))
 
     def _on_destroyed(self) -> None:
         self.citation_runner.shutdown()
+        self.passage_runner.shutdown()
 
     def update_theme(self, theme):
         super().update_theme(theme)

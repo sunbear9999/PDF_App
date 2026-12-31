@@ -178,7 +178,7 @@ class NetworkAccessService:
         with partial.open("wb") as stream:
             for chunk in response.iter_content(DOWNLOAD_CHUNK_BYTES):
                 if cancel_check and cancel_check():
-                    raise NetworkAccessError("Request cancelled.")
+                    raise NetworkAccessError("Request canceled.")
                 if not chunk:
                     continue
                 received += len(chunk)
@@ -241,7 +241,7 @@ class NetworkAccessService:
         size = 0
         for chunk in response.iter_content(DOWNLOAD_CHUNK_BYTES):
             if cancel_check and cancel_check():
-                raise NetworkAccessError("Request cancelled.")
+                raise NetworkAccessError("Request canceled.")
             if not chunk:
                 continue
             size += len(chunk)
@@ -276,7 +276,7 @@ class NetworkAccessService:
             if key not in self._sessions:
                 session = requests.Session()
                 session.headers.update({
-                    "User-Agent": "Papyrus-Historical-Archives/1.0 (+local research client)",
+                    "User-Agent": "Papyrus/1.0 (+local research client)",
                     "Accept": "application/json",
                 })
                 self._sessions[key] = session

@@ -75,7 +75,7 @@ def execute_command(service, artifact_id, command, *, changes=None, expected_rev
             if expected_schema_generation is not None and expected_schema_generation != service.schema_generation:
                 raise ValueError('Artifact fields changed after this editor opened. Reload before saving.')
             if expected_project is not None and tuple(expected_project) != (id(service.db), id(service.db._conn)):
-                raise ValueError("Project changed; the edit was cancelled.")
+                raise ValueError("Project changed; the edit was canceled.")
             with journal.transaction(db):
                 if command == "undo":
                     original = journal.load(db, receipt, artifact_id, "artifact")

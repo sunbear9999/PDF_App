@@ -1,5 +1,6 @@
 # gui/components/workspace_items.py
 import uuid
+import shiboken6
 from PySide6.QtWidgets import (QGraphicsRectItem, QGraphicsTextItem, QGraphicsLineItem, QGraphicsItem,
                              QGraphicsProxyWidget, QHBoxLayout, QMenu, QToolButton, QWidget, QLabel)
 from PySide6.QtCore import Qt, QLineF, QRectF, QTimer
@@ -716,7 +717,7 @@ class Node(QGraphicsRectItem):
                 from gui.workspace.mention_expansion import MentionExpansion
                 expansion = MentionExpansion.for_view(view)
                 # Deferred: Dismiss removes this card, which must not happen inside its own handler.
-                QTimer.singleShot(0, lambda: expansion.handle_action(self, action))
+                QTimer.singleShot(0, view, lambda: shiboken6.isValid(self) and expansion.handle_action(self, action))
                 event.accept()
                 return
             for badge in self.metric_badges:

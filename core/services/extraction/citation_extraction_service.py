@@ -15,6 +15,7 @@ from __future__ import annotations
 import uuid
 from typing import Dict, List, Set
 
+from core.services.extraction.block_roles import is_ocr_text
 from core.services.extraction.in_text_citation_extractor import (
     InTextCitationExtractor, _EXTRACTOR_VERSION, _provenance,
 )
@@ -29,6 +30,7 @@ from core.services.extraction.structure.reference_style import decide, note_targ
 from core.services.extraction.markers import ocr_markers
 from core.services.extraction.raster_marker_citations import recover_markers
 from core.services.extraction.note_bibliography_links import link_note_targets
+from core.services.extraction.reference_doi import PdfDois, assign_dois
 from core.services.extraction.native_reference_links import numeric_native_markers, target_index, native_targets
 from core.models.extraction_models import (
     BibliographyEntry,
@@ -38,6 +40,28 @@ from core.models.extraction_models import (
     DocumentBlock,
     InTextCitation,
 )
+
+def _without_small_numbers(in_text, entries, notes, blocks) -> List[InTextCitation]:
+    """"in ²⁹³ cities": a figure set in small type. A space on both sides and a number the numbered
+    list does not reach; a mark that only one of the two applies to is kept."""
+    numbers = [int(e.reference_number) for e in entries if (e.reference_number or "").isdigit()]
+    if notes or any(is_ocr_text(b) for b in blocks):
+        return in_text
+    if not numbers and len(entries) >= 5 and sum(c.citation_type == "author_year" for c in in_text) >= 5:
+        # The paper cites by author and year, its references have no numbers and it has no notes, so a
+        # raised or lowered number belongs to a name ("PV¹⁰⁰") or an affiliation.
+        return [c for c in in_text if c.citation_type != "superscript"]
+    if len(numbers) < 5:
+        return in_text
+    last, texts = max(numbers), {b.block_id: b.exact_text for b in blocks}
+
+    def small_number(cite) -> bool:
+        loc, text = cite.location, texts.get(cite.location.block_id, "")
+        return (cite.citation_type == "superscript" and all(int(key) > last for key in cite.numeric_keys)
+                and text[max(0, loc.char_start - 1):loc.char_start].isspace()
+                and text[loc.char_end:loc.char_end + 1].isspace())
+    return [cite for cite in in_text if not small_number(cite)]
+
 
 def _via_notes(matches: List[CitationMatch], notes, entries) -> List[CitationMatch]:
     """A marker that resolves to a note also cites the bibliography entry that
@@ -130,6 +154,7 @@ class CitationExtractionService:
 
     def build_citation_index(
         self, doc_id: str, blocks: List[DocumentBlock], marker_images=None, tesseract: str = "",
+        pdf_dois: PdfDois | None = None,
     ) -> CitationIndex:
         """
         Build a complete CitationIndex for a document.
@@ -146,6 +171,7 @@ class CitationExtractionService:
         body_blocks = [b for b in blocks if b.block_type != "bibliography"]
 
         entries: List[BibliographyEntry] = self._bib_svc.segment_entries(bib_blocks, doc_id)
+        assign_dois(entries, {b.block_id: b for b in blocks}, pdf_dois)
         in_text: List[InTextCitation] = self._in_text.extract(body_blocks, doc_id)
         in_text.extend(ocr_markers(body_blocks, doc_id))
         in_text.extend(numeric_native_markers(body_blocks, in_text, doc_id))
@@ -157,6 +183,7 @@ class CitationExtractionService:
 
         # Footnote/endnote markers point at notes, not reference numbers.
         notes = extract_notes(body_blocks, doc_id)
+        in_text = _without_small_numbers(in_text, entries, notes, body_blocks)
         unreadable = []
         if marker_images is not None and tesseract:
             # Scans: markers the OCR layer misread are read again from the page image.

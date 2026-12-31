@@ -9,10 +9,12 @@ checkout: ``python -m tools.walkthroughs check <file>``.
 from __future__ import annotations
 
 import ast
+import re
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Iterable
 
+from core.help.markup import missing_images
 from core.help.walkthrough_conditions import CONDITIONS, FAMILIES
 from core.help.walkthrough_loader import WALKTHROUGHS_DIR, load_walkthrough_file, read_yaml
 from core.help.walkthrough_models import DRAFT, WalkthroughSpec, WalkthroughStep
@@ -20,6 +22,7 @@ from core.help.walkthrough_validation import with_aliases
 
 ROOT = Path(__file__).resolve().parents[2]
 _NOT_IN_FILES = {"errors", "source_path", "plugin_id"}
+_LINK = re.compile(r"\]\((topic|tutorial):([^)\s]+)\)")
 _REGISTERS = ("ui_target_registry", "install_guidance")
 
 
@@ -113,6 +116,10 @@ def check_spec(spec: WalkthroughSpec, known: Known) -> list[str]:
                        for text in _check_step(replace(step, status=DRAFT) if spec.status == DRAFT else step, known)]
 
 
+# Controls that do nothing without a model, and the capability a step at them has to name.
+MODEL_INPUTS = {"chat.input": "ai.chat", "brainstorm.input": "ai.brainstorm", "search.input_goal": "ai.search_terms"}
+
+
 def _check_step(step: WalkthroughStep, known: Known) -> Iterable[str]:
     wanted = {step.target_id, *(hook.target_id for hook in step.hooks),
               *(item.target_id for hook in step.hooks for item in hook.then),
@@ -120,6 +127,11 @@ def _check_step(step: WalkthroughStep, known: Known) -> Iterable[str]:
     for name in sorted(wanted - {""}):
         if not known.has_target(name):
             yield f"names an unknown target '{name}'."
+    for name in missing_images(step.body):
+        yield f"shows the picture '{name}', which does not exist."
+    for kind, name in _LINK.findall(" ".join((step.body, step.tip, *step.hints))):
+        if name not in (known.topics if kind == "topic" else known.walkthroughs):
+            yield f"links to an unknown {'page' if kind == 'topic' else 'walkthrough'} '{name}'."
     for route in step.done_when.routes:
         if route.kind == "condition" and not known.has_condition(route.name):
             yield f"waits for an unknown condition '{route.name}'."
@@ -131,6 +143,11 @@ def _check_step(step: WalkthroughStep, known: Known) -> Iterable[str]:
         yield f"shows an unknown object '{step.object}' (see assets/example_project/objects.json)."
     if step.without is not None and step.without.capability not in known.capabilities:
         yield f"names an unknown capability '{step.without.capability}'."
+    for name in step.needs or []:
+        if name not in known.capabilities:
+            yield f"needs an unknown capability '{name}'."
+    if step.target_id in MODEL_INPUTS and not step.required:
+        yield f"uses '{step.target_id}', which needs a model, but does not say so ('needs: [{MODEL_INPUTS[step.target_id]}]')."
     for action in [*step.before_actions, *(action for hook in step.hooks for action in hook.before_actions)]:
         if action.get("dock_id") and action["dock_id"] not in known.docks:
             yield f"opens an unknown dock '{action['dock_id']}'."

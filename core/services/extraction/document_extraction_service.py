@@ -44,12 +44,12 @@ if TYPE_CHECKING:
 # Cached results are keyed by extractor version: bump the entry here whenever an
 # extractor's output changes, and every project recomputes that stage instead of
 # serving output from the superseded logic.
-_BLOCK_PIPELINE_VERSION = "3.6"   # native contents destinations participate in shared structure
+_BLOCK_PIPELINE_VERSION = "3.7"   # 3.7: long journal footers and download stamps are furniture; 3.6: native contents destinations participate in shared structure
 
 _EXTRACTOR_VERSIONS = {
     "section_structure": "2.2",       # native contents destinations
-    "sentence_segmentation_v3": "3.6",  # + endnotes are prose; 3.6: block line geometry not copied per sentence
-    "citation_extraction": "2.4",     # reusable marker crops in the raw page coordinate frame
+    "sentence_segmentation_v3": "3.7",  # 3.7: with blocks 3.7; + endnotes are prose; 3.6: block line geometry not copied per sentence
+    "citation_extraction": "2.5",     # DOIs checked against PDF links, no power/figure/footer marks; reusable marker crops in the raw page coordinate frame
     "entity_extraction": "2.4",       # paired with canonical refresh on mention moves
     "date_extraction": "1.8",  # 1.8: numeric dates use the document's day/month convention
     "table_extraction": "1.1",
@@ -264,6 +264,14 @@ class DocumentExtractionService:
             return None
         return self._extract_and_cache_citations(doc_id, blocks)
 
+    def _pdf_dois(self, doc_id: str):
+        """The file's own DOI and its DOI links; read here, in the worker, with its own handle."""
+        path, _source_type = self._resolve_source(doc_id)
+        if not path or not str(path).lower().endswith(".pdf"):
+            return None
+        from core.services.extraction.reference_doi import read_pdf_dois
+        return read_pdf_dois(path)
+
     def _marker_images(self, doc_id: str, blocks: List[DocumentBlock]):
         """Page images for raster note-marker recovery: scanned PDFs, Tesseract installed."""
         path, _source_type = self._resolve_source(doc_id)
@@ -464,6 +472,7 @@ class DocumentExtractionService:
         try:
             index = self._citation_extraction_service.build_citation_index(
                 doc_id, blocks, marker_images=images, tesseract=tesseract_path() if images else "",
+                pdf_dois=self._pdf_dois(doc_id),
             )
             self._cache.set(
                 doc_id, "citation_extraction", _citation_version(),

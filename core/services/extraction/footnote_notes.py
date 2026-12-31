@@ -19,7 +19,7 @@ from core.models.extraction_models import (
     BibliographyEntry, DocumentBlock, ExtractionProvenance, InTextCitation, SourceLocation,
 )
 from core.services.extraction.structure.scopes import chapter_scope
-from core.services.extraction.block_roles import content_text, is_furniture, is_ocr_text
+from core.services.extraction.block_roles import content_text, first_content_page, is_furniture, is_ocr_text
 
 # A superscript label may touch its text ("⁶²“Oaths of Loyalty…"); a plain
 # digit needs a separator ("16 December 1966" vs "16December").
@@ -27,7 +27,7 @@ _NOTE_START = re.compile(r"^\s*(?:([¹²³⁴⁵⁶⁷⁸⁹⁰]{1,3})(?:[.)]|\s
 _SUPERSCRIPT_MAP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
 _NOTE_TYPES = {"footnote"}
 _MIN_NOTE_CHARS = 8
-_VERSION = "2.1"
+_VERSION = "2.2"   # 2.2: the title page may follow a cover sheet; its affiliations are not notes
 
 
 def extract_notes(blocks: List[DocumentBlock], doc_id: str) -> List[BibliographyEntry]:
@@ -35,6 +35,7 @@ def extract_notes(blocks: List[DocumentBlock], doc_id: str) -> List[Bibliography
     (a wrapped line starting "16 December 1966" is not note 16 after note 3)."""
     body = _body_size(blocks)
     heights = _page_bottoms(blocks)
+    title_page = first_content_page(blocks)
     notes, seen = [], {}
     scope, sequence = "endnotes:1", 1
     page_range = None
@@ -51,14 +52,14 @@ def extract_notes(blocks: List[DocumentBlock], doc_id: str) -> List[Bibliography
         if explicit and block.structure.get("region") == "notes":
             scope, seen = explicit, {}
             continue
-        if is_furniture(block) or not _note_region(block, body, heights):
+        if is_furniture(block) or not _note_region(block, body, heights, title_page):
             continue
         endnote = block.structure.get("region") == "notes"
         if not endnote:
             seen = {}
         if endnote and re.match(r"^\s*1[.)]+\s", raw) and max(seen, default=0) > 1:
             seen = {}
-        found = _block_notes(block, doc_id, seen)
+        found = _block_notes(block, doc_id, seen, title_page)
         if endnote and not found and notes and notes[-1].normalized_keys.get("scope") == scope:
             notes[-1].raw_text += "\n" + content_text(block).strip()
             notes[-1].source_spans.append({"block_id": block.block_id, "page": block.page_num, "char_start": 0, "char_end": len(block.exact_text)})
@@ -102,11 +103,11 @@ def _page_bottoms(blocks: List[DocumentBlock]) -> dict:
     return bottoms
 
 
-def _note_region(block: DocumentBlock, body: float, bottoms: dict) -> bool:
+def _note_region(block: DocumentBlock, body: float, bottoms: dict, title_page: int = 0) -> bool:
     """Typed footnote, or small text in the lower part of the page that
     starts with a note number (publishers rarely mark footnotes)."""
     text = content_text(block)
-    if block.page_num == 0 and re.search(r"(?i)@|correspondence|department|university|institute|school of|received:|accepted:", text):
+    if block.page_num == title_page and re.search(r"(?i)@|correspondence|department|university|institute|school of|received:|accepted:", text):
         return False
     if block.block_type == "bibliography" or block.structure.get("region") == "references":
         return False
@@ -157,7 +158,7 @@ def _plausible(number: int, seen: dict, block_id: str) -> bool:
     return not repeat and number >= 1 and (not seen or number == 1 or top - 3 <= number <= top + 3)
 
 
-def _block_notes(block: DocumentBlock, doc_id: str, seen: dict) -> List[BibliographyEntry]:
+def _block_notes(block: DocumentBlock, doc_id: str, seen: dict, title_page: int = 0) -> List[BibliographyEntry]:
     text = content_text(block)
     starts = []
     offset = 0
@@ -177,7 +178,7 @@ def _block_notes(block: DocumentBlock, doc_id: str, seen: dict) -> List[Bibliogr
     for k, (start, number) in enumerate(starts):
         end = starts[k + 1][0] if k + 1 < len(starts) else len(text)
         raw = text[start:end].strip()
-        if block.page_num == 0 and block.block_type != "footnote":
+        if block.page_num == title_page and block.block_type != "footnote":
             # Article-number + DOI fragments in publication metadata are not
             # prose notes. Explicitly typed notes remain available.
             body = _NOTE_START.sub("", raw, count=1)

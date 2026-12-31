@@ -70,9 +70,10 @@ def test_shift_enter_adds_a_line_and_esc_discards_typed_text(ctx, service):
     host = _host()
     try:
         highlight_id = _new_note(service, 'kept')
+        opened = NotePopover.opened
         popover = open_note_popover(ctx, host, highlight_ids=[highlight_id], anchor=QRect(20, 20, 50, 10))
         _idle(popover)
-        assert popover.edit.toPlainText() == 'kept'
+        assert popover.edit.toPlainText() == 'kept' and NotePopover.opened == opened + 1   # a tutorial step waits for it
         popover.edit.moveCursor(popover.edit.textCursor().MoveOperation.End)
         _key(popover.edit, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
         assert popover.edit.toPlainText() == 'kept\n' and popover.dirty
@@ -161,3 +162,29 @@ def test_hits_at_returns_smallest_highlight_first():
     hits = ProjectHighlightLayer.hits_at(layer, 0, 15, 15)
     assert [h['highlight_id'] for h in hits] == ['LinkedNote|small', 'LinkedNote|big']
     assert ProjectHighlightLayer.hits_at(layer, 1, 15, 15) == []
+
+
+def test_buttons_say_what_they_do_and_do_not_show_the_text_cursor(ctx, service):
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QEnterEvent
+    from PySide6.QtWidgets import QApplication, QToolButton, QToolTip
+    host = _host()
+    host.setCursor(Qt.CursorShape.IBeamCursor)                  # as over the text of a page
+    try:
+        popover = open_note_popover(ctx, host, highlight_ids=[_new_note(service, 'note')], anchor=QRect(20, 20, 50, 10))
+        _idle(popover)
+        assert popover.cursor().shape() == Qt.CursorShape.ArrowCursor
+        assert popover.edit.viewport().cursor().shape() == Qt.CursorShape.IBeamCursor
+        buttons = popover.findChildren(QToolButton)
+        assert len(buttons) == 11
+        for button in buttons:
+            assert button.toolTip() and button.cursor().shape() == Qt.CursorShape.PointingHandCursor
+        for button in (popover.board_btn, popover.save_btn):    # Save is off until something is typed
+            QApplication.sendEvent(button, QEnterEvent(QPointF(3, 3), QPointF(3, 3), QPointF(3, 3)))
+            button.hint_timer.timeout.emit()
+            assert QToolTip.text() == button.toolTip()
+            QApplication.sendEvent(button, QEvent(QEvent.Type.Leave))
+            assert not button.hint_timer.isActive()
+    finally:
+        QToolTip.hideText()
+        host.close()

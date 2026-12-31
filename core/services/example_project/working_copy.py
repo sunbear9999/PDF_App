@@ -31,14 +31,14 @@ def copies(root: Path, opened: Optional[Path] = None) -> list[Path]:
     it is not read here, because a second connection to an open project is not safe."""
     found = [path for path in Path(root).glob("*/*.pdfproj")
              if path.is_file() and (_same(path, opened) or files.mark_of(path))]
-    return sorted(found, key=_last_used, reverse=True)
+    return sorted(found, key=last_used, reverse=True)
 
 
 def _same(path: Path, other: Optional[Path]) -> bool:
     return other is not None and same_path_key(str(path.resolve())) == same_path_key(str(Path(other).resolve()))
 
 
-def _last_used(path: Path) -> float:
+def last_used(path: Path) -> float:
     """SQLite writes to the file beside the project first."""
     return max(item.stat().st_mtime for item in (path, Path(f"{path}-wal")) if item.exists())
 

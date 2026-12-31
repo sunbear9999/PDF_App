@@ -15,6 +15,8 @@ steps:
   text: |
     Papyrus includes three open books on research methods. They help with **how** to investigate a question: how to choose cases, search a literature, or handle a biased source.
 
+    You can ask a chat model, which answers with references to the books, or read and search the books yourself without any model. The next steps offer both.
+
     They are never used as evidence **about** your subject. That comes from your own sources.
   help: core.methodology.overview
 - id: open
@@ -67,7 +69,7 @@ steps:
 - id: by_hand
   title: Use the books directly
   text: |
-    In {ui:Brainstorm}, click {ui:Library} → {ui:Open Methodology Library…} In {ui:Documents}, select a book and press {ui:Read}.
+    In {ui:Brainstorm}, click {ui:Library} → {ui:Open Methodology Library…} In {ui:Documents}, select a book and press {ui:Read}, or type a word in {ui:Search inside the library}. No model is needed for this.
 
     Look for the chapter closest to your problem: finding a question, reviewing literature, choosing a design, or ethics. Note one piece of advice and its page.
   target: brainstorm.library

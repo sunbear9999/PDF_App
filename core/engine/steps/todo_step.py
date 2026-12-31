@@ -67,9 +67,9 @@ class AddTodoStep(BaseStep):
         for request in requests:
             request.setdefault("group_key", group)
         service = TodoService(context.project_manager, EventBus.get_instance())
-        blueprint = getattr(context, "blueprint_id", "") or "a blueprint"
+        blueprint = getattr(context, "blueprint_id", "") or "a task"
         result = service.import_items(requests, origin={"action": "blueprint", "blueprint_id": blueprint,
-                                                       "label": f"Added by the blueprint “{blueprint}”"})
+                                                       "label": f"Added by “{blueprint}”"})
         summary = {"added": result["added"], "skipped": result["skipped"],
                    "item_ids": [r["item_id"] for r in result["results"]]}
         return self.build_result(json.dumps(summary))

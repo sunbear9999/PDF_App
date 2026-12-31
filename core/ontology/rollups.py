@@ -11,6 +11,7 @@ Rules (all weights come from ``rollup_contract``):
   only follow edge direction.
 * A source node with no evidence of its own counts as one item itself.
 * Each evidence node counts once per target; the strongest path wins.
+* Cards of one document count as one source however they record it (``source_identity``).
 * Critiques form their own channel, weighted by severity, and are not Against.
 """
 from __future__ import annotations
@@ -23,6 +24,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from core.models.ontology_model import EntityType
 from core.ontology import rollup_contract as C
 from core.ontology.rollup_channels import ChannelIndex, section_summary, suggested_status
+from core.ontology.source_identity import path_aliases, source_key
 
 
 @dataclass(frozen=True)
@@ -58,22 +60,6 @@ def critique_weight(relation) -> float:
     return C.severity_weight(props.get("severity")) * C.as_unit(props.get("confidence"), 1.0)
 
 
-def source_key(entity) -> Optional[str]:
-    """The document an item comes from, or None. Highlight ids are not documents."""
-    props = _props(entity)
-    ref = props.get("artifact_ref") if isinstance(props.get("artifact_ref"), dict) else {}
-    for value in (props.get("canonical_source_id"),):
-        if value:
-            return str(value)
-    for value in (props.get("pdf_path"), props.get("source_path"), ref.get("source_path")):
-        if value:
-            return "path:" + os.path.normcase(os.path.normpath(str(value)))
-    for value in (props.get("source_id"), ref.get("source_id")):
-        if value:
-            return str(value)
-    return None
-
-
 def source_label(entity) -> str:
     props = _props(entity)
     for value in (props.get("source_title"), props.get("pdf_path"), props.get("source_path"), props.get("source_id")):
@@ -95,8 +81,10 @@ class RollupIndex:
     def __init__(self, relations, get_entity: Callable[[str], Optional[Any]], registry=None):
         self.get_entity = get_entity
         self.incoming: Dict[str, List[Tuple[Any, C.RollupSpec]]] = defaultdict(list)
-        channel_specs = []
+        relations = list(relations)
+        channel_specs, endpoints = [], {}
         for relation in relations:
+            endpoints[relation.source_id] = endpoints[relation.target_id] = True
             blueprint = None
             if registry is not None:
                 try:
@@ -110,6 +98,7 @@ class RollupIndex:
                 self.incoming[relation.target_id].append((relation, spec))
             else:
                 channel_specs.append((relation, spec))
+        self.source_aliases = path_aliases(get_entity(node_id) for node_id in endpoints)
         self.channels = ChannelIndex(relations, get_entity, channel_specs)
         self.channels.evidence = self
         self.neighbours: Dict[str, List[str]] = defaultdict(list)  # benchmark <-> benchmark, for "Stale"
@@ -120,6 +109,10 @@ class RollupIndex:
                 self.neighbours[relation.target_id].append(relation.source_id)
         self._memo: Dict[str, Tuple[Dict[str, EvidenceEntry], Dict[str, float]]] = {}
         self._summaries: Dict[str, Dict[str, Any]] = {}
+
+    def source_of(self, entity) -> Optional[str]:
+        """The one key of the document ``entity`` comes from, the same for every card of this graph."""
+        return source_key(entity, self.source_aliases) if entity is not None else None
 
     def entries(self, node_id: str, stack: Tuple[str, ...] = ()):
         """Return ({evidence_id: entry}, {critic_id: weight}) flowing into ``node_id``."""
@@ -193,7 +186,7 @@ class RollupIndex:
 
         def tally(node_id: str, bucket: str):
             item = self.get_entity(node_id)
-            key = source_key(item) if item is not None else None
+            key = self.source_of(item)
             if key is None:
                 unlinked[bucket] += 1
                 return
@@ -221,6 +214,7 @@ class RollupIndex:
             C.METRIC_AGAINST_LEGACY: len(against),
             C.METRIC_CRITIQUE: len(critiques),
             C.METRIC_SOURCES: len(breakdown),
+            C.METRIC_SUPPORTING_SOURCES: sum(1 for row in breakdown.values() if row["for"]),
             C.METRIC_WEIGHT: round(sum(i.weight for i in support) - sum(i.weight for i in against)
                                    - sum(critiques.values()), 2),
             C.METRIC_CONFIDENCE: confidence,

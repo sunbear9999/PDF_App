@@ -41,6 +41,12 @@ def content_blocks(blocks: Iterable[Any]) -> List[Any]:
     return [block for block in blocks or [] if is_content_block(block)]
 
 
+def first_content_page(blocks: Iterable[Any]) -> int:
+    """The title page: the first page that is not a cover sheet a repository put in front."""
+    pages = [b.page_num for b in blocks or [] if getattr(b, "page_num", None) is not None and content_text(b).strip()]
+    return min(pages, default=0)
+
+
 def _blank(text: str) -> str:
     return "".join("\n" if char == "\n" else " " for char in text)
 

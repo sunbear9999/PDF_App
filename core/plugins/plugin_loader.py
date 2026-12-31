@@ -9,6 +9,7 @@ from collections import deque
 from typing import TYPE_CHECKING, Dict, List, Tuple
 
 from core.plugins.plugin_folders import plugin_folders
+from core.registries import local_features
 from core.utils import app_paths
 
 if TYPE_CHECKING:
@@ -129,13 +130,6 @@ def _topological_sort(plugins_by_id: Dict[str, PapyrusPlugin]) -> List[PapyrusPl
         )
 
     return result
-
-
-def _remove_plugin_analysis_templates(core, plugin_id: str) -> None:
-    """Remove in-memory analysis templates contributed by *plugin_id*."""
-    templates = getattr(core, "_plugin_analysis_templates", None)
-    if templates is not None:
-        templates[:] = [t for t in templates if t.get("plugin_id") != plugin_id]
 
 
 def _tag_plugin_specs(registry, plugin_id: str, before_count: dict) -> None:
@@ -309,7 +303,7 @@ def reload_plugin(core: "PapyrusCore", plugin_id: str) -> bool:
     core.workspace_node_type_registry.remove_by_plugin(plugin_id)
     core.workflow_node_type_registry.remove_by_plugin(plugin_id)
     core.ontology_registry.remove_by_plugin(plugin_id)
-    _remove_plugin_analysis_templates(core, plugin_id)
+    local_features.call("plugin_removed", core, plugin_id)
 
     # 3. Remove from loaded list
     core._loaded_plugins = [(p, a) for p, a in core._loaded_plugins if p.plugin_id != plugin_id]
@@ -383,7 +377,7 @@ def _unload_plugin_internal(core: "PapyrusCore", plugin_id: str) -> bool:
     core.workspace_node_type_registry.remove_by_plugin(plugin_id)
     core.workflow_node_type_registry.remove_by_plugin(plugin_id)
     core.ontology_registry.remove_by_plugin(plugin_id)
-    _remove_plugin_analysis_templates(core, plugin_id)
+    local_features.call("plugin_removed", core, plugin_id)
 
     core._loaded_plugins = [(p, a) for p, a in core._loaded_plugins if p.plugin_id != plugin_id]
     return True

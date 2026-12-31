@@ -89,8 +89,11 @@ class ZoteroDock(BaseDock):
         self._build_ui()
         self._load_library()
 
-    def closeEvent(self, event):
+    def shutdown(self) -> None:
         self._stop_worker()
+
+    def closeEvent(self, event):
+        self.shutdown()
         super().closeEvent(event)
 
     def _stop_worker(self):

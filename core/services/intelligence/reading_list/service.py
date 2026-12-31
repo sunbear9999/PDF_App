@@ -206,7 +206,7 @@ class ReadingListService:
     @staticmethod
     def _check(cancel) -> None:
         if cancel():
-            raise ReadingListCancelled("Reading list cancelled.")
+            raise ReadingListCancelled("Reading list canceled.")
 
     def _model_name(self) -> str:
         index = self.entity_index_service

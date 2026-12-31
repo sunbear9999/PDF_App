@@ -18,7 +18,9 @@ from core.services.extraction.author_year_citations import YEAR_RE as _YEAR_RE
 from core.services.extraction.semantic_block_service import BIBLIOGRAPHY_HEADING_RE
 
 from core.services.extraction.bibliography_layout import _lines, _with_x0, _at_margin, _hanging_margins
+from core.services.extraction.bibliography_tail import ListTail
 from core.services.extraction.block_roles import content_text
+from core.services.extraction.reference_doi import text_doi
 from core.models.extraction_models import (
     BibliographyEntry,
     DocumentBlock,
@@ -26,7 +28,7 @@ from core.models.extraction_models import (
     SourceLocation,
 )
 
-_EXTRACTOR_VERSION = "1.8"
+_EXTRACTOR_VERSION = "1.9"   # 1.9: the list stops at back matter; DOIs are repaired or left empty
 _MAX_TITLE_CHARS = 200
 _MIN_ENTRY_CHARS = 10
 
@@ -43,7 +45,7 @@ _AND_SEP_RE = re.compile(r"[;&]|\band\b", re.I)
 # ---- Author name parsing ---------------------------------------------------
 
 # Leading "[12] " or "12. " reference marker.
-_REF_MARKER_RE = re.compile(r"^\s*(?:\[(\d+)\]\s*|\((\d+)\)\s*|(\d+)[.)]\s+|(\d{1,3})\s+(?=[A-Z]))")
+_REF_MARKER_RE = re.compile(r"^\s*(?:\[(\d+)\]\s*|\((\d+)\)(?![:,;.])\s*|(\d+)[.)]\s+|(\d{1,3})\s+(?=[A-Z]))")
 # End of the title clause: a period (or the start of a journal/volume run)
 # that is not part of an initial or a common abbreviation.
 _TITLE_END_RE = re.compile(r"(?<=[a-z0-9\)\]])\.(?:\s|$)")
@@ -78,7 +80,8 @@ _PAGE_BEFORE_DITTO_RE = re.compile(
 
 
 _MARKER_ONLY_RE = re.compile(r"^\s*(?:\[\d{1,3}\]|\(\d{1,3}\)|\d{1,3}[.)])\s*$")
-_NUMBER_START_RE = re.compile(r"^\s*(?:\[\d{1,3}\]|\(\d{1,3}\)|\d{1,3}[.)](?:\s|$))")
+# "(1):247" is the issue of a volume cut at the line end, not reference 1.
+_NUMBER_START_RE = re.compile(r"^\s*(?:\[\d{1,3}\]|\(\d{1,3}\)(?![:,;.])|\d{1,3}[.)](?:\s|$))")
 
 
 _CONTINUATION_START = re.compile(r"^(?:accessed|retrieved|available|https?://|www\.|doi\b|10\.\d{4,}/)", re.I)
@@ -276,7 +279,7 @@ def _entry_fields(raw):
         ref_num = next(value for value in m_num.groups() if value is not None)
 
     # DOI / URL
-    doi = _DOI_RE.search(raw)
+    doi = text_doi(raw)[0]
     url = _URL_RE.search(raw)
 
     # Year
@@ -293,12 +296,12 @@ def _entry_fields(raw):
     if first_surname and year:
         norm_keys["surname_year"] = f"{first_surname.lower()}_{year}"
     if doi:
-        norm_keys["doi"] = doi.group(0).lower()
+        norm_keys["doi"] = doi
     if ref_num:
         norm_keys["numeric"] = ref_num
 
     return {"authors": authors, "first_author_surname": first_surname,
-            "year": year, "title": title, "doi": doi.group(0) if doi else None,
+            "year": year, "title": title, "doi": doi or None,
             "url": url.group(0) if url else None, "reference_number": ref_num,
             "citation_style": citation_style, "normalized_keys": norm_keys}
 
@@ -361,14 +364,16 @@ class BibliographyExtractionService:
         numbered = _numbered_list([line for block in bib_blocks for _s, _e, line in _lines(content_text(block))])
         margins = _hanging_margins(bib_blocks, lambda line: _AUTHOR_START_RE.match(line) and _plausible_author_start(line))
         previous_margin: Optional[bool] = None
+        tail = ListTail(numbered, lambda line: _AUTHOR_START_RE.match(line) and _plausible_author_start(line)
+                        and _YEAR_RE.search(line[:100]))
         for block in bib_blocks:
             lines = [(s, e, line, x0) for (s, e, line), x0 in _with_x0(block)
-                     if line.strip(" \t.;:") and not _HEADING_ONLY_RE.match(line.strip(" \t.;:"))]
+                     if line.strip(" \t.;:") and not _HEADING_ONLY_RE.match(line.strip(" \t.;:")) and not tail.skips(line)]
             for k, (start, end, line, x0) in enumerate(lines):
                 span = {"block_id": block.block_id, "page": block.page_num,
                         "char_start": start, "char_end": end}
                 previous = lines[k - 1][2] if k else (units[-1][0].splitlines()[-1] if units else "")
-                marker = bool(units) and bool(_MARKER_ONLY_RE.match(previous))
+                marker = bool(units) and bool(_MARKER_ONLY_RE.match(units[-1][0]))
                 at_margin = _at_margin(margins, block, x0)
                 if _begins_entry(line, previous, after_marker=marker, numbered=numbered,
                                  at_margin=at_margin, previous_at_margin=previous_margin):

@@ -7,9 +7,9 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QObject, QSettings, Qt, Signal
+from PySide6.QtCore import QObject, QPoint, QSettings, Qt, Signal
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QMainWindow, QPushButton, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QPushButton, QWidget
 
 from core.help import completion_watcher
 from core.help.action_executor import ApprovedActionExecutor
@@ -142,13 +142,21 @@ def test_a_condition_already_true_counts(desk):
     assert desk.dock.player.view.done_mark.isVisible()
 
 
-def test_nothing_is_watched_while_the_dock_is_hidden(desk):
+def test_a_step_done_while_another_tab_covers_the_dock_counts(desk):
+    """The board and the to-do list may open on top of the tutorial, and that is where the step is done."""
     desk.dock.open("demo.tour")
-    assert desk.dock.player.watcher.armed
+    player = desk.dock.player
     desk.dock.hide()
-    assert not desk.dock.player.watcher.armed
+    desk.bus.source_added.emit(None, None)
     desk.dock.show()
-    assert desk.dock.player.watcher.armed
+    assert player.session.is_done() and player.view.done_mark.isVisible()
+
+
+def test_nothing_is_watched_once_the_dock_is_closed(desk):
+    desk.dock.open("demo.tour")
+    watcher = desk.dock.player.watcher
+    desk.dock.shutdown()
+    assert not watcher.armed and desk.dock.player is None
 
 
 def test_the_way_round_a_missing_model(desk):
@@ -160,7 +168,9 @@ def test_the_way_round_a_missing_model(desk):
     assert player.current_step.id == "end" and not player.view.missing.isVisible()
     player.go_to_step(2)
     setups.install(desk.capabilities, setups.CHAT_ONLY)
-    assert not player.view.missing.isVisible() and not player.view.other_way.isVisible()
+    # With the model there, the page says so, and the way without one stays open.
+    assert player.view.missing.isVisible() and "Installed and ready" in player.view.missing.text.text()
+    assert player.view.other_way.isVisible() and not player.blocked and not player.view.missing_text.isVisible()
 
 
 def test_a_walkthrough_says_when_it_needs_a_project(desk):
@@ -179,6 +189,48 @@ def test_showing_where_opens_nothing_and_ends_with_the_step(desk):
     assert player.view.show_where.isVisible() and player.show_where() and engine.current_step.target_id == "demo.go"
     player.go_next()
     assert engine.current_step is None
+
+
+def test_doing_the_step_does_not_take_the_explanation_away(desk):
+    desk.dock.open("demo.tour")
+    player, engine = desk.dock.player, desk.context.help_service.tutorial_engine
+    player.go_to_step(1)
+    player.show_where()
+    QTest.mouseClick(desk.go, Qt.MouseButton.LeftButton)
+    QTest.qWait(400)
+    assert player.session.is_done() and engine.current_step.target_id == "demo.go"
+    engine.advance()
+    assert engine.current_step is None
+
+
+def test_links_work_and_the_text_is_no_text_box(desk):
+    desk.registry.register_data({"id": "demo.links", "title": "Links", "steps": [
+        {"id": "a", "title": "A", "text": "[Not yet](tutorial:demo.tour)", "tip": "[Page](topic:core.papyrus.overview)"},
+        {"id": "z", "title": "Z", "text": "Next: [the tour](tutorial:demo.tour), [a draft](tutorial:demo.draft)"}]})
+    asked = []
+    desk.bus.help_action_requested.connect(
+        lambda _intent, payload: asked.append(payload.topic_id or payload.tutorial_id))
+    desk.dock.open("demo.links")
+    player = desk.dock.player
+    label = player.view.step_body.findChild(QLabel)
+    assert not label.textInteractionFlags() & (Qt.TextInteractionFlag.TextSelectableByMouse
+                                               | Qt.TextInteractionFlag.TextSelectableByKeyboard)
+    player.view.tip.linkActivated.emit("topic:core.papyrus.overview")
+    assert not player.view.go_on.isVisible()
+    player.go_next()
+    where = player.view.step_body.findChildren(QLabel)[-1]
+    APP.processEvents()
+    for x in range(0, where.width(), 4):                            # a real click on the first link
+        if len(asked) == 1:
+            QTest.mouseClick(where, Qt.MouseButton.LeftButton, pos=QPoint(x, where.fontMetrics().height() // 2))
+    assert asked == ["core.papyrus.overview", "demo.tour"] and player.session.progress.completed
+    assert player.view.go_on.isVisible() and player.view.go_on.toolTip() == "The tour"
+    player.view.go_on.click()
+    assert asked[-1] == "demo.tour" and len(asked) == 3
+    desk.registry.register_data({"id": "demo.nowhere", "title": "N", "steps": [
+        {"id": "z", "title": "Z", "text": "[a draft](tutorial:demo.draft)"}]})
+    desk.dock.open("demo.nowhere")
+    assert not desk.dock.player.view.go_on.isVisible()              # nothing leads to a draft
 
 
 def test_help_opens_the_page_of_the_step(desk):
@@ -236,3 +288,51 @@ def test_next_stays_in_view_in_a_low_dock(desk):
     bottom = button.mapTo(desk.window, button.rect().bottomLeft()).y()
     assert area.verticalScrollBar().maximum() == 0 and 0 < bottom <= desk.window.height()
     assert area.horizontalScrollBar().maximum() == 0
+
+
+def test_needs_internet_and_hints_are_shown_apart(desk):
+    desk.registry.register_data({"id": "demo.labels", "title": "Labels", "steps": [
+        {"id": "plain", "title": "Plain", "text": "x"},
+        {"id": "none", "title": "None", "text": "x", "needs": [], "internet": True, "hints": ["Look at the tag.", "Look at the paper."]},
+        {"id": "chat", "title": "Chat", "text": "x", "needs": ["ai.chat"]}]})
+    assert desk.dock.open("demo.labels")
+    player = desk.dock.player
+    view = player.view
+    assert not view.step_needs.isVisible() and not view.hint_button.isVisible()
+    player.go_next()
+    assert view.step_needs.text() == "No models needed · Internet needed" and not view.missing.isVisible()
+    assert view.hint_button.isVisible() and not view.hints.isVisible()
+    view.hint_button.click()
+    assert "Look at the tag." in view.hints.text() and "paper" not in view.hints.text()
+    view.hint_button.click()
+    assert "paper" in view.hints.text() and not view.hint_button.isVisible()
+    player.go_next()
+    assert "not set up" in view.step_needs.text() and view.missing.isVisible() and not view.hints.isVisible()
+    assert "Ollama with a chat model such as Gemma 4 E2B" in view.step_needs.text()
+    assert desk.stray == []
+
+
+def test_a_step_that_uses_a_model_never_says_that_none_is_needed(desk, monkeypatch):
+    """Also where nothing is known about this computer, as in the help editor."""
+    monkeypatch.setattr(desk.dock._ctx, "capability_service", None)
+    desk.registry.register_data({"id": "demo.unknown", "title": "Unknown", "steps": [
+        {"id": "search", "title": "Search", "text": "x", "needs": ["search.meaning"]}]})
+    assert desk.dock.open("demo.unknown")
+    assert "No models needed" not in desk.dock.player.view.step_needs.text() != ""
+
+
+def test_a_step_that_sends_readers_without_a_model_elsewhere_names_the_model(desk):
+    """Older walkthroughs only say what is missing in ``without``."""
+    desk.registry.register_data({"id": "demo.implied", "title": "Implied", "steps": [
+        {"id": "ask", "title": "Ask", "text": "x", "without": {"capability": "ai.chat", "go_to": "end"}},
+        {"id": "end", "title": "End", "text": "x"}]})
+    assert desk.dock.open("demo.implied")
+    assert "Needs: Ollama with a chat model" in desk.dock.player.view.step_needs.text()
+
+
+def test_the_checker_finds_a_step_that_hides_its_model():
+    from core.help.walkthrough_checker import check_spec, known_names
+    from core.help.walkthrough_loader import parse_walkthrough
+    step = {"id": "ask", "title": "Ask", "text": "x", "target": "brainstorm.input", "needs": []}
+    said = check_spec(parse_walkthrough({"id": "demo.hidden", "title": "Hidden", "steps": [step]}), known_names())
+    assert any("needs a model, but does not say so" in problem for problem in said)

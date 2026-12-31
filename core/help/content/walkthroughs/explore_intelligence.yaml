@@ -8,7 +8,7 @@ minutes: 8
 level: beginner
 context: any_project
 prerequisites: [core.walkthrough.first_project]
-outcome: You checked one finding against its passage and recorded your judgement.
+outcome: You checked one finding against its passage and recorded your judgment.
 help: [core.intelligence.overview, core.intelligence.artifact_review, core.intelligence.source_navigation]
 steps:
 - id: what
@@ -57,7 +57,7 @@ steps:
   done_when: {more: reader.jumps}
   help: core.intelligence.source_navigation
 - id: judge
-  title: Record your judgement
+  title: Record your judgment
   text: |
     Back in the list, with the same row selected:
 
